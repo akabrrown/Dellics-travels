@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShieldCheck, ChevronRight, Mail, Phone, MapPin } from "lucide-react";
+import { ShieldCheck, ChevronRight, Mail, Phone, MapPin, Building2, UserCheck, Clock, Globe2, AlertTriangle, Users } from "lucide-react";
+import { CONSULT_EMAILS, CONSULT_CONFIG } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Dellics Education Consult",
@@ -45,7 +46,7 @@ export default function PrivacyPolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">1</span>
-              Introduction
+              Introduction &amp; Legal Entity Information
             </h2>
             <p>
               Dellics Education Consult (“we,” “us,” or “our”) respects your privacy and is committed to handling personal information responsibly.
@@ -57,8 +58,30 @@ export default function PrivacyPolicyPage() {
               Our services include guidance relating to university admissions, scholarships, visa assistance, study destinations, online counselling, test preparation, and related educational opportunities.
             </p>
             <p className="mt-2">
-              We aim to handle personal information in accordance with applicable data protection laws, including the Data Protection Act, 2012 (Act 843) of Ghana, where applicable. Where consent is the appropriate legal basis for processing, we will seek consent as required by law.
+              We handle personal information in accordance with applicable data protection laws, including the Data Protection Act, 2012 (Act 843) of the Republic of Ghana, and international standards governing the cross-border processing of student data. Where consent is the legal basis for processing, we seek explicit consent prior to processing.
             </p>
+
+            {/* Regulatory & Company Registration Details */}
+            <div className="mt-6 rounded-2xl bg-amber-50/60 border border-amber-200/70 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900">
+                <Building2 className="w-4 h-4 text-amber-700" />
+                <span>Statutory &amp; Regulatory Registration Details</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700">
+                <div className="p-3 bg-white/80 rounded-xl border border-amber-200/50">
+                  <span className="font-bold text-navy block mb-1">Registered Company Name:</span>
+                  <span className="font-mono text-slate-800">[To be provided]</span>
+                </div>
+                <div className="p-3 bg-white/80 rounded-xl border border-amber-200/50">
+                  <span className="font-bold text-navy block mb-1">Company Registration Number (RGD):</span>
+                  <span className="font-mono text-slate-800">[To be provided]</span>
+                </div>
+                <div className="p-3 bg-white/80 rounded-xl border border-amber-200/50 sm:col-span-2">
+                  <span className="font-bold text-navy block mb-1">Ghana Data Protection Commission (DPC) Registration:</span>
+                  <span className="font-mono text-slate-800">[To be provided]</span>
+                </div>
+              </div>
+            </div>
           </section>
 
           {/* Section 2 */}
@@ -227,14 +250,30 @@ export default function PrivacyPolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">7</span>
-              International Transfers of Personal Information
+              International Transfers of Personal Data (Universities Abroad)
             </h2>
             <p>
-              Because our services relate to international education, some personal information may need to be transferred to universities, service providers, or other recipients outside Ghana.
+              Because Dellics Education Consult specializes in international study placements, fulfilling your application and admissions requests necessarily involves transferring personal information to accredited educational institutions, admissions services, and credential evaluation bodies located outside Ghana.
             </p>
             <p className="mt-2">
-              The destination may depend on your chosen study country, the institution involved, and the services you request. Where international transfers occur, we will take appropriate steps to comply with applicable data protection requirements and implement relevant safeguards.
+              Destination countries include the <strong>United Kingdom, Canada, the United States of America, Australia, the Schengen Area / European Union, and other destination countries</strong> that you explicitly select during your application process.
             </p>
+
+            <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs text-slate-700">
+              <div className="font-bold text-navy text-sm flex items-center gap-2">
+                <Globe2 className="w-4 h-4 text-brand-orange" />
+                Cross-Border Transfer Safeguards &amp; Legal Grounds
+              </div>
+              <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
+                <li><strong>Explicit Student / Guardian Consent:</strong> Transmissions occur only upon the student’s or parent/guardian’s explicit instruction and authorization to apply to specified universities.</li>
+                <li><strong>Institutional Data Processing Standards:</strong> Partner universities and admissions clearinghouses (e.g. UCAS, Common App, OUAC) adhere to recognized privacy frameworks (such as UK GDPR, PIPEDA, and FERPA).</li>
+                <li><strong>Secure Transmission Channels:</strong> All academic transcripts, identification copies, and statement uploads are encrypted in transit using TLS 1.3 encryption and stored in access-restricted private storage buckets.</li>
+              </ul>
+              <div className="p-3 bg-amber-50/80 rounded-xl border border-amber-200 text-amber-900 mt-2">
+                <span className="font-bold block mb-0.5">DPC Cross-Border Data Transfer Filing:</span>
+                <span className="font-mono">[To be provided]</span>
+              </div>
+            </div>
           </section>
 
           {/* Section 8 */}
@@ -255,11 +294,45 @@ export default function PrivacyPolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">9</span>
-              How Long We Retain Personal Information
+              Data Retention Periods
             </h2>
             <p>
-              We retain personal information only for as long as reasonably necessary for the purposes for which it was collected, subject to applicable legal and regulatory requirements. When personal information is no longer required, we will take appropriate steps to delete, anonymise, or securely dispose of it.
+              We retain personal data only for as long as is necessary to deliver our educational advisory services, fulfill your university admission and visa objectives, and comply with legal, regulatory, tax, and auditing requirements in Ghana and overseas jurisdictions.
             </p>
+
+            <div className="mt-4 rounded-2xl border border-slate-200 overflow-hidden text-xs">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                    <th className="py-2.5 px-3 text-left">Category of Personal Data</th>
+                    <th className="py-2.5 px-3 text-left">Statutory / Operational Purpose</th>
+                    <th className="py-2.5 px-3 text-left">Retention Period</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td className="py-2.5 px-3 font-semibold text-navy">Active Student Profiles &amp; Applications</td>
+                    <td className="py-2.5 px-3">University admissions, visa guidance, and credential verification</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-800">[To be provided]</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 px-3 font-semibold text-navy">Consultation Inquiries &amp; Form Submissions</td>
+                    <td className="py-2.5 px-3">Prospective student advisory follow-ups</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-800">[To be provided]</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 px-3 font-semibold text-navy">Financial Records &amp; Payment Invoices</td>
+                    <td className="py-2.5 px-3">Statutory tax, accounting, and GRA reporting compliance</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-800">[To be provided]</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 px-3 font-semibold text-navy">Minor Student Consent &amp; Guardian Records</td>
+                    <td className="py-2.5 px-3">Proof of authorized parental consent under Act 843</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-800">[To be provided]</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </section>
 
           {/* Section 10 */}
@@ -284,11 +357,32 @@ export default function PrivacyPolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">11</span>
-              Children's Privacy
+              Children’s &amp; Minors’ Data Protection (Students Under 18)
             </h2>
             <p>
-              Our services may be relevant to students who are under 18 years of age. Where we collect personal information from minors, we will take appropriate steps to handle it in accordance with applicable law and the circumstances of the service. We encourage minors to involve a parent, guardian, or another appropriate responsible adult when seeking formal admissions, application, or visa assistance.
+              Many prospective international students commence their higher education planning while in secondary school (e.g. WASSCE, A-Levels, IB, or IGCSE) and may be under eighteen (18) years of age at the time of initial inquiry or registration.
             </p>
+            <p className="mt-2">
+              We take the privacy and safeguarding of minors with the utmost seriousness. In accordance with the Ghana Data Protection Act, 2012 (Act 843) and international child privacy safeguards:
+            </p>
+
+            <div className="mt-4 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs text-slate-700">
+              <div className="font-bold text-navy text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-brand-orange" />
+                Mandatory Safeguards for Students Under 18
+              </div>
+              <ul className="list-disc pl-5 space-y-2 leading-relaxed">
+                <li><strong>Mandatory Parental / Guardian Verification:</strong> During account creation on the Dellics Education Consult student portal, any applicant indicating they are under 18 is required to supply their parent or legal guardian’s full name, email address, and explicit consent before account creation can proceed.</li>
+                <li><strong>Joint Application Oversight:</strong> Parents or guardians are designated as authorized contacts on all university admissions submissions, conditional offer negotiations, and visa sponsorship communications.</li>
+                <li><strong>Prohibition on Behavioral Profiling:</strong> We strictly prohibit commercial profiling, behavioral ad tracking, or the automated transfer of children’s data to unauthorized commercial third parties.</li>
+                <li><strong>Parental Rights of Access &amp; Erasure:</strong> A verified parent or legal guardian has the right at any time to inspect the personal information collected regarding their child, request corrections, or request the closure and secure erasure of their child’s profile.</li>
+              </ul>
+
+              <div className="p-3 bg-amber-50/80 rounded-xl border border-amber-200 text-amber-900 mt-2">
+                <span className="font-bold block mb-0.5">Designated Child Safeguarding &amp; Minor Privacy Contact:</span>
+                <span className="font-mono">[To be provided]</span>
+              </div>
+            </div>
           </section>
 
           {/* Section 12 */}
@@ -331,37 +425,72 @@ export default function PrivacyPolicyPage() {
           <section className="pt-2">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">15</span>
-              Contact Us
+              Data Protection Officer &amp; Privacy Contact
             </h2>
             <p className="mb-6">
-              If you have questions about this Privacy Policy, wish to exercise your privacy rights, or have a concern about how your personal information is handled, please contact us.
+              If you have questions about this Privacy Policy, wish to exercise your data subject rights, request a copy of your records, or have concerns regarding our compliance with the Ghana Data Protection Act (Act 843), please contact our Data Protection Office:
             </p>
             
             <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 space-y-4">
               <div className="font-bold text-navy text-base">Dellics Education Consult</div>
+
+              {/* DPO Placeholder */}
+              <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200 text-xs text-amber-900">
+                <div className="font-bold flex items-center gap-1.5 mb-1 text-navy">
+                  <UserCheck className="w-4 h-4 text-brand-orange" />
+                  Appointed Data Protection Officer (DPO)
+                </div>
+                <div className="font-mono space-y-1">
+                  <div>Officer Name / Designation: [To be provided]</div>
+                  <div>DPC Accreditation License: [To be provided]</div>
+                  <div>Direct DPO Email: [To be provided]</div>
+                </div>
+              </div>
+
               <div className="flex items-center gap-3 text-sm text-slate-700">
                 <Mail className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href="mailto:info@dellics.com" className="text-brand-orange hover:underline">
-                  info@dellics.com
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">General Inquiries:</span>
+                  <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-brand-orange font-semibold hover:underline">
+                    {CONSULT_EMAILS.info}
+                  </a>
+                </div>
               </div>
+
+              <div className="flex items-center gap-3 text-sm text-slate-700">
+                <Mail className="w-4 h-4 text-brand-orange shrink-0" />
+                <div>
+                  <span className="text-xs text-slate-500 block">Student Privacy &amp; Data Subject Inquiries:</span>
+                  <a href={`mailto:${CONSULT_EMAILS.support}`} className="text-brand-orange font-semibold hover:underline">
+                    {CONSULT_EMAILS.support}
+                  </a>
+                </div>
+              </div>
+
               <div className="flex items-center gap-3 text-sm text-slate-700">
                 <Phone className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href="tel:+233552054174" className="text-slate-800 hover:text-brand-orange">
-                  +233 55 205 4174
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">Telephone &amp; Compliance Hotline:</span>
+                  <a href="tel:+233552054174" className="text-slate-800 font-semibold hover:text-brand-orange">
+                    +233 55 205 4174
+                  </a>
+                </div>
               </div>
+
               <div className="flex items-start gap-3 text-sm text-slate-700">
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
-                <span>
-                  Tema Community 25, Devtraco Estate<br />
-                  Greater Accra, Ghana
-                </span>
+                <div>
+                  <span className="text-xs text-slate-500 block">Physical &amp; Postal Address:</span>
+                  <span>
+                    Tema Community 25, Devtraco Estate, Greater Accra, Ghana<br />
+                    <span className="font-mono text-xs text-slate-500">[To be provided]</span>
+                  </span>
+                </div>
               </div>
             </div>
 
             <p className="text-xs text-slate-500 pt-6">
-              &copy; Dellics Education Consult. All Rights Reserved.
+              &copy; {new Date().getFullYear()} Dellics Education Consult. All Rights Reserved.
             </p>
           </section>
 

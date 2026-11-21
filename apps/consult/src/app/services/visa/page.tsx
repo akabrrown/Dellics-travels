@@ -93,8 +93,8 @@ export default function VisaAssistancePage() {
         <div className="container mx-auto px-6 max-w-7xl">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             <div className="p-4">
-              <p className="text-3xl md:text-4xl font-display font-bold text-navy mb-1">97.4%</p>
-              <p className="text-xs md:text-sm font-medium text-slate-500 uppercase tracking-wider">Visa Success Rate</p>
+              <p className="text-3xl md:text-4xl font-display font-bold text-navy mb-1">100% Audit</p>
+              <p className="text-xs md:text-sm font-medium text-slate-500 uppercase tracking-wider">Pre-Screened Compliance</p>
             </div>
             <div className="p-4">
               <p className="text-3xl md:text-4xl font-display font-bold text-navy mb-1">1,200+</p>

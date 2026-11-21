@@ -51,6 +51,11 @@ async function createNestServer(): Promise<{
     'https://www.dellicstravels.com',
     'https://consult.dellicstravels.com',
     'https://admin.dellicstravels.com',
+    'https://www.dellicseducation.com',
+    'https://dellicseducation.com',
+    'https://www.dellicseductionconsult.com',
+    'https://dellicseductionconsult.com',
+    'https://dellicstravelsconsult.vercel.app',
   ];
 
   if (process.env.CONSULT_FRONTEND_URL) {

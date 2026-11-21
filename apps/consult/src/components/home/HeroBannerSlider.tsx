@@ -43,7 +43,7 @@ const HERO_SLIDES: HeroSlide[] = [
     alt: "Dellics Education Consult - Your Dream University Is Closer Than You Think",
     badge: "Global Admissions",
     title: "Your Dream University Is Closer Than You Think",
-    description: "Connect directly with Harvard, Oxford, Toronto, Melbourne, McGill, Cambridge and 100+ partner universities.",
+    description: "Apply to Harvard, Oxford, Toronto, Melbourne, McGill, Cambridge and top-tier global universities.",
     link: "/services/admissions",
     ctaText: "Explore Admissions",
   },
@@ -139,9 +139,8 @@ export function HeroBannerSlider() {
               aria-roledescription="slide"
               aria-label={`${index + 1} of ${total}: ${slide.title}`}
               aria-hidden={!isActive}
-              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                isActive ? "opacity-100 z-10 pointer-events-auto" : "opacity-0 z-0 pointer-events-none"
-              }`}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${isActive ? "opacity-100 z-10 pointer-events-auto" : "opacity-0 z-0 pointer-events-none"
+                }`}
             >
               <Link
                 href={slide.link}
@@ -208,11 +207,10 @@ export function HeroBannerSlider() {
               onClick={() => goToSlide(idx)}
               aria-label={`Go to slide ${idx + 1}`}
               aria-current={idx === current}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                idx === current
-                  ? "w-7 bg-brand-orange shadow-sm"
-                  : "w-2 bg-white/40 hover:bg-white/70"
-              }`}
+              className={`h-2 rounded-full transition-all duration-300 ${idx === current
+                ? "w-7 bg-brand-orange shadow-sm"
+                : "w-2 bg-white/40 hover:bg-white/70"
+                }`}
             />
           ))}
         </div>

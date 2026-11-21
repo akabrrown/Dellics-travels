@@ -268,16 +268,6 @@ export default function PastQuestionsPage() {
           </Link>
         </div>
 
-        {/* Disclaimer Notice */}
-        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs leading-relaxed flex items-start gap-3">
-          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold">Affiliation Disclaimer:</span> Dellics is an independent educational consultancy
-            and is not affiliated with College Board, ETS, IELTS, or other exam bodies. All tests, trademarks, and links
-            remain the property of their respective governing organizations.
-          </div>
-        </div>
-
         {/* Exam Navigation Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-200">
           {EXAM_TABS.map((tab) => {

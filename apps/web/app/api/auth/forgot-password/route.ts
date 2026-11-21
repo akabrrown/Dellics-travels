@@ -77,8 +77,7 @@ export async function POST(req: Request) {
     // Always return generic success to prevent email enumeration attacks (OWASP)
     return NextResponse.json({
       success: true,
-      message:
-        "If an account exists with this email, a secure password reset link has been dispatched to your inbox.",
+      message: "If an account exists for this email, a reset link has been sent.",
       ...(process.env.NODE_ENV !== "production" && debugResetUrl
         ? { debugResetUrl }
         : {}),

@@ -3,25 +3,22 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { 
-  Check, 
-  ArrowRight, 
-  ArrowLeft, 
-  Search, 
-  MapPin, 
-  Building2, 
-  GraduationCap, 
-  User, 
-  Mail, 
-  Phone, 
-  Globe, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Edit3, 
-  KeyRound,
-  AlertCircle,
-  Send,
-  Loader2
+import {
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  Search,
+  MapPin,
+  Building2,
+  GraduationCap,
+  User,
+  Mail,
+  Phone,
+  Globe,
+  ShieldCheck,
+  CheckCircle2,
+  Edit3,
+  AlertCircle
 } from "lucide-react";
 import { useAuth, StudentProfile } from "../auth/auth-context";
 import { GHANA_HIGH_SCHOOLS, HighSchoolRecord } from "@/lib/schools-data";
@@ -36,22 +33,13 @@ const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")
 
 export function StudentRegistrationForm() {
   const router = useRouter();
-  const { user, saveProfile, verifyEmailCode } = useAuth();
+  const { user, saveProfile } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
   const [isSchoolDropdownOpen, setIsSchoolDropdownOpen] = useState(false);
   const schoolDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Verification Code State
-  const [verificationCode, setVerificationCode] = useState(["", "", "", "", "", ""]);
-  const [verificationError, setVerificationError] = useState("");
-  const [isCodeVerified, setIsCodeVerified] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [codeSentNotice, setCodeSentNotice] = useState(false);
-  const [expectedCode, setExpectedCode] = useState<string>("");
-  const [isSendingCode, setIsSendingCode] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [codeSent, setCodeSent] = useState(false);
   const [residenceChoice, setResidenceChoice] = useState<string>("Ghana");
   const [otherCountry, setOtherCountry] = useState<string>("");
 
@@ -108,21 +96,22 @@ export function StudentRegistrationForm() {
     consentAccurate: false,
     consentPrivacy: false,
     consentContact: true,
-    isVerified: false,
+    isVerified: true,
     isCompleted: false,
     studentId: "DEC-2026-8812",
     classYear: "Class of 2028"
   });
 
-  // Pre-fill from existing user if available
+  // Pre-fill from existing logged-in user
   useEffect(() => {
     if (user) {
       setFormData(prev => ({
         ...prev,
-        firstName: user.firstName || prev.firstName,
-        lastName: user.lastName || prev.lastName,
+        firstName: prev.firstName || user.firstName || "",
+        lastName: prev.lastName || user.lastName || "",
         email: user.email || prev.email,
         confirmEmail: user.email || prev.confirmEmail,
+        phone: prev.phone || user.phone || "",
         ...(user.profile || {})
       }));
     }
@@ -172,100 +161,21 @@ export function StudentRegistrationForm() {
     s.address.toLowerCase().includes(schoolSearchQuery.toLowerCase())
   );
 
-  const handleCodeChange = (index: number, val: string) => {
-    if (!/^\d*$/.test(val)) return;
-    const newCode = [...verificationCode];
-    newCode[index] = val.slice(-1);
-    setVerificationCode(newCode);
-
-    if (val && index < 5) {
-      const nextInput = document.getElementById(`verify-digit-${index + 1}`);
-      nextInput?.focus();
-    }
-  };
-
-  const handleCodeKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !verificationCode[index] && index > 0) {
-      const prevInput = document.getElementById(`verify-digit-${index - 1}`);
-      prevInput?.focus();
-    }
-  };
-
-  const sendVerificationCode = async (targetEmail?: string) => {
-    const emailToSend = targetEmail || formData.email || user?.email;
-    if (!emailToSend) return;
-    setIsSendingCode(true);
-    setVerificationError("");
-    try {
-      const res = await fetch("/api/auth/send-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: emailToSend,
-          name: formData.firstName || user?.firstName || "Applicant"
-        })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setCodeSent(true);
-        setCodeSentNotice(true);
-        setResendCooldown(30);
-      } else {
-        setVerificationError(data.error || "Failed to dispatch verification code.");
-      }
-    } catch (err: any) {
-      setVerificationError(err.message || "Failed to dispatch verification code.");
-    } finally {
-      setIsSendingCode(false);
-    }
-  };
-
-  useEffect(() => {
-    if (resendCooldown > 0) {
-      const timer = setTimeout(() => setResendCooldown(c => c - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [resendCooldown]);
-
-  const handleVerifyCode = async () => {
-    const fullCode = verificationCode.join("");
-    if (fullCode.length !== 6) {
-      setVerificationError("Please enter all 6 digits of your verification code.");
-      return;
-    }
-    const verified = await verifyEmailCode(fullCode);
-    if (verified) {
-      setIsCodeVerified(true);
-      setVerificationError("");
-    } else {
-      setVerificationError("Invalid or expired verification code. Please check your email or click resend.");
-    }
-  };
-
-  const handleResendCode = () => {
-    if (resendCooldown > 0 || isSendingCode) return;
-    setVerificationCode(["", "", "", "", "", ""]);
-    setIsCodeVerified(false);
-    setVerificationError("");
-    sendVerificationCode();
-  };
-
   const handleFinalSubmit = async (e?: React.FormEvent) => {
     if (e && typeof e.preventDefault === "function") {
       e.preventDefault();
     }
     if (currentStep < 6) return;
-    if (!isCodeVerified) {
-      setVerificationError("Please click 'Send Code' and verify the 6-digit code sent to your email before submitting.");
-      return;
-    }
     if (!formData.consentAccurate || !formData.consentPrivacy || !formData.consentContact) {
       alert("Please accept all consent checkboxes before submitting.");
       return;
     }
 
+    const emailToSave = user?.email || formData.email;
     const res = await saveProfile({
       ...formData,
+      email: emailToSave,
+      confirmEmail: emailToSave,
       isVerified: true,
       isCompleted: true
     });
@@ -307,7 +217,7 @@ export function StudentRegistrationForm() {
               { num: 3, title: "Personal" },
               { num: 4, title: "Preferences" },
               { num: 5, title: "Connected" },
-              { num: 6, title: "Confirm & Verify" },
+              { num: 6, title: "Review & Submit" },
             ].map(step => {
               const isPast = currentStep > step.num;
               const isCurrent = currentStep === step.num;
@@ -317,17 +227,15 @@ export function StudentRegistrationForm() {
                   key={step.num}
                   type="button"
                   onClick={() => setCurrentStep(step.num)}
-                  className={`flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-xl transition-all shrink-0 ${
-                    isCurrent
+                  className={`flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-xl transition-all shrink-0 ${isCurrent
                       ? "bg-navy text-white shadow-sm"
                       : isPast
-                      ? "text-brand-orange bg-brand-orange/10 hover:bg-brand-orange/20"
-                      : "text-slate-400 hover:text-slate-600"
-                  }`}
+                        ? "text-brand-orange bg-brand-orange/10 hover:bg-brand-orange/20"
+                        : "text-slate-400 hover:text-slate-600"
+                    }`}
                 >
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                    isCurrent ? "bg-white text-navy" : isPast ? "bg-brand-orange text-white" : "bg-slate-200 text-slate-600"
-                  }`}>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${isCurrent ? "bg-white text-navy" : isPast ? "bg-brand-orange text-white" : "bg-slate-200 text-slate-600"
+                    }`}>
                     {isPast ? <Check className="w-3 h-3" /> : step.num}
                   </span>
                   <span>{step.title}</span>
@@ -451,11 +359,10 @@ export function StudentRegistrationForm() {
                     {["Female", "Male", "Prefer not to say"].map(g => (
                       <label
                         key={g}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all ${
-                          formData.gender === g
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold transition-all ${formData.gender === g
                             ? "border-navy bg-navy/5 text-navy font-bold"
                             : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -508,30 +415,17 @@ export function StudentRegistrationForm() {
                 {/* Contact Email & Phone */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Email Address *</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Email Address</label>
                     <input
                       type="email"
-                      required
-                      value={formData.email}
-                      onChange={e => handleFieldChange("email", e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-navy"
-                      placeholder="student@example.com"
+                      disabled
+                      value={user?.email || formData.email}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm cursor-not-allowed select-none"
                     />
+                    <p className="text-[11px] text-slate-400 mt-1">From your logged-in Dellics Account</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Confirm Email Address *</label>
-                    <input
-                      type="email"
-                      required
-                      value={formData.confirmEmail}
-                      onChange={e => handleFieldChange("confirmEmail", e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-navy"
-                      placeholder="student@example.com"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Phone Number / WhatsApp Number *</label>
                     <input
                       type="tel"
@@ -566,11 +460,10 @@ export function StudentRegistrationForm() {
                     ].map(status => (
                       <label
                         key={status}
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                          formData.educationalStatus === status
+                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${formData.educationalStatus === status
                             ? "border-navy bg-navy/5 text-navy font-bold"
                             : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -732,17 +625,16 @@ export function StudentRegistrationForm() {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Country of Residence *</label>
                   <div className="flex flex-wrap gap-3">
                     {["Ghana", "Nigeria", "United Kingdom", "United States", "Canada", "Other"].map(c => {
-                      const isSelected = c === "Other" 
+                      const isSelected = c === "Other"
                         ? residenceChoice === "Other" || (formData.countryOfResidence !== "Ghana" && formData.countryOfResidence !== "Nigeria" && formData.countryOfResidence !== "United Kingdom" && formData.countryOfResidence !== "United States" && formData.countryOfResidence !== "Canada")
                         : residenceChoice === c && formData.countryOfResidence === c;
                       return (
                         <label
                           key={c}
-                          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-bold transition-all ${
-                            isSelected
+                          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-bold transition-all ${isSelected
                               ? "border-navy bg-navy/5 text-navy shadow-xs"
                               : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <input
                             type="radio"
@@ -886,11 +778,10 @@ export function StudentRegistrationForm() {
                     ].map(dest => (
                       <label
                         key={dest}
-                        className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-semibold transition-all ${
-                          formData.preferredDestination === dest
+                        className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-semibold transition-all ${formData.preferredDestination === dest
                             ? "border-brand-orange bg-brand-orange/10 text-brand-orange font-bold"
                             : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -956,11 +847,10 @@ export function StudentRegistrationForm() {
                     {["Yes", "No", "I would like guidance choosing one"].map(opt => (
                       <label
                         key={opt}
-                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                          formData.hasPreferredUniversity === opt
+                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${formData.hasPreferredUniversity === opt
                             ? "border-navy bg-navy/5 text-navy font-bold"
                             : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -986,11 +876,10 @@ export function StudentRegistrationForm() {
                       return (
                         <label
                           key={test}
-                          className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                            isChecked
+                          className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${isChecked
                               ? "border-navy bg-navy/5 text-navy font-bold"
                               : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <input
                             type="checkbox"
@@ -1240,127 +1129,6 @@ export function StudentRegistrationForm() {
                   </div>
                 </div>
 
-                {/* VERIFY YOUR EMAIL (6-digit code) */}
-                <div className="p-6 rounded-2xl bg-white border-2 border-navy/10 shadow-sm space-y-4">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <KeyRound className="w-4 h-4 text-brand-orange" />
-                        <h4 className="text-sm font-bold text-navy">Verify Your Email</h4>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">
-                        You’ll use this email address to sign in to your Dellics Education Consult. <span className="text-brand-orange font-bold">* = Required</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Email Address:</div>
-                      <div className="text-sm font-bold text-slate-900 mt-0.5">{formData.email}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setCurrentStep(1)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-brand-orange flex items-center gap-1.5 transition-colors self-start sm:self-center cursor-pointer shadow-xs"
-                      title="Go back to Step 1 to change your email address"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" /> Back / Change Email
-                    </button>
-                  </div>
-
-                  {!codeSent ? (
-                    <div className="p-4 rounded-xl bg-orange-50/70 border border-brand-orange/20 space-y-3">
-                      <p className="text-xs text-slate-700 leading-relaxed">
-                        To verify that <strong>{formData.email}</strong> is valid and reachable, click <strong>Send Code</strong> below. We will send a secure 6-digit one-time verification code to your email.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => sendVerificationCode()}
-                        disabled={isSendingCode}
-                        className="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-bold hover:bg-navy-light transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        {isSendingCode ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Sending Code...
-                          </>
-                        ) : (
-                          <>
-                            <Send className="w-3.5 h-3.5" />
-                            Send Code
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        We just sent an email with a 6-digit verification code to <strong>{formData.email}</strong>. Please check your inbox or spam folder.
-                      </p>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                          Type in the 6 digits verification code from your email:
-                        </label>
-                        <div className="flex gap-2 sm:gap-3 max-w-xs">
-                          {verificationCode.map((digit, idx) => (
-                            <input
-                              key={idx}
-                              id={`verify-digit-${idx}`}
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={1}
-                              value={digit}
-                              onChange={e => handleCodeChange(idx, e.target.value)}
-                              onKeyDown={e => handleCodeKeyDown(idx, e)}
-                              className="w-10 sm:w-12 h-12 text-center text-lg font-bold rounded-xl border border-slate-300 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/20"
-                            />
-                          ))}
-                        </div>
-                        {verificationError && (
-                          <div className="text-xs text-rose-600 font-semibold mt-2">{verificationError}</div>
-                        )}
-                        {isCodeVerified && (
-                          <div className="text-xs text-emerald-600 font-bold mt-2 flex items-center gap-1.5">
-                            <Check className="w-4 h-4" /> Code Verified!
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs pt-1">
-                        <button
-                          type="button"
-                          onClick={handleResendCode}
-                          disabled={resendCooldown > 0 || isSendingCode}
-                          className="text-brand-orange font-bold hover:underline text-left cursor-pointer disabled:text-slate-400 disabled:no-underline"
-                        >
-                          {isSendingCode 
-                            ? "Sending verification code..." 
-                            : resendCooldown > 0 
-                              ? `Didn't get the email? Resend code in ${resendCooldown}s` 
-                              : "Didn't get the email? Click here to resend code"}
-                        </button>
-                        {!isCodeVerified && (
-                          <button
-                            type="button"
-                            onClick={handleVerifyCode}
-                            className="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-bold hover:bg-navy-light transition-all shadow-sm cursor-pointer"
-                          >
-                            Verify Code
-                          </button>
-                        )}
-                      </div>
-
-                      {codeSentNotice && (
-                        <div className="p-3 bg-emerald-50 text-emerald-800 text-xs rounded-xl border border-emerald-200">
-                          A 6-digit verification code has been dispatched to <strong>{formData.email}</strong>.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 {/* CONSENT AND PRIVACY */}
                 <div className="space-y-3 pt-2">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-800">Consent and Privacy</div>
@@ -1443,9 +1211,9 @@ export function StudentRegistrationForm() {
                   key="step-btn-submit"
                   type="button"
                   onClick={handleFinalSubmit}
-                  disabled={!isCodeVerified || !formData.consentAccurate || !formData.consentPrivacy}
+                  disabled={!formData.consentAccurate || !formData.consentPrivacy || !formData.consentContact}
                   className="px-8 py-3 rounded-xl bg-brand-orange text-white text-sm font-bold hover:bg-brand-orange-light shadow-lg shadow-brand-orange/20 transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  title={!isCodeVerified ? "Verify your email code first" : !formData.consentAccurate || !formData.consentPrivacy ? "Please agree to consent and privacy terms" : "Submit your registration"}
+                  title={!formData.consentAccurate || !formData.consentPrivacy || !formData.consentContact ? "Please agree to consent and privacy terms" : "Submit your registration"}
                 >
                   <span>Submit Registration</span>
                   <Check className="w-4 h-4" />

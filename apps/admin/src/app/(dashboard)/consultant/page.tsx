@@ -19,14 +19,16 @@ import {
   Sparkles,
   Headphones,
   AlertTriangle,
-  BookOpen
+  BookOpen,
+  Award
 } from "lucide-react";
 import { ConsultantCatalogManager } from "@/components/consultant/ConsultantCatalogManager";
 import { ConsultationManager, StudentConsultationRequest } from "@/components/consultant/ConsultationManager";
 import { ConsultantRosterManager } from "@/components/consultant/ConsultantRosterManager";
 import { PastQuestionsManager } from "@/components/consultant/PastQuestionsManager";
+import { ConsultantClaimsAndPartnersManager } from "@/components/consultant/ConsultantClaimsAndPartnersManager";
 
-type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "consultations" | "roster" | "past_questions";
+type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "consultations" | "roster" | "past_questions" | "claims_partners";
 
 // Schema Types
 type StudyDocument = { id: string; name: string; file_url: string; status: "PENDING" | "APPROVED" | "REJECTED"; updated_at: string };
@@ -451,6 +453,13 @@ export default function ConsultantPage() {
               <BookOpen className="size-4 text-[#EA580C]" />
               <span>Past Questions Manager</span>
             </button>
+            <button 
+              onClick={() => setActiveTab("claims_partners")}
+              className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "claims_partners" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+            >
+              <Award className="size-4 text-amber-600" />
+              <span>Claims &amp; Official Partners</span>
+            </button>
           </div>
 
           {/* Content Area */}
@@ -757,6 +766,13 @@ export default function ConsultantPage() {
             {activeTab === "past_questions" && (
               <div className="animate-in fade-in duration-300">
                 <PastQuestionsManager />
+              </div>
+            )}
+
+            {/* TAB: CLAIMS & OFFICIAL PARTNERS */}
+            {activeTab === "claims_partners" && (
+              <div className="animate-in fade-in duration-300">
+                <ConsultantClaimsAndPartnersManager />
               </div>
             )}
 

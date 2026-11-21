@@ -202,7 +202,7 @@ export default function MyTestsPage() {
       if (res.ok) {
         await fetchTests();
       }
-    } catch {}
+    } catch { }
   };
 
   const getStatusBadge = (status: string) => {
@@ -278,16 +278,6 @@ export default function MyTestsPage() {
             >
               <Plus className="w-4 h-4" /> Plan / Report a Test
             </button>
-          </div>
-        </div>
-
-        {/* Disclaimer Notice */}
-        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs leading-relaxed flex items-start gap-3">
-          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold">Affiliation Disclaimer:</span> Dellics is an independent education consultancy
-            and is not affiliated with College Board, ETS, IELTS, or other exam governing bodies. All test names and
-            trademarks are the property of their respective owners.
           </div>
         </div>
 

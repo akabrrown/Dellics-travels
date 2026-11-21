@@ -3,16 +3,17 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { 
-  MapPin, 
-  Phone, 
-  Mail, 
-  Clock, 
-  CheckCircle2, 
-  MessageSquare, 
+import {
+  MapPin,
+  Phone,
+  Mail,
+  Clock,
+  CheckCircle2,
+  MessageSquare,
   ExternalLink,
   Loader2
 } from "lucide-react";
+import { CONSULT_EMAILS } from "@/lib/config";
 
 export function ContactSection() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,7 +52,7 @@ export function ContactSection() {
       if (formData.email) localStorage.setItem("dellics_user_email", formData.email);
       const fullName = (formData.firstName + " " + formData.lastName).trim();
       if (fullName) localStorage.setItem("dellics_user_name", fullName);
-    } catch (err) {}
+    } catch (err) { }
 
     setTimeout(() => {
       setIsSubmitting(false);
@@ -75,38 +76,38 @@ export function ContactSection() {
         </div>
 
         <div className="grid lg:grid-cols-12 gap-8 items-start">
-          
+
           {/* Left Column: Form */}
           <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100">
             {!isSubmitted ? (
               <form onSubmit={handleSubmit} className="space-y-6">
-                
+
                 {/* 1. Name */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       First Name *
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. Kwame"
                       value={formData.firstName}
                       onChange={(e) => updateField("firstName", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Last Name *
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. Mensah"
                       value={formData.lastName}
                       onChange={(e) => updateField("lastName", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                 </div>
@@ -117,26 +118,26 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Email Address *
                     </label>
-                    <input 
-                      type="email" 
+                    <input
+                      type="email"
                       required
                       placeholder="kwame@example.com"
                       value={formData.email}
                       onChange={(e) => updateField("email", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Phone / WhatsApp Number *
                     </label>
-                    <input 
-                      type="tel" 
+                    <input
+                      type="tel"
                       required
                       placeholder="+233 55 205 4174"
                       value={formData.phone}
                       onChange={(e) => updateField("phone", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                 </div>
@@ -147,7 +148,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Current Education Status *
                     </label>
-                    <select 
+                    <select
                       value={formData.currentEducation}
                       onChange={(e) => updateField("currentEducation", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -164,7 +165,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Desired Degree Level *
                     </label>
-                    <select 
+                    <select
                       value={formData.desiredDegree}
                       onChange={(e) => updateField("desiredDegree", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -184,19 +185,19 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Target Course of Study
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       placeholder="e.g. MSc Data Science, BSc Nursing, MBA..."
                       value={formData.desiredProgram}
                       onChange={(e) => updateField("desiredProgram", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Preferred Destination *
                     </label>
-                    <select 
+                    <select
                       value={formData.preferredDestination}
                       onChange={(e) => updateField("preferredDestination", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -217,7 +218,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Target Intake
                     </label>
-                    <select 
+                    <select
                       value={formData.targetIntake}
                       onChange={(e) => updateField("targetIntake", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -232,7 +233,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       English Test Status
                     </label>
-                    <select 
+                    <select
                       value={formData.testStatus}
                       onChange={(e) => updateField("testStatus", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -248,7 +249,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Annual Budget
                     </label>
-                    <select 
+                    <select
                       value={formData.budgetRange}
                       onChange={(e) => updateField("budgetRange", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -267,7 +268,7 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Consultation Format *
                     </label>
-                    <select 
+                    <select
                       value={formData.consultationMode}
                       onChange={(e) => updateField("consultationMode", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -281,11 +282,11 @@ export function ContactSection() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Preferred Date
                     </label>
-                    <input 
-                      type="date" 
+                    <input
+                      type="date"
                       value={formData.preferredDate}
                       onChange={(e) => updateField("preferredDate", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
                     />
                   </div>
                 </div>
@@ -295,17 +296,17 @@ export function ContactSection() {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                     Additional Notes or Specific University Preferences
                   </label>
-                  <textarea 
-                    rows={3} 
+                  <textarea
+                    rows={3}
                     value={formData.notes}
                     onChange={(e) => updateField("notes", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all resize-none text-slate-900" 
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all resize-none text-slate-900"
                     placeholder="Tell us about your target universities, previous visa history (if any), or specific questions..."
                   ></textarea>
                 </div>
 
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={isSubmitting}
                   className="w-full py-4 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition-colors shadow-lg shadow-navy/20 flex items-center justify-center gap-2 cursor-pointer"
                 >
@@ -350,7 +351,7 @@ export function ContactSection() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
-                  <a 
+                  <a
                     href={"https://wa.me/233552054174?text=Hello%20Dellics%20Education%20Consult,%20I%20booked%20a%20consultation%20with%20reference%20" + referenceId + "%20for%20" + encodeURIComponent(formData.preferredDestination)}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -358,7 +359,7 @@ export function ContactSection() {
                   >
                     <MessageSquare className="w-4 h-4" /> Chat on WhatsApp Now
                   </a>
-                  <Link 
+                  <Link
                     href="/portal"
                     className="px-6 py-3 rounded-xl bg-navy text-white font-bold text-sm hover:bg-navy-light transition-colors flex items-center justify-center gap-2"
                   >
@@ -366,7 +367,7 @@ export function ContactSection() {
                   </Link>
                 </div>
 
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsSubmitted(false)}
                   className="text-xs text-slate-500 hover:text-navy underline pt-2 block mx-auto cursor-pointer"
@@ -379,7 +380,7 @@ export function ContactSection() {
 
           {/* Right Column: Office Credentials, Google Place Details & Map */}
           <div className="lg:col-span-5 space-y-6">
-            
+
             {/* Card 1: Office info & Contact */}
             <div className="bg-navy text-white rounded-3xl p-8 shadow-xl relative overflow-hidden">
               <div className="relative z-10 text-center mb-6">
@@ -396,7 +397,7 @@ export function ContactSection() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Physical Campus / Office</div>
                     <div className="text-slate-300 leading-relaxed">
-                      Community 25 Devtraco Courts Rd<br/>
+                      Community 25 Devtraco Courts Rd<br />
                       Tema, Greater Accra, Ghana
                     </div>
                   </div>
@@ -407,7 +408,7 @@ export function ContactSection() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Direct Enquiries</div>
                     <div className="text-slate-300 leading-relaxed">
-                      +233 55 205 4174 (Admissions Desk)<br/>
+                      +233 55 205 4174 (Admissions Desk)<br />
                       +233 24 412 3456 (Visa Compliance)
                     </div>
                   </div>
@@ -418,7 +419,7 @@ export function ContactSection() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Official Email</div>
                     <div className="text-slate-300 leading-relaxed">
-                      info@dellics.com · admissions@dellics.com
+                      {CONSULT_EMAILS.info} · {CONSULT_EMAILS.admissions}
                     </div>
                   </div>
                 </div>
@@ -428,7 +429,7 @@ export function ContactSection() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Consulting Hours</div>
                     <div className="text-slate-300 leading-relaxed">
-                      Monday - Friday: 8:30 AM - 5:30 PM GMT<br/>
+                      Monday - Friday: 8:30 AM - 5:30 PM GMT<br />
                       Saturday: 10:00 AM - 2:00 PM (By Appointment)
                     </div>
                   </div>
@@ -443,7 +444,7 @@ export function ContactSection() {
                   <MapPin className="w-4 h-4 text-brand-orange" />
                   <span className="font-bold text-sm text-navy">Find Our Tema Office</span>
                 </div>
-                <a 
+                <a
                   href="https://maps.google.com/?q=Community+25+Devtraco+Courts+Rd+Tema+Ghana"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -452,15 +453,15 @@ export function ContactSection() {
                   Open in Maps <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              
+
               <div className="w-full h-52 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 relative">
-                <iframe 
+                <iframe
                   title="Dellics Education Consult Location"
-                  width="100%" 
-                  height="100%" 
-                  style={{ border: 0 }} 
-                  loading="lazy" 
-                  allowFullScreen 
+                  width="100%"
+                  height="100%"
+                  style={{ border: 0 }}
+                  loading="lazy"
+                  allowFullScreen
                   referrerPolicy="no-referrer-when-downgrade"
                   src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3970.4357493631627!2d0.016335!3d5.700145!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1020810d42af46af%3A0x356e1fa24652c775!2sCommunity%2025%20Devtraco%20Courts%20Rd%2C%20Tema!5e0!3m2!1sen!2sgh!4v1716000000000"
                 ></iframe>

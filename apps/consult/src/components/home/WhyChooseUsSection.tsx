@@ -1,8 +1,31 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle, Users, ShieldCheck, FileKey, GraduationCap, Plane, Globe } from "lucide-react";
+import { CheckCircle, Users, ShieldCheck, FileKey, GraduationCap, Plane, Globe, Info } from "lucide-react";
 
 export function WhyChooseUsSection() {
+  const [claims, setClaims] = useState<{
+    visaSuccessRate?: string;
+    visaSuccessEvidence?: string;
+    partnerUnisCount?: string;
+    partnerUnisEvidence?: string;
+  }>({});
+
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+    fetch(`${apiBase}/study/claims`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setClaims(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const hasVisaClaim = !!(claims.visaSuccessRate?.trim() && claims.visaSuccessEvidence?.trim());
+  const hasPartnerClaim = !!(claims.partnerUnisCount?.trim() && claims.partnerUnisEvidence?.trim());
+
   const feats = [
     { title: "Dedicated Consultants", desc: "Direct access to your assigned education advisor with transparent milestone updates.", icon: Users },
     { title: "Personalized Matching", desc: "Every student is unique. We match you to universities that fit your exact grades, budget, and career goals.", icon: CheckCircle },
@@ -39,18 +62,46 @@ export function WhyChooseUsSection() {
                   </span>
                 </div>
 
-                {/* 3 Key Institutional Metrics */}
+                {/* Key Institutional Metrics (Unverified claims hidden until source/evidence is provided in admin) */}
                 <div className="grid grid-cols-3 gap-3 mb-6">
+                  {hasVisaClaim ? (
+                    <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center relative group">
+                      <div className="text-xl sm:text-2xl font-display font-bold text-brand-orange">{claims.visaSuccessRate}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 leading-tight flex items-center justify-center gap-1">
+                        <span>Visa Success</span>
+                        <Info className="w-2.5 h-2.5 text-slate-400 shrink-0 cursor-help" />
+                      </div>
+                      <div className="text-[9px] text-slate-400 mt-1 line-clamp-1 italic" title={claims.visaSuccessEvidence}>
+                        {claims.visaSuccessEvidence}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center">
+                      <div className="text-sm sm:text-base font-display font-bold text-brand-orange">Pre-Screened</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">Consular Audit</div>
+                    </div>
+                  )}
+
+                  {hasPartnerClaim ? (
+                    <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center relative group">
+                      <div className="text-xl sm:text-2xl font-display font-bold text-white">{claims.partnerUnisCount}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 leading-tight flex items-center justify-center gap-1">
+                        <span>Partner Unis</span>
+                        <Info className="w-2.5 h-2.5 text-slate-400 shrink-0 cursor-help" />
+                      </div>
+                      <div className="text-[9px] text-slate-400 mt-1 line-clamp-1 italic" title={claims.partnerUnisEvidence}>
+                        {claims.partnerUnisEvidence}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center">
+                      <div className="text-sm sm:text-base font-display font-bold text-white">Direct Guidance</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">Global Pathways</div>
+                    </div>
+                  )}
+
                   <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center">
-                    <div className="text-2xl font-display font-bold text-brand-orange">97.4%</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">Visa Success</div>
-                  </div>
-                  <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center">
-                    <div className="text-2xl font-display font-bold text-white">150+</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">Partner Unis</div>
-                  </div>
-                  <div className="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/50 text-center">
-                    <div className="text-2xl font-display font-bold text-white">100%</div>
+                    <div className="text-xl sm:text-2xl font-display font-bold text-white">100%</div>
                     <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">Continuity</div>
                   </div>
                 </div>

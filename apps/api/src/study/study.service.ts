@@ -12,20 +12,98 @@ import {
   StudyDocumentStatus,
   StudyTestStatus,
   Role,
+  MembershipTier,
 } from '@prisma/client';
 import * as crypto from 'crypto';
+import * as bcrypt from 'bcryptjs';
+import * as fs from 'fs';
+import * as path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import {
   SendCodeDto,
   VerifyCodeDto,
   StudentSignupDto,
   StudentLoginDto,
+  StudentForgotPasswordDto,
+  StudentResetPasswordDto,
   StudentOnboardingDto,
   CreatePastQuestionDto,
   UpdatePastQuestionDto,
   CreateStudentTestDto,
   UpdateStudentTestDto,
 } from './dto/study-student.dto';
+import {
+  hashPassword,
+  verifyPassword,
+  validatePasswordPolicy,
+  generateResetToken,
+  hashToken,
+} from '../common/utils/password.util';
+
+/**
+ * Welcome bonus points awarded upon new Ecosystem Account registration.
+ * Default is 500 (matching Dellics Travels). Set to 0 to disable.
+ */
+export const ECOSYSTEM_WELCOME_POINTS = Number(process.env.ECOSYSTEM_WELCOME_POINTS ?? 500);
+
+export function buildConsultResetPasswordHtml({
+  name,
+  resetUrl,
+}: {
+  name?: string | null;
+  resetUrl: string;
+}): string {
+  const displayName = name ? name.trim() : 'Student';
+  const year = new Date().getFullYear();
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Reset your Dellics Account Password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <tr>
+            <td style="padding:28px 32px;background:#0f172a;border-bottom:3px solid #0284c7;">
+              <span style="font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#38bdf8;">DELLICS EDUCATION CONSULT</span>
+              <h1 style="margin:8px 0 0;font-size:20px;font-weight:700;color:#ffffff;">Password Reset Request</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">Hello <strong>${displayName}</strong>,</p>
+              <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#475569;">
+                We received a request to reset the password for your Dellics Ecosystem Account. This account grants you unified access across <strong>Dellics Education Consult</strong> and <strong>Dellics Travels</strong>.
+              </p>
+              <div style="margin:28px 0;text-align:center;">
+                <a href="${resetUrl}" style="display:inline-block;background-color:#0284c7;color:#ffffff;font-size:14px;font-weight:600;padding:12px 28px;text-decoration:none;border-radius:8px;box-shadow:0 2px 4px rgba(2,132,199,0.25);">Reset Password</a>
+              </div>
+              <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#64748b;">
+                This link will expire in <strong>60 minutes</strong>. If you did not request a password reset, you can safely ignore this email — your account remains secure.
+              </p>
+              <p style="margin:20px 0 0;padding-top:16px;border-top:1px solid #f1f5f9;font-size:12px;line-height:1.5;color:#94a3b8;word-break:break-all;">
+                Button not working? Copy and paste this URL into your browser:<br>
+                <a href="${resetUrl}" style="color:#0284c7;text-decoration:underline;">${resetUrl}</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#94a3b8;">&copy; ${year} Dellics Education Consult. All rights reserved.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
 
 @Injectable()
 export class StudyService {
@@ -77,7 +155,7 @@ export class StudyService {
         `DELETE FROM storage.objects WHERE bucket_id = 'consult-documents' AND name = $1;`,
         storagePath,
       );
-    } catch {}
+    } catch { }
   }
 
   // ==========================================
@@ -113,16 +191,19 @@ export class StudyService {
     this.logger.log(`[STUDENT VERIFICATION CODE DISPATCH] To: ${cleanEmail} | Code: ${rawCode} (Expires in 10 mins)`);
 
     // 3. Dispatch via Resend API if configured
-    if (process.env.RESEND_API_KEY) {
+    const apiKey = process.env.CONSULT_RESEND_API_KEY || process.env.RESEND_API_KEY;
+    const fromAddress = process.env.CONSULT_RESEND_FROM_EMAIL || process.env.RESEND_FROM_EMAIL || 'Dellics Education Consult <admissions@dellics.com>';
+
+    if (apiKey) {
       try {
         const res = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: process.env.RESEND_FROM_EMAIL || 'Dellics Education Consult <admissions@dellics.com>',
+            from: fromAddress,
             to: cleanEmail,
             subject: `${rawCode} is your Dellics Education Consult verification code`,
             html: `
@@ -137,7 +218,7 @@ export class StudyService {
                 </div>
                 <p style="font-size: 12px; color: #64748b;">This code expires in 10 minutes. If you did not request this code, please disregard this email.</p>
                 <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-                <p style="font-size: 11px; color: #94a3b8;">Community 25 Devtraco Courts Rd, Tema, Greater Accra, Ghana | admissions@dellics.com</p>
+                <p style="font-size: 11px; color: #94a3b8;">Community 25 Devtraco Courts Rd, Tema, Greater Accra, Ghana | admissions@dellicseducation.com</p>
               </div>
             `,
           }),
@@ -145,20 +226,24 @@ export class StudyService {
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           this.logger.error(`Resend API dispatch error: ${JSON.stringify(errData)}`);
-          if (process.env.NODE_ENV === 'production') {
-            throw new BadRequestException('Email dispatch service temporarily unavailable. Please try again later.');
-          }
+          throw new BadRequestException("We couldn't send the code. Please try again.");
         }
       } catch (err: any) {
-        this.logger.warn(`Resend email delivery failed: ${err.message}`);
-        if (process.env.NODE_ENV === 'production') {
-          throw new BadRequestException('Email service error. Verification code could not be sent.');
+        if (err instanceof BadRequestException) {
+          throw err;
         }
+        this.logger.error(`Resend email delivery failed: ${err.message}`);
+        throw new BadRequestException("We couldn't send the code. Please try again.");
       }
     } else {
       if (process.env.NODE_ENV === 'production') {
-        this.logger.error('RESEND_API_KEY is not configured in production environment.');
-        throw new BadRequestException('Email service configuration missing. Please contact support.');
+        this.logger.error('CONSULT_RESEND_API_KEY / RESEND_API_KEY is not configured in production environment.');
+        throw new BadRequestException("We couldn't send the code. Please try again.");
+      } else {
+        this.logger.warn(`=================================================================`);
+        this.logger.warn(`[LOCAL DEV ONLY - NO RESEND CONFIGURED]`);
+        this.logger.warn(`Verification code for ${cleanEmail}: ${rawCode}`);
+        this.logger.warn(`=================================================================`);
       }
     }
 
@@ -228,82 +313,189 @@ export class StudyService {
       throw new BadRequestException('Email address is required.');
     }
 
-    // Require email verification code before creating or linking account
-    if (!dto.code || dto.code.trim().length !== 6) {
-      throw new BadRequestException('A valid 6-digit email verification code is required to register or link an account.');
+    if (!dto.password || !dto.password.trim()) {
+      throw new BadRequestException('Password is required.');
     }
 
-    const codeHash = this.hashVerificationCode(dto.code.trim());
-    const validVerification = await this.prisma.studentVerification.findFirst({
-      where: {
-        email: cleanEmail,
-        code_hash: codeHash,
-        verified_at: { not: null },
-      },
-      orderBy: { created_at: 'desc' },
-    });
-
-    if (!validVerification) {
-      // Also allow if code is valid and expires_at > now
-      const pendingVerification = await this.prisma.studentVerification.findFirst({
-        where: {
-          email: cleanEmail,
-          code_hash: codeHash,
-          expires_at: { gt: new Date() },
-        },
-        orderBy: { created_at: 'desc' },
-      });
-
-      if (!pendingVerification) {
-        throw new BadRequestException('Invalid or expired verification code. Please verify your email first.');
+    // Under-18 verification & parental consent enforcement
+    if (dto.isUnder18) {
+      if (!dto.parentName?.trim() || !dto.parentEmail?.trim() || !dto.parentConsent) {
+        throw new BadRequestException('Applicants under 18 must provide parent/guardian name, email, and consent.');
       }
-
-      await this.prisma.studentVerification.update({
-        where: { id: pendingVerification.id },
-        data: { verified_at: new Date() },
-      });
     }
 
-    // Check if user already exists
-    let user = await this.prisma.user.findUnique({
+    // Password policy check
+    const policy = validatePasswordPolicy(dto.password);
+    if (!policy.isValid) {
+      throw new BadRequestException(policy.errors[0] || 'Password does not meet requirements.');
+    }
+
+    // Check if user already exists across the Dellics Ecosystem
+    const existing = await this.prisma.user.findUnique({
       where: { email: cleanEmail },
     });
 
-    if (user) {
-      // Link student profile to existing user only after verification
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          role: user.role === Role.ADMIN ? Role.ADMIN : Role.STUDENT,
-          name: user.name || fullName,
-          phone: dto.phone || user.phone,
-        },
-      });
-      this.logger.log(`Linked verified student profile to existing Dellics Travels user: ${user.email} (${user.id})`);
-    } else {
-      // Create new user account
-      user = await this.prisma.user.create({
-        data: {
-          id: crypto.randomUUID(),
-          email: cleanEmail,
-          name: fullName,
-          phone: dto.phone || null,
-          role: Role.STUDENT,
-          onboarding_completed: false,
-        },
-      });
-      this.logger.log(`Created new verified student account: ${user.email} (${user.id})`);
+    if (existing) {
+      throw new BadRequestException(
+        'You already have a Dellics account. Please log in with your Dellics email and password.',
+      );
     }
+
+    // 1. Hash password matching Dellics Travels scrypt ecosystem standard
+    const passwordHash = hashPassword(dto.password);
+
+    const initialProfileData = {
+      firstName: dto.firstName.trim(),
+      lastName: dto.lastName.trim(),
+      email: cleanEmail,
+      phone: dto.phone?.trim() || null,
+      isUnder18: !!dto.isUnder18,
+      parentName: dto.parentName?.trim() || null,
+      parentEmail: dto.parentEmail?.trim() || null,
+      parentConsent: !!dto.parentConsent,
+      isVerified: true,
+      isCompleted: false,
+    };
+
+    // 2. Create user in public."User" (Keep role "USER" so all Travels & Consult features are accessible)
+    const dbUser = await this.prisma.user.create({
+      data: {
+        id: crypto.randomUUID(),
+        email: cleanEmail,
+        name: fullName,
+        phone: dto.phone?.trim() || null,
+        role: Role.USER,
+        membership_tier: MembershipTier.EXPLORER,
+        points_balance: ECOSYSTEM_WELCOME_POINTS,
+        password_hash: passwordHash,
+        student_profile: initialProfileData,
+        onboarding_completed: false,
+      },
+    });
+
+    // 3. Automatically sync to Supabase auth.users & auth.identities
+    try {
+      const userMeta = JSON.stringify({
+        full_name: fullName,
+        name: fullName,
+        phone: dto.phone?.trim() || '',
+        role: 'USER',
+        membership_tier: 'EXPLORER',
+      });
+
+      await this.prisma.$executeRawUnsafe(`
+        INSERT INTO auth.users (
+          instance_id,
+          id,
+          aud,
+          role,
+          email,
+          encrypted_password,
+          email_confirmed_at,
+          invited_at,
+          confirmation_token,
+          confirmation_sent_at,
+          recovery_token,
+          recovery_sent_at,
+          email_change_token_new,
+          email_change,
+          email_change_sent_at,
+          last_sign_in_at,
+          raw_app_meta_data,
+          raw_user_meta_data,
+          is_super_admin,
+          created_at,
+          updated_at,
+          phone,
+          phone_confirmed_at,
+          phone_change,
+          phone_change_token,
+          phone_change_sent_at,
+          email_change_token_current,
+          email_change_confirm_status,
+          banned_until,
+          reauthentication_token,
+          reauthentication_sent_at,
+          is_sso_user,
+          deleted_at
+        ) VALUES (
+          '00000000-0000-0000-0000-000000000000',
+          '${dbUser.id}'::uuid,
+          'authenticated',
+          'authenticated',
+          '${cleanEmail}',
+          '$2a$10$placeholderencryptedpasswordhashforemailrecoveryonly0000',
+          NOW(),
+          NULL,
+          '',
+          NULL,
+          '',
+          NULL,
+          '',
+          '',
+          NULL,
+          NOW(),
+          '{"provider":"email","providers":["email"]}',
+          '${userMeta.replace(/'/g, "''")}',
+          false,
+          NOW(),
+          NOW(),
+          ${dto.phone ? `'${dto.phone.trim().replace(/'/g, "''")}'` : 'NULL'},
+          ${dto.phone ? 'NOW()' : 'NULL'},
+          '',
+          '',
+          NULL,
+          '',
+          0,
+          NULL,
+          '',
+          NULL,
+          false,
+          NULL
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          email = EXCLUDED.email,
+          raw_user_meta_data = EXCLUDED.raw_user_meta_data,
+          updated_at = NOW();
+      `);
+
+      await this.prisma.$executeRawUnsafe(`
+        INSERT INTO auth.identities (
+          id,
+          user_id,
+          identity_data,
+          provider,
+          provider_id,
+          last_sign_in_at,
+          created_at,
+          updated_at
+        ) VALUES (
+          '${dbUser.id}',
+          '${dbUser.id}'::uuid,
+          jsonb_build_object('sub', '${dbUser.id}', 'email', '${cleanEmail}'),
+          'email',
+          '${dbUser.id}',
+          NOW(),
+          NOW(),
+          NOW()
+        )
+        ON CONFLICT (id) DO NOTHING;
+      `);
+    } catch (authSyncErr: any) {
+      this.logger.warn(`Auto-sync to Supabase auth.users notice: ${authSyncErr.message}`);
+    }
+
+    this.logger.log(`Created new ecosystem user account: ${dbUser.email} (${dbUser.id})`);
 
     return {
       success: true,
       user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        profile: user.student_profile,
-        onboardingCompleted: user.onboarding_completed,
+        id: dbUser.id,
+        email: dbUser.email,
+        name: dbUser.name,
+        role: dbUser.role,
+        profile: dbUser.student_profile,
+        onboardingCompleted: dbUser.onboarding_completed,
       },
     };
   }
@@ -311,9 +503,14 @@ export class StudyService {
   async studentLogin(dto: StudentLoginDto) {
     const cleanEmail = (dto.email || '').trim().toLowerCase();
     if (!cleanEmail) {
-      throw new BadRequestException('Email is required.');
+      throw new BadRequestException('Email address is required.');
     }
 
+    if (!dto.password || !dto.password.trim()) {
+      throw new BadRequestException('Password is required.');
+    }
+
+    // Locate user in public."User"
     const user = await this.prisma.user.findUnique({
       where: { email: cleanEmail },
       include: {
@@ -324,13 +521,41 @@ export class StudyService {
       },
     });
 
-    if (!user) {
-      throw new NotFoundException('No account found for this email. Please complete registration first.');
+    if (!user || !user.password_hash) {
+      throw new UnauthorizedException('Invalid email or password.');
     }
 
-    const nameParts = (user.name || '').split(' ');
-    const firstName = nameParts[0] || 'Student';
-    const lastName = nameParts.slice(1).join(' ') || '';
+    // Unified password verification (supports Travels scrypt and bcrypt)
+    const isPasswordValid = verifyPassword(dto.password.trim(), user.password_hash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    // On first consult login: add student_profile if missing
+    let profile = user.student_profile as Record<string, any> | null;
+    if (!profile || Object.keys(profile).length === 0) {
+      const nameParts = (user.name || '').trim().split(' ');
+      const firstName = nameParts[0] || 'Student';
+      const lastName = nameParts.slice(1).join(' ') || '';
+      profile = {
+        firstName,
+        lastName,
+        email: cleanEmail,
+        phone: user.phone || '',
+        isUnder18: false,
+        isVerified: true,
+        isCompleted: false,
+      };
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { student_profile: profile },
+      });
+      this.logger.log(`Initialized first-time student profile for ecosystem user: ${cleanEmail}`);
+    }
+
+    const nameParts = (user.name || '').trim().split(' ');
+    const firstName = profile.firstName || nameParts[0] || 'Student';
+    const lastName = profile.lastName || nameParts.slice(1).join(' ') || '';
 
     return {
       success: true,
@@ -342,10 +567,147 @@ export class StudyService {
         lastName,
         phone: user.phone,
         role: user.role,
-        profile: user.student_profile,
-        profileCompleted: user.onboarding_completed || !!user.student_profile,
+        profile,
+        profileCompleted: user.onboarding_completed || !!profile?.isCompleted,
         applications: user.study_applications,
       },
+    };
+  }
+
+  async studentForgotPassword(dto: StudentForgotPasswordDto) {
+    const cleanEmail = (dto.email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new BadRequestException('Email address is required.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: cleanEmail },
+      select: { id: true, name: true, email: true },
+    });
+
+    let debugResetUrl: string | undefined;
+
+    if (user) {
+      const { token, tokenHash, expiresAt } = generateResetToken();
+
+      await this.prisma.passwordResetToken.deleteMany({
+        where: { user_id: user.id },
+      });
+
+      await this.prisma.passwordResetToken.create({
+        data: {
+          user_id: user.id,
+          email: cleanEmail,
+          token_hash: tokenHash,
+          expires_at: expiresAt,
+        },
+      });
+
+      const consultBaseUrl =
+        process.env.NEXT_PUBLIC_CONSULT_URL ||
+        process.env.CONSULT_URL ||
+        (process.env.NODE_ENV === 'production' ? 'https://www.dellicseducation.com' : 'http://localhost:3003');
+
+      const resetUrl = `${consultBaseUrl.replace(/\/$/, '')}/reset-password?token=${token}&email=${encodeURIComponent(cleanEmail)}`;
+      debugResetUrl = resetUrl;
+
+      const apiKey = process.env.CONSULT_RESEND_API_KEY || process.env.RESEND_API_KEY;
+      const fromAddress =
+        process.env.CONSULT_RESEND_FROM_EMAIL ||
+        process.env.RESEND_FROM_EMAIL ||
+        'Dellics Education Consult <admissions@dellics.com>';
+
+      if (apiKey) {
+        try {
+          await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: fromAddress,
+              to: cleanEmail,
+              subject: 'Reset your Dellics Account Password',
+              html: buildConsultResetPasswordHtml({ name: user.name, resetUrl }),
+            }),
+          });
+        } catch (err: any) {
+          this.logger.error(`Resend password reset dispatch error: ${err.message}`);
+        }
+      } else if (process.env.NODE_ENV !== 'production') {
+        this.logger.warn(`=================================================================`);
+        this.logger.warn(`[LOCAL DEV ONLY - PASSWORD RESET LINK GENERATED]`);
+        this.logger.warn(`To: ${cleanEmail}`);
+        this.logger.warn(`Reset URL: ${resetUrl}`);
+        this.logger.warn(`=================================================================`);
+      }
+    }
+
+    return {
+      success: true,
+      message: 'If an account exists for this email, a reset link has been sent.',
+      ...(process.env.NODE_ENV !== 'production' && debugResetUrl ? { debugResetUrl } : {}),
+    };
+  }
+
+  async studentResetPassword(dto: StudentResetPasswordDto) {
+    const cleanEmail = (dto.email || '').trim().toLowerCase();
+    if (!cleanEmail || !dto.token || !dto.password) {
+      throw new BadRequestException('Email, reset token, and new password are required.');
+    }
+
+    const policy = validatePasswordPolicy(dto.password);
+    if (!policy.isValid) {
+      throw new BadRequestException(policy.errors[0] || 'Password does not meet requirements.');
+    }
+
+    const tokenHash = hashToken(dto.token.trim());
+    const tokenRecord = await this.prisma.passwordResetToken.findFirst({
+      where: {
+        email: cleanEmail,
+        token_hash: tokenHash,
+        used_at: null,
+      },
+      include: { user: true },
+    });
+
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired password reset link. Please request a new recovery link.');
+    }
+
+    if (new Date() > new Date(tokenRecord.expires_at)) {
+      await this.prisma.passwordResetToken.update({
+        where: { id: tokenRecord.id },
+        data: { used_at: new Date() },
+      });
+      throw new BadRequestException('This password reset link has expired. Please request a new link.');
+    }
+
+    const newPasswordHash = hashPassword(dto.password);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: tokenRecord.user_id },
+        data: { password_hash: newPasswordHash },
+      });
+      await tx.passwordResetToken.update({
+        where: { id: tokenRecord.id },
+        data: { used_at: new Date() },
+      });
+    });
+
+    try {
+      await this.prisma.$executeRawUnsafe(`
+        UPDATE auth.users
+        SET updated_at = NOW()
+        WHERE id = '${tokenRecord.user_id}'::uuid;
+      `);
+    } catch { }
+
+    return {
+      success: true,
+      message: 'Password updated successfully. You can now log in with your new password.',
     };
   }
 
@@ -370,7 +732,7 @@ export class StudyService {
           email: cleanEmail,
           name: fullName,
           phone: profile.phone || null,
-          role: Role.STUDENT,
+          role: Role.USER, // Requirement 1: Keep role "USER"
           student_profile: profile,
           onboarding_completed: true,
         },
@@ -845,7 +1207,7 @@ export class StudyService {
         storagePath,
         JSON.stringify({ mimetype: file.mimetype, size: file.size }),
       );
-    } catch {}
+    } catch { }
 
     const signedUrl = await this.getStorageSignedUrl(storagePath, 3600);
 
@@ -962,6 +1324,164 @@ export class StudyService {
     }
 
     await this.prisma.studyTest.delete({ where: { id: testId } });
+    return { success: true };
+  }
+
+  // ==========================================
+  // CLAIMS & EVIDENCE MANAGEMENT
+  // ==========================================
+  private getClaimsFilePath(): string {
+    const dir = path.join(process.cwd(), 'data', 'consult');
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    return path.join(dir, 'consult-claims.json');
+  }
+
+  async getClaims() {
+    try {
+      const filePath = this.getClaimsFilePath();
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        return JSON.parse(raw);
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to read consult claims file: ${err.message}`);
+    }
+
+    // Default: claims are empty/unfilled until evidence is provided
+    return {
+      visaSuccessRate: '',
+      visaSuccessEvidence: '',
+      partnerUnisCount: '',
+      partnerUnisEvidence: '',
+      updatedAt: null,
+    };
+  }
+
+  async updateClaims(dto: {
+    visaSuccessRate?: string;
+    visaSuccessEvidence?: string;
+    partnerUnisCount?: string;
+    partnerUnisEvidence?: string;
+  }) {
+    const filePath = this.getClaimsFilePath();
+    const current = await this.getClaims();
+
+    const updated = {
+      ...current,
+      visaSuccessRate: dto.visaSuccessRate !== undefined ? dto.visaSuccessRate.trim() : current.visaSuccessRate,
+      visaSuccessEvidence: dto.visaSuccessEvidence !== undefined ? dto.visaSuccessEvidence.trim() : current.visaSuccessEvidence,
+      partnerUnisCount: dto.partnerUnisCount !== undefined ? dto.partnerUnisCount.trim() : current.partnerUnisCount,
+      partnerUnisEvidence: dto.partnerUnisEvidence !== undefined ? dto.partnerUnisEvidence.trim() : current.partnerUnisEvidence,
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      fs.writeFileSync(filePath, JSON.stringify(updated, null, 2), 'utf-8');
+    } catch (err: any) {
+      this.logger.error(`Failed to write consult claims file: ${err.message}`);
+      throw new BadRequestException('Could not persist claims data.');
+    }
+
+    return { success: true, data: updated };
+  }
+
+  // ==========================================
+  // OFFICIAL PARTNER UNIVERSITIES
+  // ==========================================
+  private getPartnersFilePath(): string {
+    const dir = path.join(process.cwd(), 'data', 'consult');
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    return path.join(dir, 'official-partners.json');
+  }
+
+  async getOfficialPartners() {
+    try {
+      const filePath = this.getPartnersFilePath();
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const list = JSON.parse(raw);
+        return Array.isArray(list) ? list.filter((p: any) => p.isActive !== false) : [];
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to read official partners file: ${err.message}`);
+    }
+    return [];
+  }
+
+  async getOfficialPartnersAdmin() {
+    try {
+      const filePath = this.getPartnersFilePath();
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const list = JSON.parse(raw);
+        return Array.isArray(list) ? list : [];
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to read official partners file: ${err.message}`);
+    }
+    return [];
+  }
+
+  async createOfficialPartner(dto: {
+    name: string;
+    country: string;
+    logoUrl?: string;
+    websiteUrl?: string;
+    partnershipTier?: string;
+    accreditationNote?: string;
+  }) {
+    if (!dto.name?.trim() || !dto.country?.trim()) {
+      throw new BadRequestException('Institution name and country are required.');
+    }
+
+    const partners = await this.getOfficialPartnersAdmin();
+    const newPartner = {
+      id: `partner_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+      name: dto.name.trim(),
+      country: dto.country.trim(),
+      logoUrl: dto.logoUrl?.trim() || null,
+      websiteUrl: dto.websiteUrl?.trim() || null,
+      partnershipTier: dto.partnershipTier?.trim() || 'Official Representative',
+      accreditationNote: dto.accreditationNote?.trim() || null,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    partners.push(newPartner);
+    fs.writeFileSync(this.getPartnersFilePath(), JSON.stringify(partners, null, 2), 'utf-8');
+    return { success: true, data: newPartner };
+  }
+
+  async updateOfficialPartner(id: string, dto: any) {
+    const partners = await this.getOfficialPartnersAdmin();
+    const idx = partners.findIndex((p: any) => p.id === id);
+    if (idx === -1) {
+      throw new NotFoundException('Partner university not found.');
+    }
+
+    partners[idx] = {
+      ...partners[idx],
+      ...dto,
+      updatedAt: new Date().toISOString(),
+    };
+
+    fs.writeFileSync(this.getPartnersFilePath(), JSON.stringify(partners, null, 2), 'utf-8');
+    return { success: true, data: partners[idx] };
+  }
+
+  async deleteOfficialPartner(id: string) {
+    const partners = await this.getOfficialPartnersAdmin();
+    const filtered = partners.filter((p: any) => p.id !== id);
+    if (filtered.length === partners.length) {
+      throw new NotFoundException('Partner university not found.');
+    }
+
+    fs.writeFileSync(this.getPartnersFilePath(), JSON.stringify(filtered, null, 2), 'utf-8');
     return { success: true };
   }
 }

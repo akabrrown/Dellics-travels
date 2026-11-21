@@ -23,6 +23,8 @@ import {
   VerifyCodeDto,
   StudentSignupDto,
   StudentLoginDto,
+  StudentForgotPasswordDto,
+  StudentResetPasswordDto,
   StudentOnboardingDto,
   CreatePastQuestionDto,
   UpdatePastQuestionDto,
@@ -32,7 +34,7 @@ import {
 
 @Controller('study')
 export class StudyController {
-  constructor(private readonly studyService: StudyService) {}
+  constructor(private readonly studyService: StudyService) { }
 
   // ==========================================
   // STUDENT AUTH & VERIFICATION ENDPOINTS
@@ -56,6 +58,16 @@ export class StudyController {
   @Post('auth/login')
   async login(@Body() body: StudentLoginDto) {
     return this.studyService.studentLogin(body);
+  }
+
+  @Post('auth/forgot-password')
+  async forgotPassword(@Body() body: StudentForgotPasswordDto) {
+    return this.studyService.studentForgotPassword(body);
+  }
+
+  @Post('auth/reset-password')
+  async resetPassword(@Body() body: StudentResetPasswordDto) {
+    return this.studyService.studentResetPassword(body);
   }
 
   @Post('onboarding')
@@ -232,5 +244,51 @@ export class StudyController {
   @UseGuards(AdminAuthGuard)
   async deletePastQuestion(@Param('id') id: string) {
     return this.studyService.deletePastQuestion(id);
+  }
+
+  // ==========================================
+  // CLAIMS & MARKETING METRICS
+  // ==========================================
+  @Get('claims')
+  async getClaims() {
+    return this.studyService.getClaims();
+  }
+
+  @Patch('claims')
+  @UseGuards(AdminAuthGuard)
+  async updateClaims(@Body() body: any) {
+    return this.studyService.updateClaims(body);
+  }
+
+  // ==========================================
+  // OFFICIAL PARTNER UNIVERSITIES
+  // ==========================================
+  @Get('official-partners')
+  async getOfficialPartners() {
+    return this.studyService.getOfficialPartners();
+  }
+
+  @Get('official-partners/admin')
+  @UseGuards(AdminAuthGuard)
+  async getOfficialPartnersAdmin() {
+    return this.studyService.getOfficialPartnersAdmin();
+  }
+
+  @Post('official-partners')
+  @UseGuards(AdminAuthGuard)
+  async createOfficialPartner(@Body() body: any) {
+    return this.studyService.createOfficialPartner(body);
+  }
+
+  @Patch('official-partners/:id')
+  @UseGuards(AdminAuthGuard)
+  async updateOfficialPartner(@Param('id') id: string, @Body() body: any) {
+    return this.studyService.updateOfficialPartner(id, body);
+  }
+
+  @Delete('official-partners/:id')
+  @UseGuards(AdminAuthGuard)
+  async deleteOfficialPartner(@Param('id') id: string) {
+    return this.studyService.deleteOfficialPartner(id);
   }
 }

@@ -377,11 +377,6 @@ export function HeroSection() {
         
         {/* Top Typography & Call To Actions */}
         <div className="max-w-4xl text-left space-y-2.5 sm:space-y-3.5 pt-1 pb-3 sm:pb-4">
-          <span className="inline-flex items-center gap-1.5 sm:gap-2 py-1 px-3 rounded-full bg-white/10 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider backdrop-blur-md border border-white/20 shadow-sm drop-shadow-sm max-w-full">
-            <Sparkles className="w-3.5 h-3.5 text-brand-orange shrink-0" />
-            <span className="truncate">Ghana’s Trusted Partner for International Education</span>
-          </span>
-
           <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-display font-extrabold text-white leading-[1.15] tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] break-words">
             Dellics <span className="text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] underline decoration-brand-orange decoration-4 underline-offset-8">Education Consult</span>
           </h1>
@@ -568,7 +563,7 @@ export function HeroSection() {
                                 </div>
                                 <p className="text-xs text-slate-300 max-w-sm mx-auto mt-1 leading-relaxed">
                                   We couldn&rsquo;t find an exact program match under your current criteria{destination ? ` in ${destination}` : ''}{studyLevel ? ` (${studyLevel})` : ''}.
-                                  Our certified advisors work directly with over 150+ accredited global institutions and can identify customized entry pathways or alternative programs for you.
+                                  Our certified advisors work directly with accredited global institutions and can identify customized entry pathways or alternative programs for you.
                                 </p>
                               </div>
                               <div className="pt-2 flex flex-wrap items-center justify-center gap-2">

@@ -43,8 +43,8 @@ export default function UniversityAdmissionsPage() {
   ];
 
   const highlights = [
-    { label: 'Application Success Rate', val: '98%' },
-    { label: 'Partner Universities', val: '120+' },
+    { label: 'Admissions Dossier', val: '100% Audit' },
+    { label: 'Primary Study Hubs', val: 'UK, US, CA, AU' },
     { label: 'Average Offer Turnaround', val: '2-4 Weeks' },
     { label: 'Dedicated Education Counsellors', val: '1-on-1' },
   ];

@@ -3,6 +3,8 @@ import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "../components/layout/site-header";
 import { SiteFooter } from "../components/layout/site-footer";
+import { CookieConsentBanner } from "../components/layout/CookieConsentBanner";
+import { AnalyticsProvider } from "../components/analytics/AnalyticsProvider";
 import { AuthProvider } from "../components/auth/auth-context";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -32,9 +34,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${poppins.variable}`}>
       <body className="antialiased min-h-screen flex flex-col font-sans">
         <AuthProvider>
+          <AnalyticsProvider />
           <SiteHeader />
           {children}
           <SiteFooter />
+          <CookieConsentBanner />
         </AuthProvider>
       </body>
     </html>

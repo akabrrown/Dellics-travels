@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Scale, ChevronRight, Mail, Phone, MapPin } from "lucide-react";
+import { CONSULT_EMAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Terms of Service | Dellics Education Consult",
@@ -359,8 +360,8 @@ export default function TermsOfServicePage() {
               <div className="font-bold text-navy text-base">Dellics Education Consult</div>
               <div className="flex items-center gap-3 text-sm text-slate-700">
                 <Mail className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href="mailto:info@dellics.com" className="text-brand-orange hover:underline">
-                  info@dellics.com
+                <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-brand-orange hover:underline">
+                  {CONSULT_EMAILS.info}
                 </a>
               </div>
               <div className="flex items-center gap-3 text-sm text-slate-700">

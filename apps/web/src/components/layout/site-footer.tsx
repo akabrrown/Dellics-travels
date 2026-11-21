@@ -51,7 +51,7 @@ const SUPPORT_LINKS = [
 ];
 
 const CONSULT_URL =
-  process.env.NEXT_PUBLIC_CONSULT_URL || "https://www.dellicseductionconsult.com";
+  process.env.NEXT_PUBLIC_CONSULT_URL || "https://www.dellicseducation.com";
 
 const STUDY_ABROAD_LINKS = [
   { label: "Dellics Education Consult", href: CONSULT_URL },

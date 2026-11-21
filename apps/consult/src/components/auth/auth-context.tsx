@@ -83,8 +83,20 @@ interface AuthContextType {
   user: StudentUser | null;
   isLoggedIn: boolean;
   isLoading: boolean;
-  login: (email: string, name?: string) => Promise<{ success: boolean; error?: string }>;
-  signup: (data: { firstName: string; lastName: string; email: string; phone?: string; code?: string }) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password?: string) => Promise<{ success: boolean; error?: string }>;
+  signup: (data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    password: string;
+    isUnder18?: boolean;
+    parentName?: string;
+    parentEmail?: string;
+    parentConsent?: boolean;
+  }) => Promise<{ success: boolean; error?: string }>;
+  forgotPassword: (email: string) => Promise<{ success: boolean; message?: string; error?: string }>;
+  resetPassword: (email: string, token: string, password: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   logout: () => void;
   saveProfile: (profile: Partial<StudentProfile>) => Promise<{ success: boolean; error?: string }>;
   verifyEmailCode: (code: string) => Promise<boolean>;
@@ -170,9 +182,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ email: email.trim().toLowerCase(), name }),
       });
       const data = await res.json();
-      return { success: res.ok, message: data.message };
+      if (!res.ok) {
+        return { success: false, message: data.message || "We couldn't send the code. Please try again." };
+      }
+      return { success: true, message: data.message };
     } catch (err: any) {
-      return { success: false, message: err.message || "Failed to send code." };
+      return { success: false, message: "We couldn't send the code. Please try again." };
     }
   };
 
@@ -193,23 +208,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (email: string, customName?: string): Promise<{ success: boolean; error?: string }> => {
+  const login = async (email: string, password?: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const cleanEmail = email.trim().toLowerCase();
       const res = await fetch(`${API_BASE}/study/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail }),
+        body: JSON.stringify({ email: cleanEmail, password: password?.trim() }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.message || "Login failed. Please check credentials." };
+        return { success: false, error: data.message || "Invalid email or password." };
       }
 
       localStorage.setItem("dellics_user_email", cleanEmail);
       if (data.user?.name) {
         localStorage.setItem("dellics_user_name", data.user.name);
+      }
+      if (data.user?.profile) {
+        localStorage.setItem("dellics_student_profile", JSON.stringify(data.user.profile));
       }
 
       await syncUser();
@@ -219,18 +237,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signup = async (data: { firstName: string; lastName: string; email: string; phone?: string; code?: string }): Promise<{ success: boolean; error?: string }> => {
+  const signup = async (data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    password: string;
+    isUnder18?: boolean;
+    parentName?: string;
+    parentEmail?: string;
+    parentConsent?: boolean;
+  }): Promise<{ success: boolean; error?: string }> => {
     try {
       const cleanEmail = data.email.trim().toLowerCase();
       const res = await fetch(`${API_BASE}/study/auth/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          firstName: data.firstName,
-          lastName: data.lastName,
+          firstName: data.firstName.trim(),
+          lastName: data.lastName.trim(),
           email: cleanEmail,
-          phone: data.phone,
-          code: data.code,
+          phone: data.phone?.trim() || undefined,
+          password: data.password,
+          isUnder18: data.isUnder18,
+          parentName: data.parentName?.trim() || undefined,
+          parentEmail: data.parentEmail?.trim() || undefined,
+          parentConsent: data.parentConsent,
         }),
       });
 
@@ -246,6 +278,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err.message || "Network error during signup." };
+    }
+  };
+
+  const forgotPassword = async (email: string): Promise<{ success: boolean; message?: string; error?: string }> => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await fetch(`${API_BASE}/study/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.message || "Failed to process recovery request." };
+      }
+      return { success: true, message: data.message };
+    } catch (err: any) {
+      return { success: false, error: err.message || "Network error requesting password reset." };
+    }
+  };
+
+  const resetPassword = async (
+    email: string,
+    token: string,
+    password: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await fetch(`${API_BASE}/study/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, token: token.trim(), password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.message || "Failed to reset password." };
+      }
+      return { success: true, message: data.message };
+    } catch (err: any) {
+      return { success: false, error: err.message || "Network error resetting password." };
     }
   };
 
@@ -314,6 +386,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         signup,
+        forgotPassword,
+        resetPassword,
         logout,
         saveProfile,
         verifyEmailCode,

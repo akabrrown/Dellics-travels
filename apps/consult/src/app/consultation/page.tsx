@@ -16,6 +16,7 @@ import {
   Sparkles,
   ChevronRight
 } from "lucide-react";
+import { CONSULT_EMAILS } from "@/lib/config";
 
 export default function ConsultationPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -486,7 +487,7 @@ export default function ConsultationPage() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Official Email</div>
                     <div className="text-slate-300">
-                      info@dellics.com · admissions@dellics.com
+                      {CONSULT_EMAILS.info} · {CONSULT_EMAILS.admissions}
                     </div>
                   </div>
                 </div>

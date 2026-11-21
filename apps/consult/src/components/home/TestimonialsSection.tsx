@@ -59,7 +59,7 @@ export function TestimonialsSection() {
           <div className="h-10 w-px bg-slate-300 hidden sm:block"></div>
           <div className="flex flex-col text-center sm:text-left">
             <span className="font-bold text-slate-800 leading-tight">Rated 4.9 out of 5</span>
-            <span className="text-sm text-slate-500">Based on 150+ verified student reviews</span>
+            <span className="text-sm text-slate-500">Based on verified student reviews</span>
           </div>
         </div>
 

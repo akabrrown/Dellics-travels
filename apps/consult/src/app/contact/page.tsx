@@ -13,6 +13,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { FaqSection } from "../../components/home";
+import { CONSULT_EMAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Contact Us | Dellics Education Consult",
@@ -116,24 +117,36 @@ export default function ContactPage() {
               <h2 className="text-xl font-display font-bold text-navy mb-2">
                 Official Email
               </h2>
-              <div className="space-y-2 mb-6">
+              <div className="space-y-3 mb-6">
                 <div>
-                  <a href="mailto:info@dellics.com" className="text-base font-semibold text-slate-900 hover:text-brand-orange block">
-                    info@dellics.com
+                  <a href={`mailto:${CONSULT_EMAILS.admissions}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
+                    {CONSULT_EMAILS.admissions}
                   </a>
-                  <span className="text-xs text-slate-500">General Information</span>
+                  <span className="text-xs text-slate-500">Admissions & Applications</span>
                 </div>
                 <div>
-                  <a href="mailto:admissions@dellics.com" className="text-base font-semibold text-slate-900 hover:text-brand-orange block">
-                    admissions@dellics.com
+                  <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
+                    {CONSULT_EMAILS.info}
                   </a>
-                  <span className="text-xs text-slate-500">Application Submissions</span>
+                  <span className="text-xs text-slate-500">General Enquiries</span>
+                </div>
+                <div>
+                  <a href={`mailto:${CONSULT_EMAILS.support}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
+                    {CONSULT_EMAILS.support}
+                  </a>
+                  <span className="text-xs text-slate-500">Student Support & Portal</span>
+                </div>
+                <div>
+                  <a href={`mailto:${CONSULT_EMAILS.partnerships}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
+                    {CONSULT_EMAILS.partnerships}
+                  </a>
+                  <span className="text-xs text-slate-500">University & Institution Partnerships</span>
                 </div>
               </div>
             </div>
             <div>
               <a
-                href="mailto:info@dellics.com"
+                href={`mailto:${CONSULT_EMAILS.info}`}
                 className="inline-flex items-center gap-2 text-sm font-bold text-emerald-600 hover:text-emerald-700 transition-colors group-hover:translate-x-1 duration-200"
               >
                 <span>Email Our Team</span>

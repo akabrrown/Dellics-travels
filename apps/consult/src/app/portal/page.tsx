@@ -377,16 +377,6 @@ export default function StudentPortalPage() {
         </div>
       </section>
 
-      {/* Affiliation Disclaimer */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-center gap-2.5">
-          <Info className="w-4 h-4 text-amber-700 shrink-0" />
-          <span>
-            <strong>Affiliation Note:</strong> Dellics is an independent education consultancy and is not affiliated with College Board, ETS, IELTS, or other exam bodies.
-          </span>
-        </div>
-      </div>
-
       {/* 2. THREE ANNOUNCEMENT CARDS BELOW HERO */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 relative z-20">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1046,7 +1036,7 @@ export default function StudentPortalPage() {
                             <MessageSquare className="w-3.5 h-3.5" /> Chat on WhatsApp
                           </a>
                           <a
-                            href={`mailto:${consultationRequest.assignedConsultant.email || "admissions@dellics.com"}`}
+                            href={`mailto:${consultationRequest.assignedConsultant.email || "admissions@dellicseducation.com"}`}
                             className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition-colors"
                           >
                             Email Advisor
