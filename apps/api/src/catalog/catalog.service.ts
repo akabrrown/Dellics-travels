@@ -57,17 +57,40 @@ export class CatalogService {
   }
 
   async getSchools(country?: string) {
-    const where: any = {};
-    if (country && country !== 'all') {
-      where.country = { equals: country, mode: 'insensitive' };
-    }
+    try {
+      const where: any = {};
+      if (country && country !== 'all') {
+        where.country = { equals: country, mode: 'insensitive' };
+      }
 
-    const schools = await this.prisma.catalogSchool.findMany({
-      where,
-      orderBy: { created_at: 'desc' },
-    });
+      const schools = await this.prisma.catalogSchool.findMany({
+        where,
+        orderBy: { created_at: 'desc' },
+      });
 
-    if (schools.length === 0) {
+      if (schools.length === 0) {
+        let filtered = DEFAULT_CATALOG_SCHOOLS;
+        if (country && country !== 'all') {
+          filtered = filtered.filter(
+            (s) =>
+              s.country.toLowerCase() === country.toLowerCase() ||
+              s.location?.toLowerCase() === country.toLowerCase()
+          );
+        }
+        return { success: true, data: filtered, source: 'default_fallback' };
+      }
+
+      const formatted = schools.map((s) => this.formatSchool(s));
+      // Merge database schools with default catalog schools so seed universities remain accessible
+      const dbSchoolNames = new Set(formatted.map((s) => s.name.toLowerCase().trim()));
+      const remainingDefaults = DEFAULT_CATALOG_SCHOOLS.filter(
+        (def) => !dbSchoolNames.has(def.name.toLowerCase().trim())
+      );
+      const combined = [...formatted, ...remainingDefaults];
+
+      return { success: true, data: combined, source: 'database' };
+    } catch (err: any) {
+      this.logger.warn(`Catalog query fallback triggered: ${err.message}`);
       let filtered = DEFAULT_CATALOG_SCHOOLS;
       if (country && country !== 'all') {
         filtered = filtered.filter(
@@ -78,9 +101,6 @@ export class CatalogService {
       }
       return { success: true, data: filtered, source: 'default_fallback' };
     }
-
-    const formatted = schools.map((s) => this.formatSchool(s));
-    return { success: true, data: formatted, source: 'database' };
   }
 
   async createSchool(dto: CreateCatalogSchoolDto) {

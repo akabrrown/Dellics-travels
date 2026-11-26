@@ -46,7 +46,7 @@ export default function StudyInUKPage() {
               Study in the <span className="text-brand-orange">United Kingdom</span>
             </h1>
             <p className="text-slate-300 text-lg md:text-xl leading-relaxed mb-8">
-              Fast-track your career with globally renowned 1-year Master’s and 3-year Bachelor’s degrees. 
+              Fast-track your career with globally renowned 1-year Master’s and 3-year Bachelor’s degrees.
               Most international students enrolled at degree level have authorized term-time work rights and may qualify to stay up to 2 years (3 years for doctoral graduates) post-graduation under the UK Graduate Route.
             </p>
             <div className="flex flex-wrap gap-4">

@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole, AdminRole } from "@/lib/roles";
-import { isAuthenticated, getAdminSession, clearAdminSession, AdminUserSession } from "@/lib/auth";
+import { isAuthenticated, getAdminSession, setAdminSession, clearAdminSession, AdminUserSession } from "@/lib/auth";
 import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { ADMIN_CONFIG } from "@/lib/config";
 import { Sparkles } from "lucide-react";

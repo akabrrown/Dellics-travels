@@ -141,8 +141,13 @@ export function HeroSection() {
       }
     };
     loadSchools();
+    window.addEventListener("focus", loadSchools);
+    const interval = setInterval(loadSchools, 15000);
+
     return () => {
       isMounted = false;
+      window.removeEventListener("focus", loadSchools);
+      clearInterval(interval);
     };
   }, []);
 

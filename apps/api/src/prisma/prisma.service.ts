@@ -64,19 +64,21 @@ export function sanitizeDatabaseUrl(rawUrl?: string): string | undefined {
     if (queryIndex !== -1) {
       const queryPart = trimmed.slice(queryIndex + 1);
 
-      // If connect_timeout is already present in query params, leave untouched
-      if (/(?:^|[&?])connect_timeout=/i.test(queryPart)) {
-        return trimmed;
+      let result = trimmed;
+      if (!/(?:^|[&?])connect_timeout=/i.test(queryPart)) {
+        const sep = result.endsWith('?') || result.endsWith('&') ? '' : '&';
+        result = `${result}${sep}connect_timeout=30`;
       }
-
-      // Append connect_timeout=30 with '&'
-      const sep = trimmed.endsWith('?') || trimmed.endsWith('&') ? '' : '&';
-      return `${trimmed}${sep}connect_timeout=30`;
+      if (!/(?:^|[&?])pool_timeout=/i.test(queryPart)) {
+        const sep = result.endsWith('?') || result.endsWith('&') ? '' : '&';
+        result = `${result}${sep}pool_timeout=20`;
+      }
+      return result;
     }
 
     // No query string in path yet: append with '?'
     const sep = trimmed.endsWith('?') ? '' : '?';
-    return `${trimmed}${sep}connect_timeout=30`;
+    return `${trimmed}${sep}connect_timeout=30&pool_timeout=20`;
   } catch {
     // If unsure, don't modify DATABASE_URL at all — use the URL exactly as provided
     return trimmed;

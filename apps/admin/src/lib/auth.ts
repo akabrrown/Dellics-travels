@@ -41,7 +41,8 @@ export function setAdminSession(session: AdminUserSession): void {
   
   setActiveRole(session.roleId);
   
-  document.cookie = `dellics_admin_auth=${session.token}; path=/; max-age=86400; SameSite=Lax; Secure`;
+  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+  document.cookie = `dellics_admin_auth=${session.token}; path=/; max-age=86400; SameSite=Lax${isHttps ? "; Secure" : ""}`;
   window.dispatchEvent(new Event("dellics_auth_changed"));
 }
 

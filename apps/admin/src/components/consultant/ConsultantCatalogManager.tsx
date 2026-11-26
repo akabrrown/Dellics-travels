@@ -265,7 +265,7 @@ export function ConsultantCatalogManager() {
         showToast(`University "${formData.name.trim()}" updated successfully!`, "success");
       } else {
         await adminApi.post("/catalog/schools", payload);
-        showToast(`University "${formData.name.trim()}" added to Consult search feed!`, "success");
+        showToast(`Added to Live Feed! "${formData.name.trim()}" is now live and searchable on the Consult hero page.`, "success");
       }
       setIsModalOpen(false);
       await loadSchools();
@@ -329,24 +329,32 @@ export function ConsultantCatalogManager() {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification (Green for success, Red for error) */}
+      {/* Toast Notification (Fixed Floating Banner) */}
       {toast && (
         <div
-          className={`p-4 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm animate-in fade-in duration-200 border ${
-            toast.type === "error"
-              ? "bg-rose-50 border-rose-200 text-rose-800"
-              : "bg-emerald-50 border-emerald-200 text-emerald-800"
-          }`}
+          className={`fixed top-6 left-1/2 -translate-x-1/2 z-[100] max-w-xl w-[90vw] p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-between shadow-2xl animate-in fade-in slide-in-from-top-4 duration-300 border-2 ${toast.type === "error"
+              ? "bg-rose-900/95 border-rose-500 text-rose-50 backdrop-blur-md"
+              : "bg-emerald-950/95 border-emerald-400 text-emerald-50 backdrop-blur-md"
+            }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {toast.type === "error" ? (
-              <AlertTriangle className="size-4 text-rose-600 shrink-0" />
+              <div className="size-8 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="size-5 text-rose-400" />
+              </div>
             ) : (
-              <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+              <div className="size-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="size-5 text-emerald-400" />
+              </div>
             )}
-            <span>{toast.text}</span>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider font-extrabold opacity-75">
+                {toast.type === "error" ? "Action Failed" : "Success · Live Feed Updated"}
+              </div>
+              <div className="text-white font-bold">{toast.text}</div>
+            </div>
           </div>
-          <button onClick={() => setToast(null)} className="opacity-70 hover:opacity-100">
+          <button onClick={() => setToast(null)} className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors ml-3">
             <X className="size-4" />
           </button>
         </div>
@@ -893,10 +901,12 @@ export function ConsultantCatalogManager() {
                   <CheckCircle2 className="size-4" />
                   <span>
                     {isSubmitting
-                      ? "Saving..."
+                      ? editingSchoolId
+                        ? "Saving Changes..."
+                        : "Adding to Feed..."
                       : editingSchoolId
-                      ? "Save Changes"
-                      : "Add to Feed"}
+                        ? "Save Changes"
+                        : "Add to Feed"}
                   </span>
                 </button>
               </div>

@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { 
-  HeroSection, 
-  UniversityPartners, 
-  HowItWorksSection, 
-  ServicesSection, 
-  RecommendedServices, 
-  DashboardShowcase, 
-  WhyChooseUsSection, 
+import {
+  HeroSection,
+  UniversityPartners,
+  HowItWorksSection,
+  ServicesSection,
+  RecommendedServices,
+  DashboardShowcase,
+  WhyChooseUsSection,
   FaqSection
 } from '../components/home';
 
