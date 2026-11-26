@@ -24,13 +24,19 @@ import {
 } from "lucide-react";
 import {
   CatalogSchool,
-  DEFAULT_CATALOG_SCHOOLS,
-  CATALOG_STORAGE_KEY,
-  CATALOG_EVENT_KEY,
-  CONSULT_API_BASE
+  DEFAULT_CATALOG_SCHOOLS
 } from "@/lib/consult-catalog";
+import { adminApi } from "@/lib/api";
 
 type SortField = "name-asc" | "name-desc" | "recent" | "tuition";
+
+const INTAKE_SEASONS = [
+  "Fall / Autumn",
+  "Spring",
+  "Summer",
+  "Winter",
+  "Rolling",
+];
 
 export function ConsultantCatalogManager() {
   const [schools, setSchools] = useState<CatalogSchool[]>([]);
@@ -39,12 +45,23 @@ export function ConsultantCatalogManager() {
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [badgeFilter, setBadgeFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortField>("recent");
-  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [schoolToDelete, setSchoolToDelete] = useState<CatalogSchool | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Multi-intake builder state
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const intakeYears = useMemo(
+    () => [currentYear, currentYear + 1, currentYear + 2, currentYear + 3],
+    [currentYear]
+  );
+  const [selectedIntakes, setSelectedIntakes] = useState<string[]>([]);
+  const [intakeSeason, setIntakeSeason] = useState<string>("Fall / Autumn");
+  const [intakeYear, setIntakeYear] = useState<number>(currentYear);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -55,7 +72,6 @@ export function ConsultantCatalogManager() {
     city: "",
     tuition: "",
     applicationFee: "",
-    intake: "Sep 2026",
     ranking: "",
     scholarshipCoverage: "",
     badges: {
@@ -69,92 +85,39 @@ export function ConsultantCatalogManager() {
     },
   });
 
-  // 1. Load initial schools from API or LocalStorage
+  const showToast = (text: string, type: "success" | "error" = "success") => {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 5000);
+  };
+
+  // 1. Load schools directly from NestJS API (no localStorage fallback)
   const loadSchools = async () => {
     setLoading(true);
-    let loaded: CatalogSchool[] = [];
-
-    // Attempt API fetch first
     try {
-      const res = await fetch(`${CONSULT_API_BASE}/api/catalog`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-          loaded = json.data;
-        }
+      const res = await adminApi.get<{ success: boolean; data: CatalogSchool[] }>("/catalog/schools");
+      if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
+        setSchools(res.data);
+      } else {
+        setSchools(DEFAULT_CATALOG_SCHOOLS);
       }
-    } catch {
-      // Fallback
+    } catch (err: any) {
+      showToast("Error connecting to catalog API: " + (err.message || "Failed to load"), "error");
+      setSchools(DEFAULT_CATALOG_SCHOOLS);
+    } finally {
+      setLoading(false);
     }
-
-    // LocalStorage fallback
-    if (loaded.length === 0 && typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem(CATALOG_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            loaded = parsed;
-          }
-        }
-      } catch {}
-    }
-
-    // Default seed fallback
-    if (loaded.length === 0) {
-      loaded = DEFAULT_CATALOG_SCHOOLS;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(DEFAULT_CATALOG_SCHOOLS));
-        } catch {}
-      }
-    }
-
-    setSchools(loaded);
-    setLoading(false);
   };
 
   useEffect(() => {
     loadSchools();
   }, []);
 
-  const showToast = (msg: string) => {
-    setFeedbackMsg(msg);
-    setTimeout(() => setFeedbackMsg(null), 4500);
-  };
-
-  // Sync state to local and remote
-  const persistSchools = async (updated: CatalogSchool[], successMsg: string) => {
-    setSchools(updated);
-
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent(CATALOG_EVENT_KEY, { detail: updated }));
-      } catch {}
-    }
-
-    showToast(successMsg);
-
-    // Broadcast to Consult API in background
-    try {
-      await Promise.allSettled(
-        updated.map((s) =>
-          fetch(`${CONSULT_API_BASE}/api/catalog`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(s),
-          })
-        )
-      );
-    } catch {}
-  };
-
   // Open modal for new school
   const handleAddNew = () => {
     setEditingSchoolId(null);
+    setSelectedIntakes([`Fall ${currentYear}`]);
+    setIntakeSeason("Fall / Autumn");
+    setIntakeYear(currentYear);
     setFormData({
       name: "",
       level: "Undergraduate & Postgraduate",
@@ -163,7 +126,6 @@ export function ConsultantCatalogManager() {
       city: "",
       tuition: "",
       applicationFee: "",
-      intake: "Sep 2026",
       ranking: "",
       scholarshipCoverage: "",
       badges: {
@@ -182,15 +144,23 @@ export function ConsultantCatalogManager() {
   // Open modal for edit
   const handleEdit = (school: CatalogSchool) => {
     setEditingSchoolId(school.id);
+    if (school.intake) {
+      const parsed = school.intake.split(/[,/]/).map((s) => s.trim()).filter(Boolean);
+      setSelectedIntakes(parsed.length > 0 ? parsed : [`Fall ${currentYear}`]);
+    } else {
+      setSelectedIntakes([`Fall ${currentYear}`]);
+    }
+    setIntakeSeason("Fall / Autumn");
+    setIntakeYear(currentYear);
+
     setFormData({
       name: school.name,
       level: school.level,
-      programmes: school.programmes.join(", "),
-      location: school.location,
-      city: school.city,
-      tuition: school.tuition,
-      applicationFee: school.applicationFee,
-      intake: school.intake || "Sep 2026",
+      programmes: Array.isArray(school.programmes) ? school.programmes.join(", ") : "",
+      location: school.location || school.country || "",
+      city: school.city || "",
+      tuition: school.tuition || "",
+      applicationFee: school.applicationFee || "",
       ranking: school.ranking || "",
       scholarshipCoverage: school.scholarshipCoverage || "",
       badges: {
@@ -206,7 +176,20 @@ export function ConsultantCatalogManager() {
     setIsModalOpen(true);
   };
 
-  // Delete School
+  // Intake pill helpers
+  const handleAddIntake = () => {
+    const seasonClean = intakeSeason === "Fall / Autumn" ? "Fall" : intakeSeason;
+    const formatted = `${seasonClean} ${intakeYear}`;
+    if (!selectedIntakes.includes(formatted)) {
+      setSelectedIntakes([...selectedIntakes, formatted]);
+    }
+  };
+
+  const handleRemoveIntake = (intakeToRemove: string) => {
+    setSelectedIntakes(selectedIntakes.filter((i) => i !== intakeToRemove));
+  };
+
+  // Delete School via API
   const handleDelete = (school: CatalogSchool) => {
     setSchoolToDelete(school);
   };
@@ -215,17 +198,16 @@ export function ConsultantCatalogManager() {
     if (!schoolToDelete) return;
     const target = schoolToDelete;
     setSchoolToDelete(null);
-    const updated = schools.filter((s) => s.id !== target.id);
-    await persistSchools(updated, `"${target.name}" removed from Consult search feed.`);
-
     try {
-      await fetch(`${CONSULT_API_BASE}/api/catalog?id=${encodeURIComponent(target.id)}`, {
-        method: "DELETE",
-      });
-    } catch {}
+      await adminApi.delete(`/catalog/schools/${target.id}`);
+      showToast(`University "${target.name}" removed from Consult search feed.`, "success");
+      setSchools((prev) => prev.filter((s) => s.id !== target.id));
+    } catch (err: any) {
+      showToast(`Failed to remove school: ${err.message || "Network error"}`, "error");
+    }
   };
 
-  // Move Up / Move Down for sort accessibility
+  // Move Up / Move Down in list
   const handleMove = (index: number, direction: "up" | "down") => {
     if (direction === "up" && index === 0) return;
     if (direction === "down" && index === schools.length - 1) return;
@@ -235,22 +217,16 @@ export function ConsultantCatalogManager() {
     const temp = reordered[index];
     reordered[index] = reordered[targetIndex];
     reordered[targetIndex] = temp;
-
-    persistSchools(reordered, "Catalog search order updated.");
+    setSchools(reordered);
+    showToast("Catalog display order adjusted.", "success");
   };
 
-  // Reset to defaults
-  const handleResetDefaults = () => {
-    if (!confirm("Reset the Consult search catalog to the default partner universities?")) return;
-    persistSchools(DEFAULT_CATALOG_SCHOOLS, "Catalog reset to default verified partner universities.");
-  };
-
-  // Submit Form (Add or Edit)
+  // Submit Form (Add or Edit) via NestJS API
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.name.trim() || !formData.location.trim()) {
-      alert("University name and location/country are required.");
+      showToast("University name and location/country are required.", "error");
       return;
     }
 
@@ -259,53 +235,45 @@ export function ConsultantCatalogManager() {
       .map((p) => p.trim())
       .filter(Boolean);
 
-    const now = new Date().toISOString();
+    const intakeString =
+      selectedIntakes.length > 0
+        ? selectedIntakes.join(", ")
+        : `Fall ${currentYear}`;
 
-    if (editingSchoolId) {
-      // Edit
-      const updated = schools.map((s) => {
-        if (s.id === editingSchoolId) {
-          return {
-            ...s,
-            name: formData.name.trim(),
-            level: formData.level,
-            programmes: progsArray.length > 0 ? progsArray : s.programmes,
-            location: formData.location.trim(),
-            city: formData.city.trim(),
-            tuition: formData.tuition.trim() || "Contact admissions",
-            applicationFee: formData.applicationFee.trim() || "Free",
-            intake: formData.intake.trim() || "Sep 2026",
-            ranking: formData.ranking.trim(),
-            scholarshipCoverage: formData.scholarshipCoverage.trim(),
-            badges: { ...formData.badges },
-            updatedAt: now,
-          };
-        }
-        return s;
-      });
-      await persistSchools(updated, `University "${formData.name}" updated successfully.`);
-    } else {
-      // Add
-      const newSchool: CatalogSchool = {
-        id: `school-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        name: formData.name.trim(),
-        level: formData.level,
-        programmes: progsArray.length > 0 ? progsArray : ["General Degree Programmes"],
-        location: formData.location.trim(),
-        city: formData.city.trim(),
-        tuition: formData.tuition.trim() || "Contact admissions",
-        applicationFee: formData.applicationFee.trim() || "Free",
-        intake: formData.intake.trim() || "Sep 2026",
-        ranking: formData.ranking.trim(),
-        scholarshipCoverage: formData.scholarshipCoverage.trim(),
-        badges: { ...formData.badges },
-        createdAt: now,
-        updatedAt: now,
-      };
-      await persistSchools([newSchool, ...schools], `University "${newSchool.name}" added to Consult search feed.`);
+    const payload = {
+      name: formData.name.trim(),
+      level: formData.level,
+      country: formData.location.trim(),
+      location: formData.location.trim(),
+      city: formData.city.trim(),
+      tuition: formData.tuition.trim() || "Contact admissions",
+      applicationFee: formData.applicationFee.trim() || "Free",
+      application_fee: formData.applicationFee.trim() || "Free",
+      intake: intakeString,
+      ranking: formData.ranking.trim(),
+      scholarshipCoverage: formData.scholarshipCoverage.trim(),
+      scholarship_coverage: formData.scholarshipCoverage.trim(),
+      badges: { ...formData.badges },
+      programmes: progsArray.length > 0 ? progsArray : ["General Degree Programmes"],
+      popular_programs: progsArray.length > 0 ? progsArray : ["General Degree Programmes"],
+    };
+
+    setIsSubmitting(true);
+    try {
+      if (editingSchoolId) {
+        await adminApi.put(`/catalog/schools/${editingSchoolId}`, payload);
+        showToast(`University "${formData.name.trim()}" updated successfully!`, "success");
+      } else {
+        await adminApi.post("/catalog/schools", payload);
+        showToast(`University "${formData.name.trim()}" added to Consult search feed!`, "success");
+      }
+      setIsModalOpen(false);
+      await loadSchools();
+    } catch (err: any) {
+      showToast(`Error saving university to database: ${err.message || "Request failed"}`, "error");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsModalOpen(false);
   };
 
   // Filtered and sorted schools
@@ -313,48 +281,72 @@ export function ConsultantCatalogManager() {
     return schools
       .filter((school) => {
         const q = searchQuery.toLowerCase();
+        const schoolLocation = (school.location || school.country || "").toLowerCase();
         const matchesQuery =
           school.name.toLowerCase().includes(q) ||
-          school.location.toLowerCase().includes(q) ||
-          school.city.toLowerCase().includes(q) ||
-          school.programmes.some((p) => p.toLowerCase().includes(q));
+          schoolLocation.includes(q) ||
+          (school.city && school.city.toLowerCase().includes(q)) ||
+          (Array.isArray(school.programmes) && school.programmes.some((p) => p.toLowerCase().includes(q)));
 
         const matchesLevel =
           levelFilter === "all" ||
           (levelFilter === "undergraduate" && school.level.toLowerCase().includes("undergraduate")) ||
           (levelFilter === "postgraduate" && school.level.toLowerCase().includes("postgraduate")) ||
-          (levelFilter === "masters" && (school.level.toLowerCase().includes("master") || school.level.toLowerCase().includes("postgraduate") || school.programmes.some((p) => p.toLowerCase().includes("msc") || p.toLowerCase().includes("mba") || p.toLowerCase().includes("master"))));
+          (levelFilter === "masters" &&
+            (school.level.toLowerCase().includes("master") ||
+              school.level.toLowerCase().includes("postgraduate") ||
+              (Array.isArray(school.programmes) &&
+                school.programmes.some(
+                  (p) =>
+                    p.toLowerCase().includes("msc") ||
+                    p.toLowerCase().includes("mba") ||
+                    p.toLowerCase().includes("master")
+                ))));
 
         const matchesBadge =
           badgeFilter === "all" ||
-          (badgeFilter === "highJobDemand" && school.badges.highJobDemand) ||
-          (badgeFilter === "noVisaCap" && school.badges.noVisaCap) ||
-          (badgeFilter === "loans" && school.badges.loans) ||
-          (badgeFilter === "prime" && school.badges.prime) ||
-          (badgeFilter === "top" && school.badges.top) ||
-          (badgeFilter === "popular" && school.badges.popular) ||
-          (badgeFilter === "fastAcceptance" && school.badges.fastAcceptance);
+          (badgeFilter === "highJobDemand" && school.badges?.highJobDemand) ||
+          (badgeFilter === "noVisaCap" && school.badges?.noVisaCap) ||
+          (badgeFilter === "loans" && school.badges?.loans) ||
+          (badgeFilter === "prime" && school.badges?.prime) ||
+          (badgeFilter === "top" && school.badges?.top) ||
+          (badgeFilter === "popular" && school.badges?.popular) ||
+          (badgeFilter === "fastAcceptance" && school.badges?.fastAcceptance);
 
         return matchesQuery && matchesLevel && matchesBadge;
       })
       .sort((a, b) => {
         if (sortBy === "name-asc") return a.name.localeCompare(b.name);
         if (sortBy === "name-desc") return b.name.localeCompare(a.name);
-        if (sortBy === "recent") return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        if (sortBy === "recent") {
+          const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+          const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+          return bTime - aTime;
+        }
         return 0;
       });
   }, [schools, searchQuery, levelFilter, badgeFilter, sortBy]);
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      {feedbackMsg && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between shadow-sm animate-in fade-in duration-200">
+      {/* Toast Notification (Green for success, Red for error) */}
+      {toast && (
+        <div
+          className={`p-4 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm animate-in fade-in duration-200 border ${
+            toast.type === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-            <span>{feedbackMsg}</span>
+            {toast.type === "error" ? (
+              <AlertTriangle className="size-4 text-rose-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+            )}
+            <span>{toast.text}</span>
           </div>
-          <button onClick={() => setFeedbackMsg(null)} className="text-emerald-600 hover:text-emerald-900">
+          <button onClick={() => setToast(null)} className="opacity-70 hover:opacity-100">
             <X className="size-4" />
           </button>
         </div>
@@ -367,196 +359,165 @@ export function ConsultantCatalogManager() {
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#EA580C] text-white flex items-center gap-1">
               <Sparkles className="size-3" /> Live Feed Controller
             </span>
-            <span className="text-xs text-slate-300 font-medium">· Powers Hero Search & Student Portal</span>
+            <span className="text-xs text-slate-300 font-medium">· Powers Hero Search &amp; Student Portal</span>
           </div>
-          <h2 className="text-xl font-bold font-display">Hero Search & University Catalog Feed</h2>
+          <h2 className="text-xl font-bold font-display">Hero Search &amp; University Catalog Feed</h2>
           <p className="text-xs text-slate-200 max-w-2xl leading-relaxed">
-            Feed institutions, tuition durations, and scholarship opportunities directly to the Consult homepage hero search bar (Courses, Scholarships, Universities, Study Level, Destinations) and the Student Portal College Search engine.
+            Feed institutions, seasonal intakes, tuition, and scholarship opportunities directly to the Consult homepage hero search bar (Courses, Scholarships, Universities) and the Student Portal College Search engine.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
-            onClick={handleResetDefaults}
             type="button"
-            className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition-all flex items-center gap-1.5"
-            title="Restore seed verified universities"
+            onClick={loadSchools}
+            className="px-3.5 py-2.5 rounded-xl border border-white/20 hover:bg-white/10 text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
+            title="Refresh schools from database"
           >
             <RefreshCw className="size-3.5" />
-            <span>Defaults</span>
+            <span>Reload Feed</span>
           </button>
-
           <button
-            onClick={handleAddNew}
             type="button"
-            className="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#F4740D] text-white text-xs font-bold shadow-lg shadow-orange-950/40 transition-all flex items-center gap-2"
+            onClick={handleAddNew}
+            className="px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#F4740D] text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
           >
             <Plus className="size-4" />
-            <span>Add University</span>
+            <span>New University Entry</span>
           </button>
         </div>
       </div>
 
-      {/* Search, Filter & Sort Toolbar */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-col sm:flex-row items-center gap-3 flex-1">
-          {/* Text Search */}
-          <div className="relative w-full sm:w-72">
-            <Search className="size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search university, country, city, programme..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-slate-50 focus:bg-white"
-            />
-          </div>
-
-          {/* Level Filter */}
-          <select
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700 font-medium"
-          >
-            <option value="all">All Study Levels</option>
-            <option value="undergraduate">Undergraduate</option>
-            <option value="masters">Master's</option>
-            <option value="postgraduate">Postgraduate</option>
-          </select>
-
-          {/* Badge Filter */}
-          <select
-            value={badgeFilter}
-            onChange={(e) => setBadgeFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700 font-medium"
-          >
-            <option value="all">All Feature Badges</option>
-            <option value="highJobDemand">High Job Demand</option>
-            <option value="noVisaCap">No Visa Cap</option>
-            <option value="loans">Loans Available</option>
-            <option value="prime">Prime</option>
-            <option value="top">Top Tier</option>
-            <option value="popular">Popular</option>
-            <option value="fastAcceptance">Fast Acceptance</option>
-          </select>
+      {/* Filter & Search Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-3">
+        {/* Search */}
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search institution, city, country, or degree programme..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] text-slate-800"
+          />
         </div>
 
-        {/* Sort Controls */}
-        <div className="flex items-center gap-2 self-end lg:self-center">
-          <ArrowUpDown className="size-3.5 text-slate-400" />
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Sort:</span>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortField)}
-            className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800 font-semibold"
-          >
-            <option value="recent">Recently Updated</option>
-            <option value="name-asc">Name (A &rarr; Z)</option>
-            <option value="name-desc">Name (Z &rarr; A)</option>
-          </select>
-          <span className="text-xs font-semibold text-slate-500 ml-2">
-            ({filteredSchools.length} {filteredSchools.length === 1 ? "School" : "Schools"})
-          </span>
-        </div>
+        {/* Level Filter */}
+        <select
+          value={levelFilter}
+          onChange={(e) => setLevelFilter(e.target.value)}
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700"
+        >
+          <option value="all">All Study Levels</option>
+          <option value="undergraduate">Undergraduate</option>
+          <option value="postgraduate">Postgraduate</option>
+          <option value="masters">Master&apos;s Degrees</option>
+        </select>
+
+        {/* Badge Filter */}
+        <select
+          value={badgeFilter}
+          onChange={(e) => setBadgeFilter(e.target.value)}
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700"
+        >
+          <option value="all">All Badges</option>
+          <option value="top">Top Tier (★ Top)</option>
+          <option value="prime">Prime Partner</option>
+          <option value="popular">Popular (♥ Popular)</option>
+          <option value="fastAcceptance">Fast Acceptance (⚡)</option>
+          <option value="highJobDemand">High Job Demand</option>
+          <option value="noVisaCap">No Visa Cap</option>
+          <option value="loans">Student Loans</option>
+        </select>
+
+        {/* Sort */}
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortField)}
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700"
+        >
+          <option value="recent">Recently Updated</option>
+          <option value="name-asc">Name (A - Z)</option>
+          <option value="name-desc">Name (Z - A)</option>
+        </select>
       </div>
 
-      {/* School Cards / List */}
+      {/* Schools List */}
       {loading ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 text-xs font-medium">
-          <div className="size-8 rounded-full border-2 border-[#EA580C] border-t-transparent animate-spin mx-auto mb-3" />
-          <span>a moment loading school search feed...</span>
+        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 text-xs">
+          Loading catalog search feed from database...
         </div>
       ) : filteredSchools.length === 0 ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 space-y-3">
-          <GraduationCap className="size-10 text-slate-300 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No universities matching your filter criteria.</p>
-          <p className="text-xs text-slate-400">Click &ldquo;Add University&rdquo; above to register a new school to the feed.</p>
+        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 text-xs space-y-2">
+          <p className="font-semibold text-slate-700">No institutions found matching your filter criteria.</p>
+          <p>Try clearing your search query or reset the filter dropdowns.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="space-y-3">
           {filteredSchools.map((school, index) => (
             <div
               key={school.id}
-              className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-[#0A0060]/30 transition-all flex flex-col md:flex-row md:items-center md:justify-between gap-4 group"
+              className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:border-[#0A0060]/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
             >
-              {/* Left Details */}
-              <div className="space-y-2 flex-1">
+              <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#0A0060]/10 text-[#0A0060]">
+                  <span className="font-bold text-sm text-[#0A0060] hover:text-[#EA580C] transition-colors truncate">
+                    {school.name}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
+                    <MapPin className="size-3 text-slate-500" />
+                    {school.city ? `${school.city}, ` : ""}{school.location || school.country}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                     {school.level}
                   </span>
-                  <span className="text-xs text-slate-500 flex items-center gap-1 font-medium">
-                    <Globe2 className="size-3.5 text-slate-400" />
-                    <strong>{school.location}</strong> · {school.city}
-                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <div>
+                    <strong className="text-slate-800">Tuition:</strong> {school.tuition}
+                  </div>
+                  <div>
+                    <strong className="text-slate-800">App Fee:</strong> {school.applicationFee || "Free"}
+                  </div>
+                  <div>
+                    <strong className="text-slate-800">Intake:</strong>{" "}
+                    <span className="text-[#EA580C] font-semibold">{school.intake || "Fall 2026"}</span>
+                  </div>
                   {school.ranking && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                      {school.ranking}
-                    </span>
+                    <div>
+                      <strong className="text-slate-800">Rank:</strong> {school.ranking}
+                    </div>
                   )}
                 </div>
 
-                <h3 className="text-base font-bold text-slate-900 group-hover:text-[#0A0060] transition-colors">
-                  {school.name}
-                </h3>
+                {school.scholarshipCoverage && (
+                  <div className="text-xs text-emerald-700 flex items-center gap-1">
+                    <Award className="size-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>Scholarship:</strong> {school.scholarshipCoverage}
+                    </span>
+                  </div>
+                )}
 
-                {/* Key Programmes */}
-                <div className="text-xs text-slate-600">
-                  <span className="font-semibold text-slate-700">Programmes:</span>{" "}
-                  {school.programmes.length > 0 ? school.programmes.join(" · ") : "General Admissions"}
-                </div>
-
-                {/* Fees & Details Row */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
-                  <span className="flex items-center gap-1">
-                    <Banknote className="size-3.5 text-emerald-600" />
-                    <span>Tuition:</span> <strong className="text-slate-800">{school.tuition}</strong>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <FileCheck className="size-3.5 text-blue-600" />
-                    <span>Application Fee:</span> <strong className="text-slate-800">{school.applicationFee}</strong>
-                  </span>
-                  {school.scholarshipCoverage && (
-                    <span className="flex items-center gap-1 text-amber-700 font-medium">
-                      <Award className="size-3.5 text-amber-600" />
-                      <span>{school.scholarshipCoverage}</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Badges Row */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                  {school.badges.highJobDemand && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      ✓ High Job Demand
-                    </span>
-                  )}
-                  {school.badges.noVisaCap && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                      ✓ No Visa Cap
-                    </span>
-                  )}
-                  {school.badges.loans && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                      ✓ Loans
-                    </span>
-                  )}
-                  {school.badges.prime && (
+                {/* Badges display */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {school.badges?.prime && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                      ★ Prime
+                      Prime
                     </span>
                   )}
-                  {school.badges.top && (
+                  {school.badges?.top && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
                       ★ Top
                     </span>
                   )}
-                  {school.badges.popular && (
+                  {school.badges?.popular && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
                       ♥ Popular
                     </span>
                   )}
-                  {school.badges.fastAcceptance && (
+                  {school.badges?.fastAcceptance && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
                       ⚡ Fast Acceptance
                     </span>
@@ -573,7 +534,7 @@ export function ConsultantCatalogManager() {
                     onClick={() => handleMove(index, "up")}
                     disabled={index === 0}
                     className="p-1 rounded text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none"
-                    title="Move up in search priority"
+                    title="Move up in priority"
                   >
                     <MoveUp className="size-3.5" />
                   </button>
@@ -582,7 +543,7 @@ export function ConsultantCatalogManager() {
                     onClick={() => handleMove(index, "down")}
                     disabled={index === filteredSchools.length - 1}
                     className="p-1 rounded text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none"
-                    title="Move down in search priority"
+                    title="Move down in priority"
                   >
                     <MoveDown className="size-3.5" />
                   </button>
@@ -641,12 +602,12 @@ export function ConsultantCatalogManager() {
               {/* 1. University Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  The Name of the University *
+                  University Name *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. University of Manchester, Oxford, Harvard, Ashesi..."
+                  placeholder="e.g. University of Manchester, Oxford, Harvard, Ashesi, UPSA..."
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] focus:ring-1 focus:ring-[#0A0060]"
@@ -657,39 +618,92 @@ export function ConsultantCatalogManager() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Study Level (Undergrad / Master's / Post / Both) *
+                    Study Level *
                   </label>
                   <select
                     value={formData.level}
                     onChange={(e) => setFormData({ ...formData, level: e.target.value as any })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
                   >
-                    <option value="Undergraduate">Undergraduate (Bachelor's)</option>
-                    <option value="Master's">Master's Degree (Postgraduate Taught / MSc / MA / MBA)</option>
-                    <option value="Postgraduate">Postgraduate (Master's / PhD)</option>
-                    <option value="Undergraduate & Postgraduate">Undergraduate & Postgraduate Programmes</option>
+                    <option value="Undergraduate">Undergraduate (Bachelor&apos;s)</option>
+                    <option value="Master's">Master&apos;s Degree (Postgraduate Taught / MSc / MA / MBA)</option>
+                    <option value="Postgraduate">Postgraduate (Master&apos;s / PhD)</option>
+                    <option value="Undergraduate & Postgraduate">Undergraduate &amp; Postgraduate Programmes</option>
                     <option value="PhD / Doctorate">PhD / Doctorate</option>
                   </select>
                 </div>
 
+                {/* 3. INTAKE BY SEASON (Season dropdown + Year dropdown + Add Intake) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Upcoming Intake
+                    Upcoming Intake (Season &amp; Year) *
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Sep 2026, Jan 2027"
-                    value={formData.intake}
-                    onChange={(e) => setFormData({ ...formData, intake: e.target.value })}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={intakeSeason}
+                      onChange={(e) => setIntakeSeason(e.target.value)}
+                      className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
+                    >
+                      {INTAKE_SEASONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={intakeYear}
+                      onChange={(e) => setIntakeYear(Number(e.target.value))}
+                      className="w-24 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
+                    >
+                      {intakeYears.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={handleAddIntake}
+                      className="px-3.5 py-2 rounded-xl bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold transition-colors flex items-center gap-1 shrink-0"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  {/* Multi-intake Selected Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2 min-h-[28px]">
+                    {selectedIntakes.map((intakeItem) => (
+                      <span
+                        key={intakeItem}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200"
+                      >
+                        <span>{intakeItem}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveIntake(intakeItem)}
+                          className="hover:text-rose-600 transition-colors"
+                          title="Remove intake"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                    {selectedIntakes.length === 0 && (
+                      <span className="text-[11px] text-amber-700 italic">
+                        Select a season and year, then click &quot;Add&quot; to include an intake.
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* 3. Programmes / Postgraduate Programmes */}
+              {/* 4. Programmes / Degree Programmes */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Programmes / Postgraduate Programmes (Comma-separated)
+                  Programmes / Courses (Comma-separated)
                 </label>
                 <textarea
                   rows={2}
@@ -699,11 +713,11 @@ export function ConsultantCatalogManager() {
                   className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
                 />
                 <span className="text-[11px] text-slate-500">
-                  These feed into the subject search on the Consult home page and student portal.
+                  These feed into the Courses tab in the Consult hero search and student portal.
                 </span>
               </div>
 
-              {/* 4. Location & Campus City */}
+              {/* 5. Location & Campus City */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -726,7 +740,7 @@ export function ConsultantCatalogManager() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Manchester, Oxford, Toronto, Cambridge, Melbourne"
+                    placeholder="e.g. Manchester, Oxford, Toronto, Cambridge, Melbourne, Accra"
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -734,16 +748,16 @@ export function ConsultantCatalogManager() {
                 </div>
               </div>
 
-              {/* 5. Tuition (Duration if a year) & Application Fee */}
+              {/* 6. Tuition & Application Fee */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Tuition (Duration if a year) *
+                    Tuition (Duration / Year) *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. £28,000 / year, CAD $42,000 / year, $8,500 / year"
+                    placeholder="e.g. £28,000 / year, CAD $42,000 / year, GH₵ 12,000 / year"
                     value={formData.tuition}
                     onChange={(e) => setFormData({ ...formData, tuition: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -752,12 +766,11 @@ export function ConsultantCatalogManager() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Application Fee *
+                    Application Fee
                   </label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. £60 (Fee Waiver Available), CAD $125, Free"
+                    placeholder="e.g. Free, £60, CAD $125, GH₵ 200"
                     value={formData.applicationFee}
                     onChange={(e) => setFormData({ ...formData, applicationFee: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -765,15 +778,15 @@ export function ConsultantCatalogManager() {
                 </div>
               </div>
 
-              {/* Optional: Ranking & Scholarship Coverage */}
+              {/* 7. Institutional Ranking & Scholarship Coverage */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Ranking / Tier (Optional)
+                    Institutional Ranking (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Russell Group · Top 30 Global, Ivy League"
+                    placeholder="e.g. Russell Group, Top 20 Worldwide, No. 1 in Canada"
                     value={formData.ranking}
                     onChange={(e) => setFormData({ ...formData, ranking: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -782,11 +795,11 @@ export function ConsultantCatalogManager() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Scholarship Scheme / Coverage (Optional)
+                    Scholarship Coverage (Feeds Scholarships Tab)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 50% Tuition Waiver, Full Lester B. Pearson"
+                    placeholder="e.g. 50% Vice-Chancellor Award, Full MasterCard Foundation"
                     value={formData.scholarshipCoverage}
                     onChange={(e) => setFormData({ ...formData, scholarshipCoverage: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -794,73 +807,13 @@ export function ConsultantCatalogManager() {
                 </div>
               </div>
 
-              {/* 6. Exact 7 Badges Checkboxes */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <span className="block text-xs font-bold text-[#0A0060] uppercase tracking-wider">
-                  Target Student Badges (Select all that apply)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.highJobDemand}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, highJobDemand: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>High Job Demand</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.noVisaCap}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, noVisaCap: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>No Visa Cap</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.loans}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, loans: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>Loans</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.prime}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, prime: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>Prime</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              {/* 8. Badges */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                  Feature Highlights &amp; Badges
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs text-slate-700">
+                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formData.badges.top}
@@ -872,10 +825,25 @@ export function ConsultantCatalogManager() {
                       }
                       className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
                     />
-                    <span>Top</span>
+                    <span>★ Top Tier</span>
                   </label>
 
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.badges.prime}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          badges: { ...formData.badges, prime: e.target.checked },
+                        })
+                      }
+                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
+                    />
+                    <span>Prime Partner</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formData.badges.popular}
@@ -887,10 +855,10 @@ export function ConsultantCatalogManager() {
                       }
                       className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
                     />
-                    <span>Popular</span>
+                    <span>♥ Popular</span>
                   </label>
 
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer col-span-2 sm:col-span-1">
+                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formData.badges.fastAcceptance}
@@ -902,7 +870,7 @@ export function ConsultantCatalogManager() {
                       }
                       className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
                     />
-                    <span>Fast Acceptance</span>
+                    <span>⚡ Fast Acceptance</span>
                   </label>
                 </div>
               </div>
@@ -911,24 +879,33 @@ export function ConsultantCatalogManager() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#F4740D] text-white text-xs font-bold shadow-md transition-all flex items-center gap-2"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#F4740D] text-white text-xs font-bold shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   <CheckCircle2 className="size-4" />
-                  <span>{editingSchoolId ? "Save Changes" : "Add to Feed"}</span>
+                  <span>
+                    {isSubmitting
+                      ? "Saving..."
+                      : editingSchoolId
+                      ? "Save Changes"
+                      : "Add to Feed"}
+                  </span>
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-      {/* PROFESSIONAL DELETE CONFIRMATION MODAL */}
+
+      {/* Delete Confirmation Modal */}
       {schoolToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 text-slate-900 animate-in fade-in zoom-in-95 duration-150 space-y-5">
@@ -942,7 +919,7 @@ export function ConsultantCatalogManager() {
                   Remove {schoolToDelete.name}?
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Are you sure you want to remove <strong className="text-slate-700">{schoolToDelete.name}</strong> ({schoolToDelete.city}, {schoolToDelete.location}) from the Consult search catalog?
+                  Are you sure you want to remove <strong className="text-slate-700">{schoolToDelete.name}</strong> ({schoolToDelete.city}, {schoolToDelete.location || schoolToDelete.country}) from the Consult search catalog?
                 </p>
               </div>
             </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Calendar, DollarSign, Clock, Briefcase, GraduationCap, Building2, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Calendar, DollarSign, Clock, Briefcase, GraduationCap, Building2, CheckCircle2, ExternalLink } from 'lucide-react';
 import { CtaBanner } from '@/components/home';
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function StudyInUKPage() {
 
   const keyFacts = [
     { icon: Clock, label: 'Masters Duration', val: '1 Year Taught' },
-    { icon: Briefcase, label: 'Graduate Work Visa', val: '2 Years (3 for PhD)' },
+    { icon: Briefcase, label: 'Graduate Work Visa', val: 'Up to 2 Years (3 for PhD)' },
     { icon: DollarSign, label: 'Average Tuition', val: '£12,500 - £22,000 / yr' },
     { icon: Calendar, label: 'Key Intakes', val: 'September & January' },
   ];
@@ -29,7 +29,7 @@ export default function StudyInUKPage() {
     { phase: 'Selection', title: 'Consultation & Course Selection', desc: 'Select from over 50,000 degree courses aligned with your academic background and career goals.' },
     { phase: 'Offer Letter', title: 'Application & Offer Letter', desc: 'Receive conditional or unconditional offers within 2-4 weeks via our direct university partner channels.' },
     { phase: 'CAS Compliance', title: 'CAS Issuance & Financial Audit', desc: 'Fulfill academic conditions, pay the university tuition deposit, and obtain your Confirmation of Acceptance for Studies (CAS).' },
-    { phase: 'Visa Lodgement', title: 'Student Route Visa Application', desc: 'Submit your UK Student Route visa dossier with verified 28-day funds, TB screening, and VFS biometrics.' },
+    { phase: 'Visa Lodgement', title: 'Student visa (Student route) Application', desc: 'Most applicants will need verified 28-day financial evidence, TB screening certificate where applicable, and biometrics at a visa application centre. Requirements vary by applicant circumstance.' },
   ];
 
   return (
@@ -47,7 +47,7 @@ export default function StudyInUKPage() {
             </h1>
             <p className="text-slate-300 text-lg md:text-xl leading-relaxed mb-8">
               Fast-track your career with globally renowned 1-year Master’s and 3-year Bachelor’s degrees. 
-              Work 20 hours per week during term-time and stay up to 2 years post-graduation under the UK Graduate Route.
+              Most international students enrolled at degree level have authorized term-time work rights and may qualify to stay up to 2 years (3 years for doctoral graduates) post-graduation under the UK Graduate Route.
             </p>
             <div className="flex flex-wrap gap-4">
               <Link
@@ -142,12 +142,34 @@ export default function StudyInUKPage() {
               </div>
             ))}
           </div>
+
+          {/* Official Source Link & Last Reviewed Date */}
+          <div className="mt-12 p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <span className="font-bold text-slate-800">Official UK Visas &amp; Immigration Resource</span>
+              <p className="text-slate-600">
+                Immigration rules and student visa guidance are published officially by the UK Home Office. Requirements vary based on course level and applicant nationality:
+              </p>
+            </div>
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
+              <a
+                href="https://www.gov.uk/student-visa"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-800"
+              >
+                <span>gov.uk/student-visa</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <span className="text-[11px] text-slate-400">Last reviewed: November 2026</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <CtaBanner
         title="Ready to Study in the United Kingdom?"
-        desc="Applications are actively open for the upcoming UK academic intakes. Contact our UK advisory desk now."
+        desc="Applications are actively open for upcoming UK academic intakes. Contact our UK advisory desk now."
       />
     </main>
   );

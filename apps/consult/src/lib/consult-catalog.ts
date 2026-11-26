@@ -3,7 +3,9 @@ export interface CatalogSchool {
   name: string;
   level: "Undergraduate" | "Postgraduate" | "Undergraduate & Postgraduate" | "Master's" | "PhD / Doctorate";
   programmes: string[];
+  popular_programs?: string[];
   location: string;
+  country?: string;
   city: string;
   tuition: string;
   applicationFee: string;
@@ -33,7 +35,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Oxford, England",
     tuition: "£29,000 - £44,000 / year",
     applicationFee: "£75",
-    intake: "Oct 2026",
+    intake: "Fall 2026",
     ranking: "Top 3 Worldwide",
     scholarshipCoverage: "Full Clarendon Fund & Rhodes Scholarship",
     badges: {
@@ -57,7 +59,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Manchester, England",
     tuition: "£28,000 / year",
     applicationFee: "£60 (Fee Waiver Available)",
-    intake: "Sep 2026",
+    intake: "Fall 2026, Spring 2027",
     ranking: "Russell Group - Top 30 Worldwide",
     scholarshipCoverage: "50% Tuition Waiver - Vice-Chancellor's Award",
     badges: {
@@ -81,7 +83,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Toronto, Ontario",
     tuition: "CAD $42,000 / year",
     applicationFee: "CAD $125",
-    intake: "Sep 2026 / Jan 2027",
+    intake: "Fall 2026, Winter 2027",
     ranking: "No. 1 in Canada - Top 20 Worldwide",
     scholarshipCoverage: "Full Tuition + Living Costs (Lester B. Pearson)",
     badges: {
@@ -97,7 +99,31 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     updatedAt: "2026-10-22T00:00:00Z",
   },
   {
-    id: "harvard-04",
+    id: "ubc-04",
+    name: "University of British Columbia (UBC)",
+    level: "Undergraduate & Postgraduate",
+    programmes: ["BSc Applied Biology", "Master of Data Science", "Bachelor of International Economics", "BSc Forestry"],
+    location: "Canada",
+    city: "Vancouver, British Columbia",
+    tuition: "CAD $35,000 / year",
+    applicationFee: "CAD $120",
+    intake: "Fall 2026, Winter 2027",
+    ranking: "Top 40 Worldwide",
+    scholarshipCoverage: "International Leader of Tomorrow Award",
+    badges: {
+      highJobDemand: true,
+      noVisaCap: true,
+      loans: true,
+      prime: false,
+      top: true,
+      popular: true,
+      fastAcceptance: true,
+    },
+    createdAt: "2026-03-10T00:00:00Z",
+    updatedAt: "2026-10-22T00:00:00Z",
+  },
+  {
+    id: "harvard-05",
     name: "Harvard University",
     level: "Undergraduate & Postgraduate",
     programmes: ["Master of Business Administration (MBA)", "BA Economics", "MSc Computational Science & Engineering", "LLM Law"],
@@ -105,7 +131,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Cambridge, Massachusetts",
     tuition: "USD $55,000 / year",
     applicationFee: "$85",
-    intake: "Aug 2026",
+    intake: "Fall 2026",
     ranking: "Ivy League - Global Tier 1",
     scholarshipCoverage: "100% Need-Blind Financial Aid for International Students",
     badges: {
@@ -121,7 +147,31 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     updatedAt: "2026-10-22T00:00:00Z",
   },
   {
-    id: "melbourne-05",
+    id: "mit-06",
+    name: "Massachusetts Institute of Technology (MIT)",
+    level: "Undergraduate & Postgraduate",
+    programmes: ["BSc Electrical Engineering & CS (EECS)", "MSc Technology and Policy", "MIT Sloan MBA", "BSc Physics"],
+    location: "United States",
+    city: "Cambridge, Massachusetts",
+    tuition: "$57,590 / year",
+    applicationFee: "$75",
+    intake: "Fall 2026",
+    ranking: "No. 1 Worldwide for Engineering & Tech",
+    scholarshipCoverage: "100% Demonstrated Need-Based Financial Aid",
+    badges: {
+      highJobDemand: true,
+      noVisaCap: true,
+      loans: true,
+      prime: true,
+      top: true,
+      popular: true,
+      fastAcceptance: false,
+    },
+    createdAt: "2026-02-01T00:00:00Z",
+    updatedAt: "2026-10-22T00:00:00Z",
+  },
+  {
+    id: "melbourne-07",
     name: "University of Melbourne",
     level: "Undergraduate & Postgraduate",
     programmes: ["Master of Information Technology", "Bachelor of Biomedicine", "Master of Finance", "Master of Architecture"],
@@ -129,7 +179,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Melbourne, Victoria",
     tuition: "AUD $44,000 / year",
     applicationFee: "AUD $100",
-    intake: "Feb 2027 / Jul 2027",
+    intake: "Spring 2027, Summer 2027",
     ranking: "No. 1 in Australia - Top 15 Worldwide",
     scholarshipCoverage: "100% or 50% Tuition Fee Remission",
     badges: {
@@ -145,7 +195,31 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     updatedAt: "2026-10-22T00:00:00Z",
   },
   {
-    id: "ashesi-06",
+    id: "sydney-08",
+    name: "University of Sydney",
+    level: "Undergraduate & Postgraduate",
+    programmes: ["Bachelor of Nursing (Advanced)", "Master of Cybersecurity", "Bachelor of Commerce", "Master of Project Management"],
+    location: "Australia",
+    city: "Sydney, New South Wales",
+    tuition: "AUD $45,000 / year",
+    applicationFee: "AUD $100",
+    intake: "Spring 2027, Summer 2027",
+    ranking: "Group of Eight (#18 QS)",
+    scholarshipCoverage: "Sydney International Student Award",
+    badges: {
+      highJobDemand: true,
+      noVisaCap: true,
+      loans: true,
+      prime: false,
+      top: true,
+      popular: true,
+      fastAcceptance: true,
+    },
+    createdAt: "2026-04-15T00:00:00Z",
+    updatedAt: "2026-10-22T00:00:00Z",
+  },
+  {
+    id: "ashesi-09",
     name: "Ashesi University",
     level: "Undergraduate",
     programmes: ["BSc Computer Science", "BSc Business Administration", "BSc Management Information Systems", "BSc Mechanical Engineering"],
@@ -153,7 +227,7 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     city: "Berekuso, Eastern Region",
     tuition: "$8,500 / year",
     applicationFee: "$50 (Free for early bird)",
-    intake: "Aug 2026",
+    intake: "Fall 2026",
     ranking: "Top Private University in West Africa",
     scholarshipCoverage: "Full MasterCard Foundation Comprehensive Scholarship",
     badges: {
@@ -168,41 +242,61 @@ export const DEFAULT_CATALOG_SCHOOLS: CatalogSchool[] = [
     createdAt: "2026-05-18T00:00:00Z",
     updatedAt: "2026-10-22T00:00:00Z",
   },
+  {
+    id: "upsa-10",
+    name: "University of Professional Studies, Accra (UPSA)",
+    level: "Undergraduate & Postgraduate",
+    programmes: ["BSc Accounting & Finance", "MBA Marketing", "MSc Information Technology Management", "Bachelor of Laws (LLB)"],
+    location: "Ghana",
+    city: "Accra, Greater Accra",
+    tuition: "GH₵ 12,000 / year",
+    applicationFee: "GH₵ 250",
+    intake: "Fall 2026, Spring 2027",
+    ranking: "Leading Public Business & Professional University",
+    scholarshipCoverage: "UPSA Vice Chancellor's Endowment Fund",
+    popular_programs: ["BSc Accounting & Finance", "MBA Marketing", "MSc Information Technology Management", "Bachelor of Laws (LLB)"],
+    badges: {
+      highJobDemand: true,
+      noVisaCap: true,
+      loans: true,
+      prime: true,
+      top: true,
+      popular: true,
+      fastAcceptance: true,
+    },
+    createdAt: "2026-05-20T00:00:00Z",
+    updatedAt: "2026-10-22T00:00:00Z",
+  },
+  {
+    id: "central-11",
+    name: "Central University",
+    level: "Undergraduate & Postgraduate",
+    programmes: ["Doctor of Pharmacy (PharmD)", "BSc Physician Assistantship", "BSc Civil Engineering", "MBA Finance"],
+    location: "Ghana",
+    city: "Miotso / Accra, Greater Accra",
+    tuition: "GH₵ 11,500 / year",
+    applicationFee: "GH₵ 200",
+    intake: "Fall 2026, Spring 2027",
+    ranking: "Top Accredited Private University in Ghana",
+    scholarshipCoverage: "Merit & Academic Excellence Concessions",
+    popular_programs: ["Doctor of Pharmacy (PharmD)", "BSc Physician Assistantship", "BSc Civil Engineering", "MBA Finance"],
+    badges: {
+      highJobDemand: true,
+      noVisaCap: true,
+      loans: true,
+      prime: false,
+      top: true,
+      popular: true,
+      fastAcceptance: true,
+    },
+    createdAt: "2026-05-22T00:00:00Z",
+    updatedAt: "2026-10-22T00:00:00Z",
+  },
 ];
 
-export const CATALOG_STORAGE_KEY = "dellics_consult_catalog_schools";
 export const CATALOG_EVENT_KEY = "dellics:catalog_updated";
 
 export function getLocalCatalogSchools(): CatalogSchool[] {
-  if (typeof window === "undefined") {
-    return DEFAULT_CATALOG_SCHOOLS;
-  }
-  try {
-    const raw = localStorage.getItem(CATALOG_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(DEFAULT_CATALOG_SCHOOLS));
-      return DEFAULT_CATALOG_SCHOOLS;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-    return DEFAULT_CATALOG_SCHOOLS;
-  } catch (err) {
-    return DEFAULT_CATALOG_SCHOOLS;
-  }
+  return DEFAULT_CATALOG_SCHOOLS;
 }
 
-export function saveLocalCatalogSchools(schools: CatalogSchool[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(schools));
-    window.dispatchEvent(new CustomEvent(CATALOG_EVENT_KEY, { detail: schools }));
-  } catch (err) {}
-}
-
-export function notifyCatalogUpdated() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(CATALOG_EVENT_KEY));
-  }
-}

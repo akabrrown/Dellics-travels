@@ -11,8 +11,8 @@ import {
 } from '../components/home';
 
 export const metadata: Metadata = {
-  title: 'Dellics Education Consult | Study Abroad in UK, Canada, USA & Australia',
-  description: 'Expert guidance for Ghanaian and international students. We manage university admissions, scholarships, IELTS prep, and visa compliance for top global destinations.',
+  title: 'Dellics Education Consult – Your International Education & Student Mobility Partner',
+  description: 'Dellics Education Consult – Your International Education & Student Mobility Partner. We turn study abroad aspirations into reality with end-to-end support.',
 };
 
 export default function ConsultHome() {

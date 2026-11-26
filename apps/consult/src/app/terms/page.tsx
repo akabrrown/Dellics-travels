@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Scale, ChevronRight, Mail, Phone, MapPin } from "lucide-react";
-import { CONSULT_EMAILS } from "@/lib/config";
+import { Scale, ChevronRight, Mail, Phone, MapPin, Building2, AlertTriangle, ShieldCheck } from "lucide-react";
+import { COMPANY_DETAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Terms of Service | Dellics Education Consult",
   description:
-    "Official Terms of Service governing the use of Dellics Education Consult website and services.",
+    "Official Terms of Service governing the educational consultancy services and website of Dellics Education Consult.",
 };
 
 export default function TermsOfServicePage() {
+  const lastUpdated = "November 25, 2026";
+
   return (
     <main className="min-h-screen bg-slate-50 font-sans py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
@@ -32,11 +34,15 @@ export default function TermsOfServicePage() {
             TERMS OF SERVICE
           </h1>
           <p className="text-slate-600 text-base sm:text-lg leading-relaxed">
-            Welcome to Dellics Education Consult. These Terms of Service (“Terms”) govern your access to and use of the website, information, and services provided by <strong>Dellics Education Consult</strong> (“we,” “us,” or “our”).
+            Welcome to {COMPANY_DETAILS.businessName}. These Terms of Service (“Terms”) govern your access to and use of the website, student portal, and educational consultancy services provided by <strong>{COMPANY_DETAILS.businessName}</strong> (“we,” “us,” or “our”).
           </p>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed mt-3">
-            By accessing our website, submitting an enquiry, booking a consultation, or using our services, you agree to these Terms. If you do not agree, please discontinue use of our services.
+            By creating an account, booking a consultation, submitting an enquiry, or engaging our services, you agree to be bound by these Terms. If you do not agree to these Terms, please do not use our services.
           </p>
+          <div className="mt-6 pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+            <span>Last updated: <strong className="text-slate-700">{lastUpdated}</strong></span>
+            <span>Governing Law: <strong className="text-slate-700">{COMPANY_DETAILS.jurisdiction}</strong></span>
+          </div>
         </div>
 
         {/* Content Document */}
@@ -46,93 +52,114 @@ export default function TermsOfServicePage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">1</span>
-              Introduction
+              Company Details
             </h2>
-            <p>Welcome to Dellics Education Consult.</p>
-            <p className="mt-2">
-              These Terms of Service (“Terms”) govern your access to and use of the website, information, and services provided by <strong>Dellics Education Consult</strong> (“we,” “us,” or “our”).
+            <p>
+              These Terms constitute a legally binding agreement between you (“Student,” “Client,” or “User”) and <strong>{COMPANY_DETAILS.businessName}</strong>, a business registered in Ghana under registration number <strong>{COMPANY_DETAILS.registrationNumber}</strong>, with offices located at {COMPANY_DETAILS.address}.
             </p>
-            <p className="mt-2">
-              Dellics Education Consult provides guidance and support to individuals exploring international education opportunities, including university admissions, scholarship guidance, visa assistance, test preparation, online counselling, and related services.
-            </p>
-            <p className="mt-2">
-              By accessing our website, submitting an enquiry, booking a consultation, or using our services, you agree to these Terms. If you do not agree, please discontinue use of our services.
-            </p>
+            
+            <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200/80 p-5 space-y-2 text-xs text-slate-700">
+              <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-navy mb-1">
+                <Building2 className="w-4 h-4 text-brand-orange" />
+                <span>Entity Credentials</span>
+              </div>
+              <p><strong>Business Name:</strong> {COMPANY_DETAILS.businessName}</p>
+              <p><strong>Registration Number:</strong> {COMPANY_DETAILS.registrationNumber} ({COMPANY_DETAILS.registrationType})</p>
+              <p><strong>Office Location:</strong> {COMPANY_DETAILS.address}</p>
+              <p><strong>Contact Telephone:</strong> {COMPANY_DETAILS.phone}</p>
+              <p><strong>Official Email:</strong> {COMPANY_DETAILS.emails.info}</p>
+            </div>
           </section>
 
           {/* Section 2 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">2</span>
-              Our Services
+              Scope of Advisory Services
             </h2>
-            <p>Dellics Education Consult provides education consultancy and related support services, which may include:</p>
+            <p>
+              {COMPANY_DETAILS.businessName} provides independent educational consultancy and placement support services to assist prospective students in pursuing higher education abroad, including:
+            </p>
             <ul className="list-disc pl-6 space-y-2 mt-3">
-              <li><strong>University Admissions:</strong> Guidance on researching universities, preparing applications, and understanding admission requirements.</li>
-              <li><strong>Visa Assistance:</strong> General guidance on student visa application processes and supporting documentation.</li>
-              <li><strong>Scholarship Guidance:</strong> Information about scholarship opportunities, eligibility requirements, and application procedures.</li>
-              <li><strong>Online Counselling:</strong> Consultations to help students understand their education options and plan their next steps.</li>
-              <li><strong>Test Preparation:</strong> Information and preparation support for relevant examinations, where offered.</li>
-              <li><strong>Travel and Tour Services:</strong> Assistance with relevant travel arrangements or referrals through appropriate service providers, where available.</li>
+              <li><strong>University Admissions Guidance:</strong> Advising on academic programs, institutional entry criteria, portfolio requirements, and application preparation for universities across the United Kingdom, United States, Canada, Australia, Europe, and other destinations.</li>
+              <li><strong>Student Visa Assistance:</strong> Offering procedural guidance, checklist reviews, and documentation advice to assist students in preparing their student visa applications.</li>
+              <li><strong>Scholarship Guidance:</strong> Providing information on institutional and external scholarship opportunities, eligibility criteria, and application timelines.</li>
+              <li><strong>Online &amp; In-Person Counselling:</strong> Providing one-on-one personalized advisory sessions to assess student goals and evaluate academic pathways.</li>
+              <li><strong>Test Preparation Support:</strong> Advising on standardized entrance examinations and language proficiency requirements (such as IELTS, TOEFL, SAT, GRE, GMAT).</li>
             </ul>
-            <p className="mt-3 text-sm text-slate-600">The availability, scope, and fees of individual services will be communicated where applicable.</p>
           </section>
 
           {/* Section 3 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">3</span>
-              Eligibility and User Responsibilities
+              No Guarantees Regarding Admissions, Visas, or Scholarships
             </h2>
-            <p>By using our services, you confirm that:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2">
-              <li>The information you provide to us is accurate, complete, and current to the best of your knowledge.</li>
-              <li>You will update any information that becomes inaccurate or changes materially.</li>
-              <li>You will use our website and services for lawful purposes.</li>
-              <li>You will not misuse our website, interfere with its operation, or attempt to access systems or information without authorisation.</li>
-              <li>You will provide genuine documents and information when requesting assistance with applications.</li>
-            </ul>
-            <p className="mt-3">
-              If you are under 18, you should involve a parent, guardian, or other appropriate responsible adult where required for applications, payments, consent, or other formal processes.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              We reserve the right to suspend or refuse assistance where information appears fraudulent, misleading, unlawful, or inconsistent with our service requirements.
-            </p>
+            <div className="p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
+              <div className="flex items-center gap-2 font-bold text-amber-900 text-sm">
+                <AlertTriangle className="w-5 h-5 text-brand-orange shrink-0" />
+                <span>Important Disclaimer of Guarantees</span>
+              </div>
+              <p className="text-xs sm:text-sm text-amber-950 leading-relaxed font-medium">
+                {COMPANY_DETAILS.businessName} is an independent educational consultancy firm. We do not represent any single university exclusively, nor do we act as an immigration authority, visa-issuing body, or scholarship foundation.
+              </p>
+              <ul className="list-disc pl-5 space-y-1.5 text-xs text-amber-900 leading-relaxed">
+                <li><strong>University Admissions:</strong> Admission decisions rest solely and exclusively with the respective university or educational institution. Meeting minimum grade requirements or submitting an application through our guidance does not guarantee admission.</li>
+                <li><strong>Visas and Immigration:</strong> Student visa decisions rest solely and exclusively with the respective embassy, high commission, consulate, or national immigration authority. {COMPANY_DETAILS.businessName} has no power to influence or expedite visa determinations, and does not guarantee that a visa will be granted.</li>
+                <li><strong>Scholarships and Financial Aid:</strong> Scholarship decisions rest solely and exclusively with the awarding institutions, foundations, or governments. We provide application guidance but cannot guarantee financial award decisions.</li>
+              </ul>
+            </div>
           </section>
 
           {/* Section 4 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">4</span>
-              University Admissions and Third-Party Institutions
+              Student Responsibilities &amp; Genuine Document Obligations
             </h2>
-            <p>Dellics Education Consult assists prospective students in understanding and navigating university admission processes.</p>
-            <p className="mt-2 font-medium">However:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2">
-              <li>Admission decisions are made solely by the relevant universities or educational institutions.</li>
-              <li>Meeting published admission requirements does not guarantee acceptance.</li>
-              <li>Application deadlines, entry requirements, tuition fees, and available programmes may change without notice from the relevant institution.</li>
-              <li>Universities may request additional documents, assessments, interviews, or other requirements.</li>
-              <li>We cannot guarantee admission to a particular university, programme, or academic year.</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              Students remain responsible for reviewing official university requirements and ensuring that their applications are submitted correctly and within the relevant deadlines.
+            <p>
+              To enable us to provide effective advisory and ensure the integrity of the admissions process, students agree to:
             </p>
+            <ul className="list-disc pl-6 space-y-2 mt-3">
+              <li>Provide accurate, complete, and up-to-date biographical, academic, and financial information at all times;</li>
+              <li>Review all application forms and submissions prepared on their behalf before submission;</li>
+              <li>Meet all institutional and visa application deadlines;</li>
+              <li>Keep their student portal login credentials secure and confidential.</li>
+            </ul>
+
+            <div className="mt-4 p-5 rounded-2xl bg-red-50/80 border border-red-200 space-y-2 text-xs text-red-950">
+              <div className="font-bold text-red-900 text-sm flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                <span>Zero Tolerance for False or Altered Documents</span>
+              </div>
+              <p className="leading-relaxed font-medium">
+                All academic transcripts, examination certificates, financial statements, international passport copies, and reference letters provided to {COMPANY_DETAILS.businessName} must be authentic, valid, and genuine.
+              </p>
+              <p className="leading-relaxed">
+                If an applicant provides forged, falsified, manipulated, or counterfeit documents or misleading information:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 text-red-900">
+                <li>All advisory and placement services will be terminated immediately with zero recourse;</li>
+                <li>Any active university submissions may be cancelled;</li>
+                <li>We reserve the right to report fraudulent documents to relevant educational institutions, examination bodies, and law enforcement authorities.</li>
+              </ul>
+            </div>
           </section>
 
           {/* Section 5 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">5</span>
-              Scholarships and Funding
+              Service Fees and Payment Terms
             </h2>
-            <p>We may provide information and guidance concerning scholarships, bursaries, grants, and other funding opportunities.</p>
-            <p className="mt-2">Scholarship decisions are made by the relevant funding organisations, universities, or authorities.</p>
-            <p className="mt-2">
-              We do not guarantee that any student will receive a scholarship, grant, or other financial award. Eligibility criteria, funding amounts, application deadlines, and award conditions are determined by the relevant providers.
+            <p>
+              While initial enquiries and certain consultation services may be offered free of charge, specialized comprehensive placement services, visa file preparation, and customized advisory may attract professional service fees.
             </p>
-            <p className="mt-2 text-sm text-slate-600">
-              Students should verify scholarship information with the official funding source before making financial or educational decisions.
+            <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-800 leading-relaxed font-semibold">
+              Fees and refund terms are confirmed in writing before any paid service begins.
+            </div>
+            <p className="mt-3 text-xs text-slate-600 leading-relaxed">
+              Third-party costs, including university application fees, visa application fees, credential evaluation charges, and language test fees, are payable directly to the respective third-party bodies and are non-refundable by {COMPANY_DETAILS.businessName}.
             </p>
           </section>
 
@@ -140,20 +167,13 @@ export default function TermsOfServicePage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">6</span>
-              Visa and Immigration Assistance
+              Ecosystem Account &amp; Portal Security
             </h2>
-            <p>Our visa assistance services provide guidance on student visa procedures, documentation, and relevant application requirements.</p>
-            <p className="mt-2 font-medium">Unless expressly authorised by the relevant authorities, we do not act as a government immigration authority, embassy, consulate, or official visa decision-maker.</p>
-            <p className="mt-2">Please understand that:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2">
-              <li>Visa decisions are made exclusively by the relevant government authorities.</li>
-              <li>We cannot guarantee visa approval, processing times, or entry into any country.</li>
-              <li>Requirements may change, and additional documentation may be requested.</li>
-              <li>You are responsible for providing truthful information and genuine supporting documents.</li>
-              <li>You should verify current requirements through the relevant official government or embassy channels.</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              Our guidance does not replace official immigration instructions or the advice of a suitably authorised immigration professional where one is required.
+            <p>
+              Your Dellics account is an Ecosystem Account providing unified access across {COMPANY_DETAILS.businessName} and Dellics Travels. You are responsible for safeguarding your password and maintaining the confidentiality of your login credentials.
+            </p>
+            <p className="mt-2 text-sm text-slate-600">
+              You must immediately notify us at <a href={`mailto:${COMPANY_DETAILS.emails.support}`} className="text-brand-orange hover:underline">{COMPANY_DETAILS.emails.support}</a> if you suspect any unauthorized access to or compromise of your student account.
             </p>
           </section>
 
@@ -161,16 +181,13 @@ export default function TermsOfServicePage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">7</span>
-              Accuracy of Information
+              Applicants Under 18 Years of Age
             </h2>
             <p>
-              We make reasonable efforts to provide useful and current information. However, education policies, admission requirements, scholarships, visa procedures, and institutional deadlines may change.
-            </p>
-            <p className="mt-2">
-              Information on our website is provided for general guidance and should not be treated as a guarantee of eligibility, admission, funding, or visa approval.
+              In compliance with the Ghana Data Protection Act, 2012 (Act 843), students under the age of 18 must register with the verified knowledge and explicit consent of a parent or legal guardian.
             </p>
             <p className="mt-2 text-sm text-slate-600">
-              We encourage users to confirm important details directly with the relevant university, scholarship provider, examination body, or government authority.
+              Parents or guardians retain joint oversight over application processing, and consent may be reviewed or modified at any time by contacting <a href={`mailto:${COMPANY_DETAILS.emails.support}`} className="text-brand-orange hover:underline">{COMPANY_DETAILS.emails.support}</a>.
             </p>
           </section>
 
@@ -178,18 +195,13 @@ export default function TermsOfServicePage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">8</span>
-              Fees and Payments
+              Intellectual Property Rights
             </h2>
-            <p>Fees, consultation charges, and other applicable costs will be communicated before a paid service is confirmed.</p>
-            <p className="mt-2">Where payment is required:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2">
-              <li>You agree to pay the applicable fees communicated to you.</li>
-              <li>Third-party charges, including university application fees, examination fees, visa fees, tuition fees, and other institutional charges, may be separate from our consultancy fees.</li>
-              <li>We will identify applicable charges and payment arrangements where reasonably possible.</li>
-              <li>You should retain relevant receipts and payment confirmations.</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              We will not represent third-party charges as our own fees. Any applicable taxes, additional charges, or payment conditions will be communicated where relevant.
+            <p>
+              All materials, text, graphics, logos, layouts, software code, and educational guidance published on our website are the exclusive intellectual property of {COMPANY_DETAILS.businessName} or its licensors and are protected under copyright, trademark, and other applicable laws.
+            </p>
+            <p className="mt-2 text-sm text-slate-600">
+              You may access and download materials solely for personal, non-commercial use in connection with your higher education applications.
             </p>
           </section>
 
@@ -197,190 +209,88 @@ export default function TermsOfServicePage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">9</span>
-              Cancellations, Refunds, and Rescheduling
+              Limitation of Liability
             </h2>
             <p>
-              The cancellation, refund, and rescheduling conditions applicable to a service will be communicated before payment or confirmation, where applicable.
+              To the fullest extent permitted under applicable law, {COMPANY_DETAILS.businessName}, its officers, advisors, and affiliates shall not be liable for:
             </p>
-            <p className="mt-2">
-              Refund eligibility may depend on the nature of the service, whether work has commenced, the terms agreed for that service, and applicable law.
-            </p>
-            <p className="mt-2">
-              Fees paid directly to universities, examination bodies, embassies, government authorities, or other third parties are governed by the refund policies of those organisations.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              Nothing in these Terms excludes any refund or other right that cannot lawfully be excluded. If you need to cancel or reschedule a consultation, please contact us as early as possible.
-            </p>
+            <ul className="list-disc pl-6 space-y-1.5 mt-2 text-sm text-slate-600">
+              <li>Any refusal, rejection, or deferral of admission by an educational institution;</li>
+              <li>Any refusal, delay, or denial of a student visa or entry clearance by an immigration authority;</li>
+              <li>Changes in university tuition fees, admission policies, program offerings, or immigration regulations;</li>
+              <li>Losses resulting from student delays, inaccurate student-provided information, or missed deadlines;</li>
+              <li>Indirect, consequential, special, or punitive damages.</li>
+            </ul>
           </section>
 
           {/* Section 10 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">10</span>
-              Third-Party Websites and Services
+              Governing Law &amp; Dispute Resolution
             </h2>
             <p>
-              Our website or services may refer you to third-party websites, universities, scholarship providers, examination bodies, travel providers, or government platforms.
-            </p>
-            <p className="mt-2">
-              These third parties operate independently and may have their own terms, privacy policies, fees, and procedures. We are not responsible for the content, availability, decisions, or policies of independent third parties. Where we assist with a third-party process, the relevant provider's rules continue to apply.
+              These Terms, their interpretation, and any disputes arising out of or related to our website or consultancy services shall be governed exclusively by the laws of the <strong>Republic of Ghana</strong>.
             </p>
             <p className="mt-2 text-sm text-slate-600">
-              Users should review the applicable terms before submitting information, making payments, or entering into agreements with third parties.
+              The courts of Ghana shall have exclusive jurisdiction over any legal proceedings arising under these Terms. Parties agree to attempt informal, good-faith mediation prior to commencing formal litigation.
             </p>
           </section>
 
           {/* Section 11 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">11</span>
-              Intellectual Property
-            </h2>
-            <p>
-              Unless otherwise stated, the text, branding, graphics, website design, and other original materials published by Dellics Education Consult are owned by us or used with appropriate permission.
-            </p>
-            <p className="mt-2">
-              You may access and use these materials for personal, non-commercial purposes related to exploring our services. You must not reproduce, distribute, modify, sell, or commercially exploit our materials without prior written permission, except where permitted by applicable law.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              Third-party names, logos, trademarks, and materials remain the property of their respective owners.
-            </p>
-          </section>
-
-          {/* Section 12 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">12</span>
-              Privacy and Personal Information
-            </h2>
-            <p>
-              We may collect and process personal information when you contact us, submit an enquiry, request a consultation, or use our services.
-            </p>
-            <p className="mt-2">
-              Our handling of personal information is explained in our{" "}
-              <Link href="/privacy" className="text-brand-orange font-bold hover:underline">
-                Privacy Policy
-              </Link>{" "}
-              and{" "}
-              <Link href="/cookies" className="text-brand-orange font-bold hover:underline">
-                Cookie Policy
-              </Link>.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              We will handle personal information in accordance with applicable data protection requirements and the relevant legal basis for processing.
-            </p>
-          </section>
-
-          {/* Section 13 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">13</span>
-              Website Availability and Security
-            </h2>
-            <p>
-              We aim to keep our website available and functioning properly. However, we do not guarantee uninterrupted access or that the website will always be free from errors, technical interruptions, or security vulnerabilities.
-            </p>
-            <p className="mt-2">
-              We may update, suspend, restrict, or discontinue any part of the website or our services where reasonably necessary for maintenance, security, operational requirements, or other legitimate reasons. You must not attempt to compromise the security or integrity of our website or systems.
-            </p>
-          </section>
-
-          {/* Section 14 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">14</span>
-              Limitation of Liability
-            </h2>
-            <p>To the extent permitted by applicable law, Dellics Education Consult will not be responsible for losses arising from:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2">
-              <li>Admission, scholarship, or visa decisions made by independent institutions or authorities.</li>
-              <li>Changes to third-party policies, requirements, fees, or deadlines.</li>
-              <li>Inaccurate or incomplete information supplied by a user or an independent third party.</li>
-              <li>Delays caused by universities, embassies, government authorities, examination bodies, or other service providers.</li>
-              <li>Temporary website interruptions or events beyond our reasonable control.</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              Nothing in these Terms excludes or limits liability where such exclusion or limitation is prohibited by law, including liability that cannot lawfully be excluded.
-            </p>
-          </section>
-
-          {/* Section 15 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">15</span>
-              Indemnity
-            </h2>
-            <p>
-              To the extent permitted by applicable law, you agree to be responsible for losses or claims arising directly from your unlawful use of our website, your deliberate submission of fraudulent information, or your infringement of another party's rights.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              This provision does not apply to the extent that a claim results from our own unlawful conduct or liability that cannot lawfully be transferred to you.
-            </p>
-          </section>
-
-          {/* Section 16 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">16</span>
-              Changes to These Terms
-            </h2>
-            <p>
-              We may update these Terms to reflect changes to our services, operational practices, or applicable legal requirements.
-            </p>
-            <p className="mt-2">
-              The revised version will be published on our website. Where appropriate or required by law, we may provide notice of significant changes. We encourage users to review these Terms periodically. Continued use of our services after revised Terms take effect will be subject to the updated Terms, to the extent permitted by applicable law.
-            </p>
-          </section>
-
-          {/* Section 17 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">17</span>
-              Governing Law
-            </h2>
-            <p>
-              These Terms are governed by the laws of the Republic of Ghana, subject to applicable legal requirements.
-            </p>
-            <p className="mt-2">
-              Disputes arising in connection with these Terms will be handled by the competent courts or other appropriate dispute-resolution mechanisms with jurisdiction under applicable law.
-            </p>
-          </section>
-
-          {/* Section 18 */}
           <section className="pt-2">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">18</span>
-              Contact Us
+              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">11</span>
+              Contact Information
             </h2>
             <p className="mb-6">
-              If you have questions about these Terms or our services, please contact us:
+              If you have questions regarding these Terms of Service or wish to discuss an advisory agreement, please reach out to our team:
             </p>
             
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 space-y-4">
-              <div className="font-bold text-navy text-base">Dellics Education Consult</div>
-              <div className="flex items-center gap-3 text-sm text-slate-700">
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 space-y-4 text-sm text-slate-700">
+              <div className="font-bold text-navy text-base">{COMPANY_DETAILS.businessName}</div>
+
+              <div className="flex items-center gap-3">
                 <Mail className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-brand-orange hover:underline">
-                  {CONSULT_EMAILS.info}
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">General Legal &amp; Service Inquiries:</span>
+                  <a href={`mailto:${COMPANY_DETAILS.emails.info}`} className="text-brand-orange font-semibold hover:underline">
+                    {COMPANY_DETAILS.emails.info}
+                  </a>
+                </div>
               </div>
-              <div className="flex items-center gap-3 text-sm text-slate-700">
+
+              <div className="flex items-center gap-3">
+                <Mail className="w-4 h-4 text-brand-orange shrink-0" />
+                <div>
+                  <span className="text-xs text-slate-500 block">Student Support &amp; Dispute Resolution:</span>
+                  <a href={`mailto:${COMPANY_DETAILS.emails.support}`} className="text-brand-orange font-semibold hover:underline">
+                    {COMPANY_DETAILS.emails.support}
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
                 <Phone className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href="tel:+233552054174" className="text-slate-800 hover:text-brand-orange">
-                  +233 55 205 4174
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">Admissions Desk Telephone:</span>
+                  <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="text-slate-800 font-semibold hover:text-brand-orange">
+                    {COMPANY_DETAILS.phone}
+                  </a>
+                </div>
               </div>
-              <div className="flex items-start gap-3 text-sm text-slate-700">
+
+              <div className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
-                <span>
-                  Tema Community 25, Devtraco Estate<br />
-                  Greater Accra, Ghana
-                </span>
+                <div>
+                  <span className="text-xs text-slate-500 block">Office Address:</span>
+                  <span>{COMPANY_DETAILS.address}</span>
+                </div>
               </div>
             </div>
 
             <p className="text-xs text-slate-500 pt-6">
-              &copy; Dellics Education Consult. All Rights Reserved.
+              &copy; {new Date().getFullYear()} {COMPANY_DETAILS.businessName}. All Rights Reserved.
             </p>
           </section>
 

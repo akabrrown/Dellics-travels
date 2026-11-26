@@ -276,7 +276,7 @@
         }
       },
       visa: {
-        destination: 'UK Student Visa (Route formerly Tier 4)',
+        destination: 'UK Student Visa (Student route)',
         status: 'Awaiting Unconditional Offer & CAS',
         currentStage: 2, // 0 to 5
         stages: [

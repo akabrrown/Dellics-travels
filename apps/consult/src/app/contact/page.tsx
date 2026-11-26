@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { 
-  Phone, 
-  Mail, 
-  MapPin, 
-  ArrowRight, 
-  Building2, 
-  MessageSquare, 
-  Globe2, 
+import {
+  Phone,
+  Mail,
+  MapPin,
+  ArrowRight,
+  Building2,
+  MessageSquare,
+  Globe2,
   ChevronRight,
   Clock,
   Sparkles
 } from "lucide-react";
 import { FaqSection } from "../../components/home";
-import { CONSULT_EMAILS } from "@/lib/config";
+import { CONSULT_EMAILS, COMPANY_DETAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Contact Us | Dellics Education Consult",
@@ -25,7 +25,7 @@ export default function ContactPage() {
   return (
     <main className="min-h-screen bg-slate-50 font-sans pt-20 pb-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        
+
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 mb-8">
           <Link href="/" className="hover:text-brand-orange transition-colors">Home</Link>
@@ -48,7 +48,7 @@ export default function ContactPage() {
 
         {/* Contact Grid: 6 Core Advisory & Office Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-          
+
           {/* Card 1: Online Inquiry Desk */}
           <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
             <div>
@@ -84,22 +84,16 @@ export default function ContactPage() {
               </h2>
               <div className="space-y-2 mb-6">
                 <div>
-                  <a href="tel:+233552054174" className="text-base font-bold font-mono text-slate-900 hover:text-brand-orange block">
-                    +233 55 205 4174
+                  <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="text-base font-bold font-mono text-slate-900 hover:text-brand-orange block">
+                    {COMPANY_DETAILS.phone}
                   </a>
-                  <span className="text-xs text-slate-500 font-medium">Admissions Desk</span>
-                </div>
-                <div>
-                  <a href="tel:+233244123456" className="text-base font-bold font-mono text-slate-900 hover:text-brand-orange block">
-                    +233 24 412 3456
-                  </a>
-                  <span className="text-xs text-slate-500 font-medium">Visa Compliance</span>
+                  <span className="text-xs text-slate-500 font-medium">Admissions &amp; Advisory Desk</span>
                 </div>
               </div>
             </div>
             <div>
               <a
-                href="tel:+233552054174"
+                href={`tel:${COMPANY_DETAILS.phoneRaw}`}
                 className="inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors group-hover:translate-x-1 duration-200"
               >
                 <span>Call Admissions Desk</span>
@@ -170,8 +164,7 @@ export default function ContactPage() {
                 </h2>
               </div>
               <p className="text-sm sm:text-base text-slate-700 font-medium mb-6 leading-relaxed">
-                Community 25 Devtraco Courts Rd<br/>
-                Tema, Greater Accra, Ghana
+                {COMPANY_DETAILS.address}
               </p>
             </div>
             <div>
@@ -222,29 +215,31 @@ export default function ContactPage() {
             </div>
           </div>
 
-          {/* Card 6: United States */}
-          <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
-                <Building2 className="w-6 h-6" />
+          {/* Card 6: United States (Hidden until verified by owner) */}
+          {COMPANY_DETAILS.showUsPartnerOffice && (
+            <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
+              <div>
+                <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
+                    USA
+                  </span>
+                  <h2 className="text-xl font-display font-bold text-navy">
+                    United States
+                  </h2>
+                </div>
+                <p className="text-sm text-slate-700 font-medium mb-6 leading-relaxed">
+                  30 N Gould ST, STER, SHERIDAN, WY 82801
+                </p>
               </div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
-                  USA
-                </span>
-                <h2 className="text-xl font-display font-bold text-navy">
-                  United States
-                </h2>
+              <div className="pt-2 text-xs text-slate-500 flex items-center gap-2">
+                <Globe2 className="w-4 h-4 text-slate-400" />
+                <span>International Partner Office</span>
               </div>
-              <p className="text-sm text-slate-700 font-medium mb-6 leading-relaxed">
-                30 N Gould ST, STER, SHERIDAN, WY 82801
-              </p>
             </div>
-            <div className="pt-2 text-xs text-slate-500 flex items-center gap-2">
-              <Globe2 className="w-4 h-4 text-slate-400" />
-              <span>International Partner Office</span>
-            </div>
-          </div>
+          )}
 
         </div>
 

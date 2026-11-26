@@ -15,8 +15,8 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Dellics Education Consult | Study Abroad Experts",
-  description: "Premier education and travel consultancy helping African students study abroad. Guiding Futures. Building Success.",
+  title: "Dellics Education Consult – Your International Education & Student Mobility Partner",
+  description: "Dellics Education Consult – Your International Education & Student Mobility Partner. We turn study abroad aspirations into reality with end-to-end support.",
   icons: {
     icon: [
       { url: "/favicon.ico" },

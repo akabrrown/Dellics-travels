@@ -54,12 +54,9 @@ export function WhyChooseUsSection() {
                     </div>
                     <div>
                       <div className="font-bold text-white text-base leading-tight">Dellics Education Consult</div>
-                      <div className="text-xs text-slate-400">Accredited International Advisory</div>
+                      <div className="text-xs text-slate-400">International Education Advisory</div>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-semibold">
-                    Verified Agency
-                  </span>
                 </div>
 
                 {/* Key Institutional Metrics (Unverified claims hidden until source/evidence is provided in admin) */}
@@ -121,7 +118,7 @@ export function WhyChooseUsSection() {
                       <Globe className="w-4 h-4 text-blue-400" />
                     </div>
                     <div className="text-xs text-slate-200">
-                      <span className="font-semibold text-white">Four Study Hubs:</span> Direct placements across the UK, Canada, USA, and Australia.
+                      <span className="font-semibold text-white">Four Study Hubs:</span> Advisory coverage across the UK, Canada, USA, and Australia.
                     </div>
                   </div>
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/40 border border-slate-700/30">

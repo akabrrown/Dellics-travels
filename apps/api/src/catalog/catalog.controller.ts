@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Delete,
   Body,
   Param,
@@ -25,6 +26,12 @@ export class CatalogController {
   @UseGuards(AdminAuthGuard)
   async createSchool(@Body() body: CreateCatalogSchoolDto) {
     return this.catalogService.createSchool(body);
+  }
+
+  @Put('schools/:id')
+  @UseGuards(AdminAuthGuard)
+  async updateSchool(@Param('id') id: string, @Body() body: CreateCatalogSchoolDto) {
+    return this.catalogService.updateSchool(id, body);
   }
 
   @Delete('schools/:id')

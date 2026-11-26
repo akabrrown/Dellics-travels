@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, MapPin } from "lucide-react";
+import { COMPANY_DETAILS } from "@/lib/config";
 
 const OUR_SERVICES = [
   { label: "University Admissions", href: "/services/admissions" },
@@ -27,7 +28,7 @@ const EXPLORE_DELLICS = [
 
 const SUPPORT_LINKS = [
   { label: "FAQs & Knowledgebase", href: "/#faq" },
-  { label: "WhatsApp Concierge", href: "https://wa.me/233552054174" },
+  { label: "WhatsApp Concierge", href: COMPANY_DETAILS.whatsappUrl },
   { label: "Help Centre", href: "/contact" },
   { label: "Contact Support", href: "/contact" },
 ];
@@ -52,12 +53,12 @@ export function SiteFooter() {
               />
             </Link>
             <p className="text-sm text-slate-300 leading-relaxed max-w-sm">
-              Ghana’s trusted partner for international education. We turn
+              Your Trusted International Education &amp; Student Mobility Partner. We turn
               study abroad aspirations into reality with end-to-end support.
             </p>
             <div className="flex items-start gap-2.5 pt-1 text-xs text-slate-400">
               <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
-              <span>Tema Community 25, Devtraco Estate, Greater Accra, Ghana</span>
+              <span>{COMPANY_DETAILS.address}</span>
             </div>
 
             {/* Ecosystem Crosslink */}
@@ -167,9 +168,9 @@ export function SiteFooter() {
             </Link>
             <Link
               href="/cookies"
-              className="text-xs text-slate-400 hover:text-brand-orange transition-colors font-semibold"
+              className="text-xs text-slate-400 hover:text-brand-orange transition-colors"
             >
-              COOKIE POLICY
+              Cookie Policy
             </Link>
             <Link
               href="/terms"

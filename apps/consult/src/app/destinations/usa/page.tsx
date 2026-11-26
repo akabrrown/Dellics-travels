@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, Award, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, Award, ShieldCheck, ExternalLink } from 'lucide-react';
 import { CtaBanner } from '@/components/home';
 
 export const metadata: Metadata = {
   title: 'Study in the United States | Dellics Education Consult',
-  description: 'Study at accredited US universities and colleges: Form I-20 issuance, 3-year STEM OPT work authorization, F-1 visa interview preparation, and merit scholarship guidance.',
+  description: 'Study at accredited US universities and colleges: Form I-20 issuance, STEM OPT work authorization, F-1 visa interview preparation, and merit scholarship guidance.',
 };
 
 export default function StudyInUSAPage() {
@@ -20,7 +20,7 @@ export default function StudyInUSAPage() {
 
   const keyFacts = [
     { icon: Briefcase, label: 'STEM OPT Extension', val: 'Up to 36 Months' },
-    { icon: Clock, label: 'Campus Employment', val: '20 hrs / wk on-campus' },
+    { icon: Clock, label: 'Campus Employment', val: 'Up to 20 hrs / wk on-campus' },
     { icon: DollarSign, label: 'Average Tuition', val: '$18,000 - $38,000 / yr' },
     { icon: Calendar, label: 'Primary Intakes', val: 'Fall (Aug) & Spring (Jan)' },
   ];
@@ -29,14 +29,14 @@ export default function StudyInUSAPage() {
     { phase: 'Profile Review', title: 'Transcript & Profile Review', desc: 'Assess undergraduate transcripts or WASSCE results, waive standardized tests where eligible, and select target programs.' },
     { phase: 'Form I-20', title: 'Application & I-20 Processing', desc: 'Secure direct admission and your university Form I-20 (Certificate of Eligibility for Nonimmigrant Student Status).' },
     { phase: 'SEVIS Filing', title: 'SEVIS Fee & DS-160 Filing', desc: 'Pay the mandatory SEVIS I-901 fee and submit your accurate DS-160 consular application without discrepancies.' },
-    { phase: 'Consular Prep', title: 'F-1 Consular Interview Prep', desc: 'Engage in rigorous 1-on-1 mock interviews to master non-immigrant intent, academic justification, and sponsor funding.' },
+    { phase: 'Consular Prep', title: 'F-1 Consular Interview Prep', desc: 'Most applicants will need to attend an in-person consular visa interview. Engage in thorough mock sessions to articulate academic justification, non-immigrant intent, and sponsor funding veracity.' },
   ];
 
   const optHighlights = [
-    '36 months total post-graduation work authorization for STEM degree programs (12-month standard OPT + 24-month STEM extension)',
-    'Curricular Practical Training (CPT) enabling paid internships during your degree program',
-    'Thousands of merit-based institutional scholarships and Graduate Teaching/Research Assistantships (TA/RA)',
-    'Direct exposure to Fortune 500 employers, tech ecosystems, and high-impact research facilities',
+    'Up to 36 months total post-graduation work authorization for qualifying STEM degree programs (12-month standard OPT + 24-month STEM extension)',
+    'Curricular Practical Training (CPT) enabling authorized internships during eligible degree programs',
+    'Merit-based institutional scholarships and Graduate Assistantships (TA/RA) available for qualifying applicants',
+    'Direct exposure to leading tech ecosystems, research laboratories, and multinational employers',
   ];
 
   return (
@@ -47,7 +47,7 @@ export default function StudyInUSAPage() {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-orange/20 text-brand-orange text-xs font-bold uppercase tracking-wider mb-6">
               <span className="font-mono font-black text-xs px-1.5 py-0.5 rounded bg-brand-orange text-white">US</span>
-              Global Leader in Innovation
+              Premier Destination
             </div>
             <h1 className="text-4xl md:text-6xl font-display font-bold text-white mb-6 leading-tight">
               Study in the <span className="text-brand-orange">United States</span>
@@ -101,7 +101,7 @@ export default function StudyInUSAPage() {
               Top US Partner Universities
             </h2>
             <p className="text-slate-600">
-              Direct institutional relationships ensuring prompt I-20 turnaround, English proficiency waivers, and high scholarship rates.
+              Institutional relationships supporting timely I-20 processing, English proficiency waivers where applicable, and scholarship exploration.
             </p>
           </div>
 
@@ -136,7 +136,7 @@ export default function StudyInUSAPage() {
                 STEM OPT Work Authorization in America
               </h2>
               <p className="text-slate-300 text-sm md:text-base leading-relaxed mb-6">
-                Graduates of qualifying Science, Technology, Engineering, and Math programs can work in the United States for up to 3 years without requiring an immediate H-1B visa lottery petition. This provides unmatched global experience and financial returns.
+                Graduates of qualifying Science, Technology, Engineering, and Math programs can work in the United States for up to 3 years under authorized OPT extensions. This provides high-impact global experience and career development.
               </p>
               <div className="space-y-3">
                 {optHighlights.map((hl, idx) => (
@@ -151,25 +151,25 @@ export default function StudyInUSAPage() {
               <div className="flex items-center gap-3 mb-6">
                 <ShieldCheck className="w-8 h-8 text-brand-orange" />
                 <div>
-                  <h3 className="font-bold text-white text-lg">F-1 Visa Interview Masterclass</h3>
-                  <p className="text-xs text-slate-400">Embassy prep for Accra and consular posts</p>
+                  <h3 className="font-bold text-white text-lg">F-1 Visa Interview Advisory</h3>
+                  <p className="text-xs text-slate-400">Embassy prep for consular posts</p>
                 </div>
               </div>
               <p className="text-slate-300 text-xs leading-relaxed mb-6">
-                The F-1 consular interview lasts just 2 to 3 minutes. Our certified interview coaches conduct intensive mock sessions simulating consular officer questions regarding home ties (Section 214b), funding veracity, and career plans.
+                Most student visa applicants undergo an in-person interview. Our interview advisors conduct comprehensive mock sessions focusing on home-country ties, course relevance, and funding verification.
               </p>
               <div className="bg-navy-dark p-4 rounded-xl border border-white/5 space-y-2">
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-400">SEVIS I-901 Fee:</span>
-                  <span className="font-bold text-brand-orange">$350 USD</span>
+                  <span className="font-bold text-brand-orange">$350 USD (Standard F-1)</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">MRV Visa Fee:</span>
+                  <span className="text-slate-400">MRV Visa Application Fee:</span>
                   <span className="font-bold text-white">$185 USD</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Dellics Visa Success Rate:</span>
-                  <span className="font-bold text-brand-orange">94.8%</span>
+                  <span className="text-slate-400">Interview Training:</span>
+                  <span className="font-bold text-brand-orange">1-on-1 Tailored Coaching</span>
                 </div>
               </div>
             </div>
@@ -198,6 +198,28 @@ export default function StudyInUSAPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Official Source Link & Last Reviewed Date */}
+          <div className="mt-12 p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <span className="font-bold text-slate-800">Official United States Visa Resource</span>
+              <p className="text-slate-600">
+                US Department of State and DHS/SEVP regulate student visas. Requirements vary based on individual applicant history and consular location:
+              </p>
+            </div>
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
+              <a
+                href="https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-800"
+              >
+                <span>travel.state.gov/student-visa</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <span className="text-[11px] text-slate-400">Last reviewed: November 2026</span>
+            </div>
           </div>
         </div>
       </section>

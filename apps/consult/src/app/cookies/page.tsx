@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Cookie, ShieldCheck, Mail, Phone, MapPin, ChevronRight, FileText } from "lucide-react";
-import { CONSULT_EMAILS } from "@/lib/config";
+import { Cookie, ShieldCheck, ChevronRight, Mail, Phone, MapPin, Building2, CheckCircle2, Lock } from "lucide-react";
+import { COMPANY_DETAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Cookie Policy | Dellics Education Consult",
   description:
-    "Dellics Education Consult Cookie Policy explaining our use of cookies and tracking technologies.",
+    "Official Cookie Policy of Dellics Education Consult explaining how we use essential cookies and optional analytics.",
 };
 
 export default function CookiePolicyPage() {
+  const lastUpdated = "November 25, 2026";
+
   return (
     <main className="min-h-screen bg-slate-50 font-sans py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
@@ -26,17 +28,21 @@ export default function CookiePolicyPage() {
         {/* Header Hero */}
         <div className="bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-slate-200/80 mb-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-orange/10 text-brand-orange text-xs font-bold uppercase tracking-wider mb-4">
-            <Cookie className="w-4 h-4" /> Official Legal Notice
+            <Cookie className="w-4 h-4" /> Transparency Notice
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold text-navy tracking-tight mb-4">
             COOKIE POLICY
           </h1>
           <p className="text-slate-600 text-base sm:text-lg leading-relaxed">
-            Dellics Education Consult uses cookies and similar technologies for purposes such as maintaining website functionality, improving user experience, understanding website usage, and supporting our services, as described in this Cookie Policy (“Policy”).
+            This Cookie Policy explains how <strong>{COMPANY_DETAILS.businessName}</strong> (“we,” “us,” or “our”) uses cookies and local browser storage across our website and student portal.
           </p>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed mt-3">
-            We are committed to using these technologies responsibly and transparently. We aim to ensure that information presented to prospective students is accurate and that our digital services are used fairly and responsibly.
+            We are committed to transparent and minimal data collection. We only use essential cookies to maintain secure sessions and load optional analytics cookies if you explicitly give your consent.
           </p>
+          <div className="mt-6 pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+            <span>Last updated: <strong className="text-slate-700">{lastUpdated}</strong></span>
+            <span>Governing Law: <strong className="text-slate-700">{COMPANY_DETAILS.jurisdiction}</strong></span>
+          </div>
         </div>
 
         {/* Content Document */}
@@ -46,29 +52,23 @@ export default function CookiePolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">1</span>
-              About This Policy
+              What Are Cookies and Local Storage?
             </h2>
             <p>
-              This Cookie Policy explains how <strong>Dellics Education Consult</strong> uses cookies and similar technologies across our website, online enquiry forms, student portals, and other digital services, where applicable.
+              Cookies are small text files placed on your computer or mobile device by a website when you visit. They are widely used to make websites work efficiently, provide secure authentication, and remember your preferences over time.
             </p>
-            <p className="mt-3">This Policy should be read together with our:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2 text-sm sm:text-base">
-              <li>
-                <Link href="/privacy" className="text-brand-orange hover:underline font-semibold">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="text-brand-orange hover:underline font-semibold">
-                  Terms and Conditions
-                </Link>
-              </li>
-            </ul>
-            <p className="mt-4 text-sm text-slate-600">
-              These documents are available through the Dellics Education Consult website.
+            <p className="mt-2">
+              In addition to standard HTTP cookies, we also use <strong>Local Storage</strong> (a secure browser-based storage feature) to remember your cookie consent preferences and application UI states across sessions.
             </p>
             <p className="mt-2 text-sm text-slate-600">
-              We may update this Policy from time to time to reflect changes in technology, our services, or applicable legal requirements. Where significant changes are made, we may provide notice through our website, email, or other appropriate communication channels.
+              This Policy should be read alongside our{" "}
+              <Link href="/privacy" className="text-brand-orange font-semibold hover:underline">
+                Privacy Policy
+              </Link>{" "}
+              and{" "}
+              <Link href="/terms" className="text-brand-orange font-semibold hover:underline">
+                Terms of Service
+              </Link>.
             </p>
           </section>
 
@@ -76,257 +76,185 @@ export default function CookiePolicyPage() {
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">2</span>
-              What Are Cookies and Similar Technologies?
+              Cookies and Storage Technologies We Actually Use
             </h2>
-            <p>
-              Cookies are small text files stored on your device when you visit a website.
+            <p className="mb-4">
+              We strictly limit our use of cookies to what is genuinely required to provide our educational consultancy platform:
             </p>
-            <p className="mt-3">Similar technologies may include:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2 text-sm sm:text-base">
-              <li>Pixels and tags</li>
-              <li>Web beacons</li>
-              <li>Local and session storage</li>
-              <li>Software development kits (SDKs)</li>
-              <li>Device identifiers</li>
-              <li>Other comparable tracking technologies</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              These technologies help websites function properly, remember user preferences, improve performance, analyse website usage, and support marketing activities where permitted.
-            </p>
+
+            <div className="space-y-6">
+              
+              {/* Category 1: Strictly Necessary */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="flex items-center gap-2 text-navy font-bold text-sm">
+                  <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>A. Strictly Necessary &amp; Essential Cookies (Always Active)</span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  These cookies and local storage tokens are essential for the operation of the website and cannot be switched off in our systems. They enable fundamental security, session authentication, and portal access.
+                </p>
+                <div className="rounded-xl border border-slate-200 overflow-hidden text-xs">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                        <th className="py-2 px-3 text-left">Key / Cookie Name</th>
+                        <th className="py-2 px-3 text-left">Purpose</th>
+                        <th className="py-2 px-3 text-left">Duration</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-600">
+                      <tr>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-navy">dellics_student_token</td>
+                        <td className="py-2.5 px-3">Session authentication token to keep you signed in securely to your student portal</td>
+                        <td className="py-2.5 px-3">Session / 30 days</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-navy">dellics_consult_cookie_consent_v1</td>
+                        <td className="py-2.5 px-3">Local storage record storing your cookie choices (necessary: true, analytics: accepted/rejected)</td>
+                        <td className="py-2.5 px-3">1 year</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Category 2: Optional Analytics */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="flex items-center gap-2 text-navy font-bold text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>B. Optional Analytics Cookies (Requires Your Explicit Consent)</span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  We use Google Analytics to understand how visitors interact with our educational guides, university destination pages, and inquiry forms. This information is collected on an aggregated and anonymized basis.
+                </p>
+                <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl text-xs text-blue-950 leading-relaxed">
+                  <strong>Consent Rule:</strong> Analytics cookies (such as <code className="bg-white px-1 py-0.5 rounded font-mono">_ga</code> and <code className="bg-white px-1 py-0.5 rounded font-mono">_ga_*</code>) are <strong>only loaded if you explicitly click “Accept All”</strong> on our cookie consent banner. If you click “Reject” or dismiss the banner, analytics scripts are never executed.
+                </div>
+                <div className="rounded-xl border border-slate-200 overflow-hidden text-xs">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                        <th className="py-2 px-3 text-left">Cookie Name</th>
+                        <th className="py-2 px-3 text-left">Purpose</th>
+                        <th className="py-2 px-3 text-left">Duration</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-600">
+                      <tr>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-navy">_ga</td>
+                        <td className="py-2.5 px-3">Distinguishes unique visitors for anonymous website traffic reporting</td>
+                        <td className="py-2.5 px-3">2 years</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-navy">_ga_*</td>
+                        <td className="py-2.5 px-3">Maintains visitor session state for Google Analytics 4</td>
+                        <td className="py-2.5 px-3">2 years</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Category 3: No Advertising */}
+              <div className="p-5 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2 text-xs text-emerald-950">
+                <div className="font-bold text-emerald-900 text-sm flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>No Third-Party Advertising or Marketing Cookies</span>
+                </div>
+                <p className="leading-relaxed">
+                  {COMPANY_DETAILS.businessName} does <strong>not</strong> use third-party advertising cookies, retargeting pixels, cross-site tracking scripts, or commercial data broker trackers. Your browsing activity on our consult portal is never sold or used for targeted commercial marketing.
+                </p>
+              </div>
+
+            </div>
           </section>
 
           {/* Section 3 */}
           <section className="border-b border-slate-100 pb-8">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">3</span>
-              How Do We Use Cookies and Similar Technologies?
+              How to Manage Your Cookie Preferences
             </h2>
             <p>
-              Dellics Education Consult may use cookies and similar technologies when you access or interact with our services, including:
+              You have complete control over how cookies are used during your visits to our website:
             </p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2 text-sm sm:text-base">
-              <li>Our official website;</li>
-              <li>Student enquiry and application forms, where available;</li>
-              <li>Online counselling and appointment services;</li>
-              <li>Student portals and account areas, where available;</li>
-              <li>Communication and marketing tools;</li>
-              <li>Other digital platforms operated by Dellics Education Consult.</li>
+            <ul className="list-disc pl-6 space-y-2 mt-3 text-sm text-slate-600">
+              <li>
+                <strong>On Our Website:</strong> You can choose to “Accept All” or “Reject” non-essential cookies via our Cookie Consent Banner upon your first visit. You can reset your preference at any time by clearing your browser's local storage for this domain.
+              </li>
+              <li>
+                <strong>Through Your Web Browser:</strong> Most web browsers allow you to manage cookie settings, including blocking all cookies, deleting existing cookies, or alerting you when a cookie is placed.
+              </li>
             </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              These technologies may be managed by Dellics Education Consult, service providers acting on our behalf, or third parties whose services are integrated into our website.
-            </p>
-          </section>
 
-          {/* Section 4 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">4</span>
-              Types of Cookies We Use
-            </h2>
-            
-            <div className="space-y-6 mt-4">
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                <h3 className="text-base font-bold text-navy mb-2">Strictly Necessary Cookies</h3>
-                <p className="text-sm text-slate-600 mb-2">
-                  These cookies are essential for the secure and proper operation of our website and services.
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-                  <li>Maintain website security;</li>
-                  <li>Support login and authentication functions;</li>
-                  <li>Protect forms against misuse;</li>
-                  <li>Maintain user sessions;</li>
-                  <li>Enable essential website features.</li>
-                </ul>
-                <p className="text-xs text-slate-500 mt-2 italic">
-                  Some website functions may not work correctly if these cookies are disabled.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                <h3 className="text-base font-bold text-navy mb-2">Performance and Analytics Cookies</h3>
-                <p className="text-sm text-slate-600 mb-2">
-                  These cookies help us understand how visitors interact with our website and identify opportunities to improve our services.
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-                  <li>Pages visited;</li>
-                  <li>Time spent on individual pages;</li>
-                  <li>Browser and device information;</li>
-                  <li>Website navigation patterns;</li>
-                  <li>Technical errors and performance information;</li>
-                  <li>General website usage statistics.</li>
-                </ul>
-                <p className="text-xs text-slate-500 mt-2">
-                  We may use analytics and website performance tools, where implemented, to understand visitor behaviour and improve the quality of our digital services.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                <h3 className="text-base font-bold text-navy mb-2">Functional Cookies</h3>
-                <p className="text-sm text-slate-600 mb-2">
-                  These cookies may remember preferences and choices to provide a more convenient experience.
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-                  <li>Language preferences;</li>
-                  <li>Previously selected settings;</li>
-                  <li>Account preferences;</li>
-                  <li>Form preferences, where supported;</li>
-                  <li>Other website customisation choices.</li>
-                </ul>
-                <p className="text-xs text-slate-500 mt-2">
-                  The availability of these features depends on the technologies implemented on our website.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                <h3 className="text-base font-bold text-navy mb-2">Advertising and Marketing Cookies</h3>
-                <p className="text-sm text-slate-600 mb-2">
-                  Where implemented and permitted by applicable law, these cookies may help us:
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-                  <li>Measure the effectiveness of marketing campaigns;</li>
-                  <li>Understand interactions with our advertisements;</li>
-                  <li>Present relevant information about our education consultancy services;</li>
-                  <li>Limit repeated advertisements;</li>
-                  <li>Evaluate engagement with promotional content.</li>
-                </ul>
-                <p className="text-xs text-slate-500 mt-2">
-                  Where consent is required, we will seek the appropriate consent before using non-essential advertising and marketing cookies.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                <h3 className="text-base font-bold text-navy mb-2">Third-Party Cookies</h3>
-                <p className="text-sm text-slate-600">
-                  Our website may integrate services provided by third parties, such as analytics providers, embedded content providers, communication platforms, or other service providers.
-                </p>
-                <p className="text-sm text-slate-600 mt-2">
-                  These services may use their own cookies or similar technologies in accordance with their respective privacy and cookie policies. Dellics Education Consult does not control cookies independently managed by third parties. Users should review the relevant third-party policies for further information.
-                </p>
-              </div>
+            <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-2">
+              <span className="font-bold text-navy block">Browser Cookie Management Links:</span>
+              <ul className="list-disc pl-5 space-y-1">
+                <li><a href="https://support.google.com/chrome/answer/95647" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">Google Chrome</a></li>
+                <li><a href="https://support.apple.com/guide/safari/manage-cookies-sfri11471/mac" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">Apple Safari</a></li>
+                <li><a href="https://support.mozilla.org/en-US/kb/enhanced-tracking-protection-firefox-desktop" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">Mozilla Firefox</a></li>
+                <li><a href="https://support.microsoft.com/en-us/microsoft-edge/delete-cookies-in-microsoft-edge-63947406-40ac-c3b8-57b9-2a946a29ae09" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">Microsoft Edge</a></li>
+              </ul>
+              <p className="text-[11px] text-slate-500 pt-1">
+                Note: Disabling all cookies in your browser settings will prevent you from signing in to your student portal.
+              </p>
             </div>
           </section>
 
-          {/* Section 5 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">5</span>
-              How Can You Manage or Withdraw Consent?
-            </h2>
-            <p>
-              Where required by applicable law, visitors may be presented with a cookie notice or consent mechanism when accessing our website.
-            </p>
-            <p className="mt-3">Depending on the available settings, you may be able to:</p>
-            <ul className="list-disc pl-6 space-y-1.5 mt-2 text-sm sm:text-base">
-              <li>Accept all cookies;</li>
-              <li>Reject non-essential cookies;</li>
-              <li>Select specific categories of cookies;</li>
-              <li>Change or withdraw your consent at a later time.</li>
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              You may also manage cookies through your browser settings. Please note that disabling certain cookies may affect some website features and functionality.
-            </p>
-          </section>
-
-          {/* Section 6 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">6</span>
-              Browser Controls
-            </h2>
-            <p>
-              Most web browsers allow users to view, delete, block, or restrict cookies through their settings.
-            </p>
-            <p className="mt-2">
-              The available controls and instructions vary depending on the browser and device being used. For further information, please consult the support resources provided by your browser manufacturer.
-            </p>
-          </section>
-
-          {/* Section 7 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">7</span>
-              How Long Do Cookies Remain on Your Device?
-            </h2>
-            <p>
-              Cookies may remain on your device for different periods, depending on their purpose and configuration.
-            </p>
-            <p className="mt-2">
-              <strong>Session cookies</strong> are generally deleted when you close your browser.
-            </p>
-            <p className="mt-2">
-              <strong>Persistent cookies</strong> remain on your device for a specified period or until they are deleted.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              The duration of individual cookies depends on the technology used and the settings applied by Dellics Education Consult or the relevant third-party provider.
-            </p>
-          </section>
-
-          {/* Section 8 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">8</span>
-              International Data Transfers
-            </h2>
-            <p>
-              Information collected through cookies and similar technologies may be processed or stored in countries outside your country of residence, depending on the service providers and technologies used.
-            </p>
-            <p className="mt-2">
-              Where such transfers occur, Dellics Education Consult will take appropriate steps to comply with applicable data protection requirements and implement necessary safeguards.
-            </p>
-          </section>
-
-          {/* Section 9 */}
-          <section className="border-b border-slate-100 pb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">9</span>
-              Changes to This Cookie Policy
-            </h2>
-            <p>
-              We may revise this Cookie Policy from time to time to reflect changes in our website, technology, services, or legal obligations.
-            </p>
-            <p className="mt-2">
-              When changes are made, we will update the Effective Date displayed on this page. Where required, we may provide additional notice of significant changes.
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              We encourage visitors to review this Policy periodically to remain informed about how cookies and similar technologies are used.
-            </p>
-          </section>
-
-          {/* Section 10 */}
+          {/* Section 4 */}
           <section className="pt-2">
             <h2 className="text-xl sm:text-2xl font-display font-bold text-navy mb-4 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">10</span>
-              Contact Us
+              <span className="w-7 h-7 rounded-lg bg-navy/5 text-navy text-sm flex items-center justify-center font-mono">4</span>
+              Questions &amp; Contact Details
             </h2>
             <p className="mb-6">
-              If you have questions about this Cookie Policy or how cookies and similar technologies are used on our website, please contact us using the details below.
+              If you have any questions or concerns regarding our use of cookies or privacy practices, please contact our support team:
             </p>
             
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 space-y-4">
-              <div className="font-bold text-navy text-base">Dellics Education Consult</div>
-              <div className="flex items-center gap-3 text-sm text-slate-700">
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 space-y-4 text-sm text-slate-700">
+              <div className="font-bold text-navy text-base">{COMPANY_DETAILS.businessName}</div>
+
+              <div className="flex items-center gap-3">
                 <Mail className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-brand-orange hover:underline">
-                  {CONSULT_EMAILS.info}
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">Student Support &amp; Privacy Requests:</span>
+                  <a href={`mailto:${COMPANY_DETAILS.emails.support}`} className="text-brand-orange font-semibold hover:underline">
+                    {COMPANY_DETAILS.emails.support}
+                  </a>
+                </div>
               </div>
-              <div className="flex items-center gap-3 text-sm text-slate-700">
+
+              <div className="flex items-center gap-3">
+                <Mail className="w-4 h-4 text-brand-orange shrink-0" />
+                <div>
+                  <span className="text-xs text-slate-500 block">General Enquiries:</span>
+                  <a href={`mailto:${COMPANY_DETAILS.emails.info}`} className="text-brand-orange font-semibold hover:underline">
+                    {COMPANY_DETAILS.emails.info}
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
                 <Phone className="w-4 h-4 text-brand-orange shrink-0" />
-                <a href="tel:+233552054174" className="text-slate-800 hover:text-brand-orange">
-                  +233 55 205 4174
-                </a>
+                <div>
+                  <span className="text-xs text-slate-500 block">Telephone:</span>
+                  <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="text-slate-800 font-semibold hover:text-brand-orange">
+                    {COMPANY_DETAILS.phone}
+                  </a>
+                </div>
               </div>
-              <div className="flex items-start gap-3 text-sm text-slate-700">
+
+              <div className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
-                <span>
-                  Tema Community 25, Devtraco Estate<br />
-                  Greater Accra, Ghana
-                </span>
+                <div>
+                  <span className="text-xs text-slate-500 block">Office Address:</span>
+                  <span>{COMPANY_DETAILS.address}</span>
+                </div>
               </div>
             </div>
 
             <p className="text-xs text-slate-500 pt-6">
-              &copy; 2026 Dellics Education Consult. All Rights Reserved.
+              &copy; {new Date().getFullYear()} {COMPANY_DETAILS.businessName}. All Rights Reserved.
             </p>
           </section>
 

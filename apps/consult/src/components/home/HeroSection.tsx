@@ -2,25 +2,23 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { 
-  Search, 
-  GraduationCap, 
-  Building2, 
-  Award, 
-  Calendar, 
-  Compass, 
-  ArrowRight, 
-  MapPin, 
-  CheckCircle2, 
-  X, 
+import {
+  Search,
+  GraduationCap,
+  Building2,
+  Award,
+  Calendar,
+  Compass,
+  ArrowRight,
+  MapPin,
+  CheckCircle2,
+  X,
   Clock,
   Sparkles
 } from "lucide-react";
 import {
   CatalogSchool,
   DEFAULT_CATALOG_SCHOOLS,
-  getLocalCatalogSchools,
-  CATALOG_EVENT_KEY
 } from "@/lib/consult-catalog";
 
 interface UniversityItem {
@@ -92,7 +90,7 @@ const SAMPLE_EVENTS: EventItem[] = [
 
 export function HeroSection() {
   const [activeTab, setActiveTab] = useState("courses");
-  
+
   // Video playback ref (silent background autoplay)
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -121,23 +119,31 @@ export function HeroSection() {
   });
   const [guideSubmitted, setGuideSubmitted] = useState(false);
 
-  // Dynamic School Feed from Admin
+  // Dynamic School Feed from API (No localStorage)
   const [catalogSchools, setCatalogSchools] = useState<CatalogSchool[]>([]);
 
   useEffect(() => {
-    const loadFeed = () => {
-      setCatalogSchools(getLocalCatalogSchools());
+    let isMounted = true;
+    const loadSchools = async () => {
+      try {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+        const res = await fetch(`${apiBase}/catalog/schools`, { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && Array.isArray(json.data) && json.data.length > 0 && isMounted) {
+            setCatalogSchools(json.data);
+            return;
+          }
+        }
+      } catch { }
+      if (isMounted) {
+        setCatalogSchools(DEFAULT_CATALOG_SCHOOLS);
+      }
     };
-    loadFeed();
-
-    if (typeof window !== "undefined") {
-      window.addEventListener(CATALOG_EVENT_KEY, loadFeed);
-      window.addEventListener("storage", loadFeed);
-      return () => {
-        window.removeEventListener(CATALOG_EVENT_KEY, loadFeed);
-        window.removeEventListener("storage", loadFeed);
-      };
-    }
+    loadSchools();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const activeSchools = useMemo(() => {
@@ -150,21 +156,21 @@ export function HeroSection() {
     if (!video) return;
 
     video.muted = true;
-    video.play().catch(() => {});
+    video.play().catch(() => { });
 
     const onEnded = () => {
       video.currentTime = 0;
-      video.play().catch(() => {});
+      video.play().catch(() => { });
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        video.play().catch(() => {});
+        video.play().catch(() => { });
       }
     };
 
     const onUserInteraction = () => {
-      video.play().catch(() => {});
+      video.play().catch(() => { });
     };
 
     video.addEventListener("ended", onEnded);
@@ -343,11 +349,11 @@ export function HeroSection() {
     try {
       if (guideData.email) localStorage.setItem("dellics_user_email", guideData.email);
       if (guideData.fullName) localStorage.setItem("dellics_user_name", guideData.fullName);
-    } catch (err) {}
+    } catch (err) { }
   };
 
   return (
-    <section 
+    <section
       aria-label="Dellics Education Consult Hero"
       className="relative z-30 overflow-visible pt-6 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 border-b border-slate-800 bg-slate-950 flex flex-col justify-between"
     >
@@ -364,7 +370,6 @@ export function HeroSection() {
           className="absolute inset-0 w-full h-full object-cover"
         >
           <source src="/hero-loop.mp4" type="video/mp4" />
-          Your browser does not support HTML5 video.
         </video>
 
         {/* Clear, bright overlay so the background video is crisp, colorful and clearly seen */}
@@ -374,15 +379,15 @@ export function HeroSection() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative z-20 w-full flex-1 flex flex-col justify-between">
-        
+
         {/* Top Typography & Call To Actions */}
         <div className="max-w-4xl text-left space-y-2.5 sm:space-y-3.5 pt-1 pb-3 sm:pb-4">
           <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-display font-extrabold text-white leading-[1.15] tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] break-words">
             Dellics <span className="text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] underline decoration-brand-orange decoration-4 underline-offset-8">Education Consult</span>
           </h1>
 
-          <p className="text-white/95 text-xs sm:text-sm lg:text-base font-medium italic max-w-2xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-            &ldquo;Guiding Futures. Building Global Success.&rdquo;
+          <p className="text-white/95 text-xs sm:text-sm lg:text-base font-medium max-w-2xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] leading-relaxed">
+            Your Trusted International Education &amp; Student Mobility Partner. We turn study abroad aspirations into reality with end-to-end support.
           </p>
 
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-1">
@@ -413,7 +418,7 @@ export function HeroSection() {
         {/* Central Search & Filter Container (FLOATS ELEVATED INSIDE HERO WITH BREATHING ROOM) */}
         <div className="w-full max-w-5xl shrink-0 mx-auto mt-2 sm:mt-3 px-0 relative z-30">
           <div className="bg-slate-950/95 backdrop-blur-md rounded-2xl sm:rounded-3xl shadow-2xl overflow-visible border border-white/20 text-left">
-              
+
             {/* Category Tabs (Courses, Scholarships, Universities, Events, Guide Me) */}
             <div className="overflow-x-auto scrollbar-none flex sm:grid sm:grid-cols-5 bg-white/5 border-b border-white/15 rounded-t-2xl sm:rounded-t-3xl">
               {TABS.map((tab) => {
@@ -428,11 +433,10 @@ export function HeroSection() {
                       setIsCourseFocused(false);
                       setIsUniFocused(false);
                     }}
-                    className={`flex-1 min-w-[64px] sm:min-w-0 flex flex-col items-center justify-center gap-1 sm:gap-1.5 py-2.5 sm:py-4 px-1.5 sm:px-2 text-[10px] sm:text-xs md:text-sm font-semibold transition-all relative ${
-                      isActive 
-                        ? "text-white bg-white/15 shadow-sm font-bold backdrop-blur-md" 
-                        : "text-white/70 hover:text-white hover:bg-white/10"
-                    }`}
+                    className={`flex-1 min-w-[64px] sm:min-w-0 flex flex-col items-center justify-center gap-1 sm:gap-1.5 py-2.5 sm:py-4 px-1.5 sm:px-2 text-[10px] sm:text-xs md:text-sm font-semibold transition-all relative ${isActive
+                      ? "text-white bg-white/15 shadow-sm font-bold backdrop-blur-md"
+                      : "text-white/70 hover:text-white hover:bg-white/10"
+                      }`}
                   >
                     <Icon className={`w-3.5 h-3.5 sm:w-5 sm:h-5 ${isActive ? "text-brand-orange" : "text-white/80"}`} />
                     <span className="truncate">{tab.label}</span>
@@ -446,7 +450,7 @@ export function HeroSection() {
 
             {/* Form Content Area */}
             <div className="p-4 sm:p-6 md:p-8 relative overflow-visible">
-              
+
               {/* 1. COURSES TAB */}
               {activeTab === "courses" && (
                 <form onSubmit={handleSearchSubmit} className="space-y-4">
@@ -457,8 +461,8 @@ export function HeroSection() {
                       </label>
                       <div className="relative">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="e.g. Data Science, Nursing, MBA, Law..."
                           className="w-full pl-10 pr-10 py-3 bg-slate-900 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white placeholder:text-white/60 caret-white selection:bg-brand-orange font-medium"
                           value={searchQuery}
@@ -563,7 +567,7 @@ export function HeroSection() {
                                 </div>
                                 <p className="text-xs text-slate-300 max-w-sm mx-auto mt-1 leading-relaxed">
                                   We couldn&rsquo;t find an exact program match under your current criteria{destination ? ` in ${destination}` : ''}{studyLevel ? ` (${studyLevel})` : ''}.
-                                  Our certified advisors work directly with accredited global institutions and can identify customized entry pathways or alternative programs for you.
+                                  Our certified advisors work directly with universities and can identify customized entry pathways or alternative programs for you.
                                 </p>
                               </div>
                               <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
@@ -598,7 +602,7 @@ export function HeroSection() {
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Study Level
                       </label>
-                      <select 
+                      <select
                         value={studyLevel}
                         onChange={(e) => setStudyLevel(e.target.value)}
                         className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -617,7 +621,7 @@ export function HeroSection() {
                       </label>
                       <div className="relative">
                         <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
-                        <select 
+                        <select
                           value={destination}
                           onChange={(e) => setDestination(e.target.value)}
                           className="w-full pl-10 pr-4 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -639,7 +643,7 @@ export function HeroSection() {
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                       Accredited programs with Post-Study Work rights included
                     </div>
-                    <button 
+                    <button
                       type="submit"
                       className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm hover:bg-brand-orange-light transition-colors flex items-center justify-center gap-2 shadow-lg shadow-brand-orange/30 cursor-pointer"
                     >
@@ -658,7 +662,7 @@ export function HeroSection() {
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Target Country
                       </label>
-                      <select 
+                      <select
                         value={destination}
                         onChange={(e) => setDestination(e.target.value)}
                         className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -676,7 +680,7 @@ export function HeroSection() {
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Degree Level
                       </label>
-                      <select 
+                      <select
                         value={studyLevel}
                         onChange={(e) => setStudyLevel(e.target.value)}
                         className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -692,7 +696,7 @@ export function HeroSection() {
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Funding Coverage
                       </label>
-                      <select 
+                      <select
                         value={fundingType}
                         onChange={(e) => setFundingType(e.target.value)}
                         className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -709,7 +713,7 @@ export function HeroSection() {
                     <div className="text-xs text-white/90 font-medium">
                       Over 250+ university scholarship schemes verified for Ghanaian students
                     </div>
-                    <button 
+                    <button
                       type="submit"
                       className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm hover:bg-brand-orange-light transition-colors flex items-center justify-center gap-2 shadow-lg shadow-brand-orange/30 cursor-pointer"
                     >
@@ -730,8 +734,8 @@ export function HeroSection() {
                       </label>
                       <div className="relative">
                         <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="e.g. Oxford, Toronto, Manchester, Melbourne..."
                           className="w-full pl-10 pr-10 py-3 bg-slate-900 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white placeholder:text-white/60 caret-white selection:bg-brand-orange font-medium"
                           value={searchQuery}
@@ -836,7 +840,7 @@ export function HeroSection() {
                                 </div>
                                 <p className="text-xs text-slate-300 max-w-sm mx-auto mt-1 leading-relaxed">
                                   We couldn&rsquo;t find an institution matching this name or city{destination ? ` in ${destination}` : ''}.
-                                  Our admissions network connects directly with hundreds of universities globally. Contact our advisors for institutional placement support.
+                                  Our admissions advisors guide students toward universities. Contact our team for personalized advisory support.
                                 </p>
                               </div>
                               <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
@@ -870,7 +874,7 @@ export function HeroSection() {
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Country
                       </label>
-                      <select 
+                      <select
                         value={destination}
                         onChange={(e) => setDestination(e.target.value)}
                         className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -890,7 +894,7 @@ export function HeroSection() {
                     <div className="text-xs text-white/90 font-medium">
                       Official partnership status with top Russell Group & U15 institutions
                     </div>
-                    <button 
+                    <button
                       type="submit"
                       className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm hover:bg-brand-orange-light transition-colors flex items-center justify-center gap-2 shadow-lg shadow-brand-orange/30 cursor-pointer"
                     >
@@ -933,7 +937,7 @@ export function HeroSection() {
                     ))}
                   </div>
                   <div className="text-center pt-2">
-                    <button 
+                    <button
                       onClick={() => {
                         setModalTitle("All Upcoming Education Events");
                         setShowResultsModal(true);
@@ -957,13 +961,13 @@ export function HeroSection() {
                             <h3 className="text-sm font-bold text-white">Step 1 of 2: Your Academic Profile</h3>
                             <span className="text-xs text-white/80 font-medium">Quick 2-minute matching</span>
                           </div>
-                          
+
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Current Education Level
                               </label>
-                              <select 
+                              <select
                                 value={guideData.currentLevel}
                                 onChange={(e) => setGuideData({ ...guideData, currentLevel: e.target.value })}
                                 className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -981,7 +985,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Desired Field of Study
                               </label>
-                              <select 
+                              <select
                                 value={guideData.desiredField}
                                 onChange={(e) => setGuideData({ ...guideData, desiredField: e.target.value })}
                                 className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -1002,7 +1006,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Preferred Country
                               </label>
-                              <select 
+                              <select
                                 value={guideData.targetCountry}
                                 onChange={(e) => setGuideData({ ...guideData, targetCountry: e.target.value })}
                                 className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -1020,7 +1024,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Estimated Annual Budget
                               </label>
-                              <select 
+                              <select
                                 value={guideData.budget}
                                 onChange={(e) => setGuideData({ ...guideData, budget: e.target.value })}
                                 className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
@@ -1050,9 +1054,9 @@ export function HeroSection() {
                         <div className="space-y-4">
                           <div className="flex items-center justify-between">
                             <h3 className="text-sm font-bold text-white">Step 2 of 2: Where Should We Send Your Matched List?</h3>
-                            <button 
-                              type="button" 
-                              onClick={() => setGuideStep(1)} 
+                            <button
+                              type="button"
+                              onClick={() => setGuideStep(1)}
                               className="text-xs text-brand-orange hover:text-white underline font-semibold cursor-pointer"
                             >
                               &larr; Back to Step 1
@@ -1064,7 +1068,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Full Name
                               </label>
-                              <input 
+                              <input
                                 type="text"
                                 required
                                 placeholder="Kwame Mensah"
@@ -1078,7 +1082,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 Email Address
                               </label>
-                              <input 
+                              <input
                                 type="email"
                                 required
                                 placeholder="kwame@example.com"
@@ -1092,7 +1096,7 @@ export function HeroSection() {
                               <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                                 WhatsApp / Phone
                               </label>
-                              <input 
+                              <input
                                 type="tel"
                                 required
                                 placeholder="+233 55 205 4174"
@@ -1107,7 +1111,7 @@ export function HeroSection() {
                             <div className="text-xs text-white/90 font-medium">
                               Matched with {guideData.targetCountry || "global"} options in {guideData.desiredField || "your chosen field"}
                             </div>
-                            <button 
+                            <button
                               type="submit"
                               className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm hover:bg-brand-orange-light transition-colors flex items-center justify-center gap-2 shadow-lg shadow-brand-orange/30 cursor-pointer"
                             >
@@ -1128,13 +1132,13 @@ export function HeroSection() {
                         Based on your background ({guideData.currentLevel || "High School/Degree"}), interest in <strong>{guideData.desiredField || "Higher Education"}</strong> in <strong>{guideData.targetCountry || "Abroad"}</strong>, our counsellors have generated recommended programs.
                       </p>
                       <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
-                        <Link 
+                        <Link
                           href="/portal"
                           className="px-6 py-3 rounded-xl bg-brand-orange text-white font-bold text-sm hover:bg-brand-orange-light transition-colors shadow-lg shadow-brand-orange/30"
                         >
                           Open Student Portal &rarr;
                         </Link>
-                        <Link 
+                        <Link
                           href="/consultation"
                           className="px-6 py-3 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-sm hover:bg-white/20 transition-colors backdrop-blur-md"
                         >
@@ -1161,7 +1165,7 @@ export function HeroSection() {
               <div>
                 <h3 className="text-xl font-bold text-white mt-0.5">{modalTitle}</h3>
               </div>
-              <button 
+              <button
                 onClick={() => setShowResultsModal(false)}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 transition-colors cursor-pointer"
               >
@@ -1196,13 +1200,13 @@ export function HeroSection() {
                         <div className="text-xs text-slate-300 mt-0.5">{course.uni} · <span className="font-semibold text-white">{course.fees}</span></div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Link 
+                        <Link
                           href="/signup"
                           className="px-4 py-2 rounded-xl bg-brand-orange text-white text-xs font-bold hover:bg-brand-orange-light transition-colors whitespace-nowrap shadow-sm"
                         >
                           Apply Now
                         </Link>
-                        <Link 
+                        <Link
                           href="/consultation"
                           className="px-4 py-2 rounded-xl border border-white/20 text-white text-xs font-semibold hover:bg-white/10 transition-colors whitespace-nowrap"
                         >
@@ -1241,7 +1245,7 @@ export function HeroSection() {
                           {sch.university} · Deadline: <span className="font-semibold text-rose-400">{sch.deadline}</span>
                         </div>
                       </div>
-                      <Link 
+                      <Link
                         href="/consultation"
                         className="px-4 py-2.5 rounded-xl bg-brand-orange text-white text-xs font-bold hover:bg-brand-orange-light transition-colors whitespace-nowrap text-center"
                       >
@@ -1316,7 +1320,7 @@ export function HeroSection() {
                       </div>
                       <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
                         <span className="text-xs font-bold text-brand-orange">{uni.fees}</span>
-                        <Link 
+                        <Link
                           href="/consultation"
                           className="text-xs font-bold text-white hover:text-brand-orange transition-colors"
                         >

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, HeartHandshake } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, HeartHandshake, ExternalLink } from 'lucide-react';
 import { CtaBanner } from '@/components/home';
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function StudyInAustraliaPage() {
 
   const keyFacts = [
     { icon: Briefcase, label: 'Post-Study Work Visa', val: '2-4+ Years (Subclass 485)' },
-    { icon: Clock, label: 'Fortnight Work Rights', val: '48 hrs / fortnight in session' },
+    { icon: Clock, label: 'Fortnight Work Rights', val: 'Authorized hours in session' },
     { icon: DollarSign, label: 'Average Tuition', val: 'AUD $22,000 - $38,000 / yr' },
     { icon: Calendar, label: 'Primary Intakes', val: 'February & July' },
   ];
@@ -29,14 +29,14 @@ export default function StudyInAustraliaPage() {
     { phase: 'Course Match', title: 'Course Match & GS Assessment', desc: 'Select your program and perform our pre-screening check under Australia’s Genuine Student (GS) evaluation model.' },
     { phase: 'Offer Letter', title: 'Offer Letter & Initial Deposit', desc: 'Secure your Conditional or Unconditional Offer Letter and pay initial tuition installment to trigger CoE generation.' },
     { phase: 'CoE & OSHC', title: 'CoE & OSHC Health Cover', desc: 'Acquire your official electronic Confirmation of Enrolment (eCoE) and mandatory Overseas Student Health Cover (OSHC).' },
-    { phase: 'Visa Lodgement', title: 'Subclass 500 Visa Lodgement', desc: 'Lodge your online visa petition with panel doctor health examination, police character clearances, and biometric capture.' },
+    { phase: 'Visa Lodgement', title: 'Subclass 500 Visa Lodgement', desc: 'Most applicants will need to lodge an online visa application with panel doctor health examination where required, character clearances, and biometric capture. Requirements vary by passport and institution tier.' },
   ];
 
   const ausHighlights = [
-    'Subclass 485 Temporary Graduate Visa granting 2 to 4 years post-study employment rights, with additional years for regional areas',
-    'Legal workplace protections with Australia’s national minimum wage of AUD $24.10/hr ensuring fair student compensation',
-    'Overseas Student Health Cover (OSHC) providing comprehensive medical and hospital access throughout your stay',
-    'Vibrant lifestyle, exceptional safety, and top student cities including Melbourne, Sydney, Brisbane, Perth, and Adelaide',
+    'Subclass 485 Temporary Graduate Visa granting 2 to 4 years post-study employment rights, with potential additional years for regional areas',
+    'Legal workplace protections with Australia’s national minimum wage guaranteeing fair student compensation',
+    'Overseas Student Health Cover (OSHC) providing medical and hospital access throughout your stay',
+    'Vibrant lifestyle, safety, and world-class student cities including Melbourne, Sydney, Brisbane, Perth, and Adelaide',
   ];
 
   return (
@@ -53,7 +53,7 @@ export default function StudyInAustraliaPage() {
               Study in <span className="text-brand-orange">Australia</span>
             </h1>
             <p className="text-slate-300 text-lg md:text-xl leading-relaxed mb-8">
-              Experience education from world-ranked Group of Eight (Go8) universities, 
+              Experience education from world-ranked Group of Eight (Go8) universities,
               flexible work rights, and high-demand post-study career opportunities across Australia.
             </p>
             <div className="flex flex-wrap gap-4">
@@ -131,12 +131,12 @@ export default function StudyInAustraliaPage() {
         <div className="container mx-auto px-6 max-w-7xl">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
-              <span className="text-brand-orange text-xs font-bold uppercase tracking-widest block mb-2">Immigration & Policy</span>
+              <span className="text-brand-orange text-xs font-bold uppercase tracking-widest block mb-2">Immigration &amp; Policy</span>
               <h2 className="text-3xl md:text-4xl font-display font-bold text-white mb-6">
-                Genuine Student (GS) & Work Rights
+                Genuine Student (GS) &amp; Work Rights
               </h2>
               <p className="text-slate-300 text-sm md:text-base leading-relaxed mb-6">
-                Australia has modernized its student visa framework with the Genuine Student (GS) requirement, replacing the old GTE statement. Our experienced education counsel ensures your submission articulates clear course relevance, realistic career projections, and compliance with Home Affairs guidelines.
+                Australia assesses international students under the Genuine Student (GS) requirement. Our experienced education counsel ensures your submission articulates clear course relevance, realistic career projections, and compliance with Home Affairs guidelines.
               </p>
               <div className="space-y-3">
                 {ausHighlights.map((hl, idx) => (
@@ -156,20 +156,20 @@ export default function StudyInAustraliaPage() {
                 </div>
               </div>
               <p className="text-slate-300 text-xs leading-relaxed mb-6">
-                Every visa application is systematically audited for evidence of living costs (12 months AUD $29,710), genuine funding provenance, OSHC insurance coverage, and health clearances with accredited panel doctors in Accra.
+                Most applicants will need evidence of financial capacity (benchmarked against annual living cost thresholds), genuine funding provenance, adequate OSHC insurance, and health examinations with approved panel doctors. Requirements vary based on passport country and institution risk level.
               </p>
               <div className="bg-navy-dark p-4 rounded-xl border border-white/5 space-y-2">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Department Living Costs:</span>
-                  <span className="font-bold text-brand-orange">AUD $29,710 / yr</span>
+                  <span className="text-slate-400">Financial Evidence Guide:</span>
+                  <span className="font-bold text-brand-orange">AUD $29,710 / yr (Benchmark)</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Visa Processing Window:</span>
-                  <span className="font-bold text-white">4-8 Weeks</span>
+                  <span className="text-slate-400">Estimated Processing:</span>
+                  <span className="font-bold text-white">Varies by subclass stream</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-400">Post-Study Visa (485):</span>
-                  <span className="font-bold text-white">Bachelor: 2yr | Master: 3yr</span>
+                  <span className="font-bold text-white">Varies by degree level &amp; location</span>
                 </div>
               </div>
             </div>
@@ -199,12 +199,34 @@ export default function StudyInAustraliaPage() {
               </div>
             ))}
           </div>
+
+          {/* Official Source Link & Last Reviewed Date */}
+          <div className="mt-12 p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <span className="font-bold text-slate-800">Official Australian Home Affairs Resource</span>
+              <p className="text-slate-600">
+                Australian student visa regulations are governed directly by the Department of Home Affairs. Requirements vary based on course, qualification level, and applicant background:
+              </p>
+            </div>
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
+              <a
+                href="https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-800"
+              >
+                <span>immi.homeaffairs.gov.au/student-500</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <span className="text-[11px] text-slate-400">Last reviewed: November 2026</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <CtaBanner
         title="Ready to Begin Your Australian Journey?"
-        desc="Connect with Dellics Travels education consultants for course matching, CoE processing, and Subclass 500 visa filing."
+        desc="Connect with Dellics Education Consult advisors for course matching, CoE processing, and Subclass 500 visa guidance."
       />
     </main>
   );

@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Calendar, DollarSign, Clock, Briefcase, ShieldCheck, ExternalLink } from 'lucide-react';
 import { CtaBanner } from '@/components/home';
 
 export const metadata: Metadata = {
   title: 'Study in Canada | Dellics Education Consult',
-  description: 'Complete guide to studying in Canada: DLI college and university admissions, Provincial Attestation Letter (PAL), PGWP work permits, GIC living expense proof, and Canadian study permit processing.',
+  description: 'Complete guide to studying in Canada: DLI college and university admissions, Provincial Attestation Letter (PAL), PGWP work permits, living expense proof, and Canadian study permit processing.',
 };
 
 export default function StudyInCanadaPage() {
@@ -20,23 +20,23 @@ export default function StudyInCanadaPage() {
 
   const keyFacts = [
     { icon: Briefcase, label: 'Post-Grad Work Permit', val: 'Up to 3 Years (PGWP)' },
-    { icon: Clock, label: 'Work During Study', val: '24 hrs / week off-campus' },
+    { icon: Clock, label: 'Work During Study', val: 'Authorized off-campus hours' },
     { icon: DollarSign, label: 'Average Tuition', val: 'CAD $16,000 - $28,000 / yr' },
-    { icon: Calendar, label: 'Primary Intakes', val: 'September & January' },
+    { icon: Calendar, label: 'Primary Intakes', val: 'Fall & Winter' },
   ];
 
   const milestones = [
     { phase: 'DLI Match', title: 'DLI Selection & Assessment', desc: 'Identify designated learning institutions (DLIs) offering eligible PGWP programs aligned with provincial labor demands.' },
     { phase: 'Acceptance', title: 'Letter of Acceptance (LOA)', desc: 'Submit authenticated academic transcripts and WAEC or degree certificates to secure a formal Letter of Acceptance.' },
-    { phase: 'Compliance', title: 'PAL & GIC Financial Setup', desc: 'Acquire your Provincial Attestation Letter (PAL) and open an approved CAD $20,635 Guaranteed Investment Certificate (GIC).' },
-    { phase: 'Permit Filing', title: 'Study Permit Submission', desc: 'Lodge your IRCC online study permit application with medical clearance, biometric booking, and strong home-tie documentation.' },
+    { phase: 'Compliance', title: 'PAL & Living Funds Advisory', desc: 'Most study permit applicants need a Provincial or Territorial Attestation Letter (PAL/TAL); some exemptions apply. Check the official IRCC page for whether it applies to you. Applicants must also demonstrate required living expense support (e.g. through a Guaranteed Investment Certificate or verified proof of funds).' },
+    { phase: 'Permit Filing', title: 'Study Permit Submission', desc: 'Lodge your IRCC online study permit application with medical clearance, biometric booking, and documented ties to home country.' },
   ];
 
   const pgwpHighlights = [
-    'Eligibility for up to 3 years open work permit upon graduation from eligible DLI programs',
-    'Spouse open work permit eligibility for Master’s and Doctoral degree students',
-    'Direct pathways to permanent residency via Canadian Experience Class (Express Entry) and Provincial Nominee Programs (PNP)',
-    'World-renowned public healthcare, safety, and multicultural diversity across all Canadian provinces',
+    'Eligibility for up to 3 years post-graduation work authorization upon graduation from eligible DLI programs',
+    'Open work permit eligibility for spouses of qualifying Master’s and Doctoral degree students',
+    'Potential pathways to permanent residency via Canadian Experience Class (Express Entry) and Provincial Nominee Programs (PNP)',
+    'World-renowned public healthcare, safety, and multicultural diversity across Canadian provinces',
   ];
 
   return (
@@ -47,13 +47,13 @@ export default function StudyInCanadaPage() {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-orange/20 text-brand-orange text-xs font-bold uppercase tracking-wider mb-6">
               <span className="font-mono font-black text-xs px-1.5 py-0.5 rounded bg-brand-orange text-white">CA</span>
-              Top Immigrant & Study Hub
+              Top Study Destination
             </div>
             <h1 className="text-4xl md:text-6xl font-display font-bold text-white mb-6 leading-tight">
               Study in <span className="text-brand-orange">Canada</span>
             </h1>
             <p className="text-slate-300 text-lg md:text-xl leading-relaxed mb-8">
-              Benefit from globally acclaimed academic qualifications, co-op internship opportunities, 
+              Benefit from globally acclaimed academic qualifications, co-op internship opportunities,
               and a structured bridge to post-graduation career opportunities with the Post-Graduation Work Permit (PGWP).
             </p>
             <div className="flex flex-wrap gap-4">
@@ -98,7 +98,7 @@ export default function StudyInCanadaPage() {
           <div className="text-center max-w-2xl mx-auto mb-16">
             <span className="text-brand-orange text-xs font-bold uppercase tracking-widest block mb-2">Designated Institutions</span>
             <h2 className="text-3xl md:text-4xl font-display font-bold text-slate-900 mb-4">
-              Top Canadian Partner Universities & Colleges
+              Top Canadian Partner Universities &amp; Colleges
             </h2>
             <p className="text-slate-600">
               Direct recruitment partnerships across Ontario, British Columbia, Alberta, and Atlantic Canada.
@@ -131,12 +131,12 @@ export default function StudyInCanadaPage() {
         <div className="container mx-auto px-6 max-w-7xl">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
-              <span className="text-brand-orange text-xs font-bold uppercase tracking-widest block mb-2">Immigration & Careers</span>
+              <span className="text-brand-orange text-xs font-bold uppercase tracking-widest block mb-2">Immigration &amp; Careers</span>
               <h2 className="text-3xl md:text-4xl font-display font-bold text-white mb-6">
                 Post-Graduation Work Permit (PGWP) Advantages
               </h2>
               <p className="text-slate-300 text-sm md:text-base leading-relaxed mb-6">
-                Canada remains one of the most attractive global destinations for ambitious international graduates. Our legal and visa advisors walk you through every regulatory requirement, including updated Provincial Attestation Letter (PAL) allocations and GIC compliance.
+                Canada remains an attractive destination for ambitious international graduates. Our education advisors guide you through regulatory requirements, including Provincial Attestation Letter (PAL) allocations and GIC living fund verification.
               </p>
               <div className="space-y-3">
                 {pgwpHighlights.map((hl, idx) => (
@@ -151,24 +151,24 @@ export default function StudyInCanadaPage() {
               <div className="flex items-center gap-3 mb-6">
                 <ShieldCheck className="w-8 h-8 text-brand-orange" />
                 <div>
-                  <h3 className="font-bold text-white text-lg">PAL & GIC Advisory Protocol</h3>
-                  <p className="text-xs text-slate-400">IRCC regulatory compliance</p>
+                  <h3 className="font-bold text-white text-lg">PAL &amp; Living Funds Compliance</h3>
+                  <p className="text-xs text-slate-400">IRCC regulatory advisory</p>
                 </div>
               </div>
               <p className="text-slate-300 text-xs leading-relaxed mb-6">
-                Under current IRCC policy, every undergraduate and college applicant requires an authorized Provincial Attestation Letter (PAL) from the provincial ministry before visa lodgement. We ensure your designated institution guarantees your quota slot.
+                Under current IRCC policy, most study permit applicants need a Provincial or Territorial Attestation Letter (PAL/TAL); some exemptions apply. Check the official IRCC page for whether it applies to you.
               </p>
               <div className="bg-navy-dark p-4 rounded-xl border border-white/5 space-y-2">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Mandatory GIC Living Funds:</span>
-                  <span className="font-bold text-brand-orange">CAD $20,635</span>
+                  <span className="text-slate-400">Living Funds Requirement:</span>
+                  <span className="font-bold text-brand-orange">CAD $20,635 (Threshold)</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Average Visa Processing:</span>
-                  <span className="font-bold text-white">6-10 Weeks</span>
+                  <span className="text-slate-400">Estimated Visa Processing:</span>
+                  <span className="font-bold text-white">Varies by country of application</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400">Accra Biometrics Center:</span>
+                  <span className="text-slate-400">Accra Biometrics Centre:</span>
                   <span className="font-bold text-white">VFS Global Accra</span>
                 </div>
               </div>
@@ -199,12 +199,34 @@ export default function StudyInCanadaPage() {
               </div>
             ))}
           </div>
+
+          {/* Official Source Link & Last Reviewed Date */}
+          <div className="mt-12 p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <span className="font-bold text-slate-800">Official Canadian Immigration Resource (IRCC)</span>
+              <p className="text-slate-600">
+                Immigration, Refugees and Citizenship Canada (IRCC) updates study permit criteria, PAL quotas, and work rules periodically. Always check the official Government of Canada portal:
+              </p>
+            </div>
+            <div className="flex flex-col sm:items-end gap-1 shrink-0">
+              <a
+                href="https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-800"
+              >
+                <span>canada.ca/study-canada</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <span className="text-[11px] text-slate-400">Last reviewed: November 2026</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <CtaBanner
         title="Ready to Start Your Canadian Journey?"
-        desc="Connect with Dellics Travels education consultants for expert DLI matching, LOA admission, and study permit filing."
+        desc="Connect with Dellics Education Consult advisors for expert DLI matching, LOA admission, and study permit filing."
       />
     </main>
   );
