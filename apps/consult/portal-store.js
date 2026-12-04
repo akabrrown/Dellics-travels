@@ -148,7 +148,7 @@
       id: 'std-101',
       name: 'John Mensah',
       email: 'john.doe@example.com',
-      phone: '+233 24 412 3456',
+      phone: '+233 55 304 8388',
       city: 'Accra, Ghana',
       role: 'student',
       avatar: 'JM',

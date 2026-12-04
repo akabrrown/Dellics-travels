@@ -1,0 +1,31 @@
+{
+  "hq": {
+    "address": "House No. GH-0490-2550, Near Farmers Market, Community 25, Tema, Greater Accra, Ghana",
+    "addressParts": {
+      "street": "House No. GH-0490-2550, Near Farmers Market, Community 25",
+      "city": "Tema",
+      "region": "Greater Accra",
+      "country": "Ghana",
+      "countryCode": "GH"
+    },
+    "coordinates": {
+      "lat": "5.734937466165215",
+      "lng": "0.036954806207670395"
+    }
+  },
+  "phones": {
+    "primary": "+233 55 205 4174",
+    "primaryRaw": "+233552054174",
+    "whatsappNumber": "233552054174",
+    "whatsappUrl": "https://wa.me/233552054174",
+    "visaCompliance": "+233 55 304 8388",
+    "visaComplianceRaw": "+233553048388"
+  },
+  "emails": {
+    "travelsInfo": "info@dellicstravels.com",
+    "consultInfo": "info@dellicseducation.com",
+    "consultAdmissions": "admissions@dellicseducation.com",
+    "consultSupport": "support@dellicseducation.com",
+    "consultPartnerships": "partnerships@dellicseducation.com"
+  }
+}

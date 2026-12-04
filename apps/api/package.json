@@ -22,6 +22,7 @@
     "dev": "nest start --watch"
   },
   "dependencies": {
+    "@dellics/config": "workspace:*",
     "@dellics/database": "workspace:^",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/cli": "^11.0.24",

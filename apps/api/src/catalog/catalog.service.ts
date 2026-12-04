@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { normalizeCatalogBadges } from '@dellics/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_CATALOG_SCHOOLS } from './default-catalog';
 import { CreateCatalogSchoolDto } from './dto/create-school.dto';
@@ -42,15 +43,7 @@ export class CatalogService {
       scholarship_coverage: meta.scholarshipCoverage || s.scholarship_coverage || '',
       programmes: programmes,
       popular_programs: programmes,
-      badges: meta.badges || s.badges || {
-        highJobDemand: false,
-        noVisaCap: false,
-        loans: false,
-        prime: false,
-        top: false,
-        popular: false,
-        fastAcceptance: false,
-      },
+      badges: normalizeCatalogBadges(meta.badges || s.badges),
       createdAt: s.created_at ? new Date(s.created_at).toISOString() : new Date().toISOString(),
       updatedAt: s.updated_at ? new Date(s.updated_at).toISOString() : new Date().toISOString(),
     };
@@ -124,7 +117,7 @@ export class CatalogService {
       intake: dto.intake || 'Fall 2026',
       ranking: dto.ranking || '',
       scholarshipCoverage: dto.scholarshipCoverage || dto.scholarship_coverage || '',
-      badges: dto.badges || {},
+      badges: normalizeCatalogBadges(dto.badges),
       flag: dto.flag || '🎓',
       programmes: progs,
     };
@@ -177,7 +170,7 @@ export class CatalogService {
       intake: dto.intake !== undefined ? dto.intake : existingMeta.intake || 'Fall 2026',
       ranking: dto.ranking !== undefined ? dto.ranking : existingMeta.ranking || '',
       scholarshipCoverage: dto.scholarshipCoverage !== undefined ? dto.scholarshipCoverage : existingMeta.scholarshipCoverage || '',
-      badges: dto.badges || existingMeta.badges || {},
+      badges: normalizeCatalogBadges(dto.badges ?? existingMeta.badges),
       flag: dto.flag || existingMeta.flag || '🎓',
       programmes: progs,
     };

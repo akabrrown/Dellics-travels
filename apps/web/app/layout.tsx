@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { Inter, Poppins } from "next/font/google";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -35,10 +35,35 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const organizationJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TravelAgency",
+    name: SITE.name,
+    url: "https://www.dellicstravels.com",
+    email: SITE.email,
+    telephone: SITE.phone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: SITE.addressParts.street,
+      addressLocality: SITE.addressParts.city,
+      addressRegion: SITE.addressParts.region,
+      addressCountry: SITE.addressParts.countryCode,
+    },
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: Number(SITE.coordinates.lat),
+      longitude: Number(SITE.coordinates.lng),
+    },
+  };
+
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${poppins.variable}`}>
       <head>
         <link rel="preconnect" href="https://flagcdn.com" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
         <TrustedTypesInjector />
       </head>
       <body className="flex min-h-screen flex-col antialiased" suppressHydrationWarning>

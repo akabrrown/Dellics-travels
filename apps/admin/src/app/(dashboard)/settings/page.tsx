@@ -1,6 +1,7 @@
 "use client";
 
 import { RoleGuard } from "@/components/role-guard";
+import { ADMIN_CONFIG } from "@/lib/config";
 import React, { useState } from "react";
 import {
   Save,
@@ -136,7 +137,7 @@ export default function GlobalSettings() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="Tema Community 25, Devtraco Estate, Greater Accra, Ghana"
+                    defaultValue={ADMIN_CONFIG.address}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#0A0060]"
                   />
                 </div>

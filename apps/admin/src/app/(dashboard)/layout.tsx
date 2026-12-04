@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole, AdminRole } from "@/lib/roles";
-import { isAuthenticated, getAdminSession, setAdminSession, clearAdminSession, AdminUserSession } from "@/lib/auth";
+import { isAuthenticated, getAdminSession, clearAdminSession, AdminUserSession } from "@/lib/auth";
 import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { ADMIN_CONFIG } from "@/lib/config";
 import { Sparkles } from "lucide-react";
@@ -295,17 +295,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                          active
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${active
                             ? "bg-white/15 text-white shadow-sm border border-white/10"
                             : "text-slate-300 hover:text-white hover:bg-white/5"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
-                            className={`size-4 shrink-0 ${
-                              active ? "text-[#F4740D]" : "text-slate-400"
-                            }`}
+                            className={`size-4 shrink-0 ${active ? "text-[#F4740D]" : "text-slate-400"
+                              }`}
                           />
                           <span className="truncate">{item.label}</span>
                         </div>

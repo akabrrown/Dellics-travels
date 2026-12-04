@@ -1,3 +1,5 @@
+import { DELLICS_SHARED } from "@dellics/config";
+
 export function sanitizeApiUrl(url: string | undefined): string {
   if (!url) return "http://localhost:3000";
   return url
@@ -11,29 +13,28 @@ export function sanitizeApiUrl(url: string | undefined): string {
 export const SITE = {
   name: "Dellics Travels",
   legalName: "Dellics Travels",
-  whatsappNumber: "233552054174",
-  phone: "+233552054174",
-  phoneDisplay: "+233 55 205 4174",
-  email: "help@dellicstravels.com",
+  registrationNumber: "BN076061024",
+  whatsappNumber: DELLICS_SHARED.phones.whatsappNumber,
+  phone: DELLICS_SHARED.phones.primaryRaw,
+  phoneDisplay: DELLICS_SHARED.phones.primary,
+  visaCompliancePhone: DELLICS_SHARED.phones.visaCompliance,
+  visaCompliancePhoneRaw: DELLICS_SHARED.phones.visaComplianceRaw,
+  email: DELLICS_SHARED.emails.travelsInfo,
   offices: {
-    us: {
-      entity: "Dellics Travels",
-      address: "30 N Gould ST, STER, SHERIDAN, WYOMING, 82801",
-      country: "United States",
-      email: "help@dellicstravels.com",
-    },
     ghana: {
       entity: "Dellics Travels",
-      address: "GN-0490-2450, Community 25 Tema, Greater Accra",
-      region: "Greater Accra",
-      country: "Ghana",
-      phone: "+233552054174",
-      phoneDisplay: "+233 55 205 4174",
-      email: "help@dellicstravels.com",
+      address: DELLICS_SHARED.hq.address,
+      region: DELLICS_SHARED.hq.addressParts.region,
+      country: DELLICS_SHARED.hq.addressParts.country,
+      phone: DELLICS_SHARED.phones.primaryRaw,
+      phoneDisplay: DELLICS_SHARED.phones.primary,
+      email: DELLICS_SHARED.emails.travelsInfo,
     },
   },
-  address: "GN-0490-2450, Community 25 Tema, Greater Accra, Ghana",
-  usAddress: "30 N Gould ST, STER, SHERIDAN, WYOMING, 82801, United States",
+  address: DELLICS_SHARED.hq.address,
+  addressParts: DELLICS_SHARED.hq.addressParts,
+  coordinates: DELLICS_SHARED.hq.coordinates,
+  maps: DELLICS_SHARED.hq.maps,
   travelUrl: "https://mytravel.io/dellicstravels",
 };
 

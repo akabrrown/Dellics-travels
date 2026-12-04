@@ -16,7 +16,8 @@ const STUDY_DESTINATIONS = [
   { label: "Canada", href: "/destinations/canada" },
   { label: "United States", href: "/destinations/usa" },
   { label: "Australia", href: "/destinations/australia" },
-  { label: "Europe", href: "/destinations#europe" },
+  { label: "Europe", href: "/destinations/europe" },
+  { label: "Ghana", href: "/destinations/ghana" },
 ];
 
 const EXPLORE_DELLICS = [

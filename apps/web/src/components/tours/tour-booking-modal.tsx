@@ -248,7 +248,7 @@ export function TourBookingModal({ isOpen, onClose, tour }: TourBookingModalProp
                   <option value="Accra Mall (Main Entrance)">Accra Mall (Main Entrance)</option>
                   <option value="Kotoka International Airport (Terminal 3)">Kotoka International Airport (Terminal 3 Arrivals)</option>
                   <option value="Achimota Mall (Main Entrance)">Achimota Mall (Main Entrance)</option>
-                  <option value="Tema Community 25 Devtraco Gate">Tema Community 25 Devtraco Gate</option>
+                  <option value="Community 25, Tema (Near Farmers Market)">Community 25, Tema (Near Farmers Market)</option>
                   <option value="Private Hotel Pickup (Contact Coordinator)">Private Hotel Pickup (Accra / Destination)</option>
                 </select>
               </div>

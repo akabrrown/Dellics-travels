@@ -15,6 +15,7 @@
   "dependencies": {
     "@ai-sdk/openai": "^0.0.14",
     "@ai-sdk/react": "^4.0.127",
+    "@dellics/config": "workspace:*",
     "@dellics/database": "workspace:*",
     "@repo/ui": "workspace:*",
     "@supabase/supabase-js": "^2.112.3",

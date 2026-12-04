@@ -47,6 +47,8 @@ const NAV_ITEMS = [
       { label: "Study in Canada", href: "/destinations/canada", icon: MapPin },
       { label: "Study in USA", href: "/destinations/usa", icon: Building2 },
       { label: "Study in Australia", href: "/destinations/australia", icon: Globe },
+      { label: "Study in Europe", href: "/destinations/europe", icon: Globe },
+      { label: "Study in Ghana", href: "/destinations/ghana", icon: MapPin },
     ],
   },
   { label: "Consultation", href: "/consultation" },

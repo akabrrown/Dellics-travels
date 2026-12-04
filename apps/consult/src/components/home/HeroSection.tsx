@@ -14,12 +14,26 @@ import {
   CheckCircle2,
   X,
   Clock,
-  Sparkles
+  Sparkles,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   CatalogSchool,
   DEFAULT_CATALOG_SCHOOLS,
 } from "@/lib/consult-catalog";
+import {
+  CATALOG_BADGES,
+  normalizeCatalogBadges,
+  getActiveCatalogBadges,
+  type CatalogBadgeKey,
+} from "@dellics/config";
+import {
+  CatalogBadgeIcon,
+  CatalogBadgePill,
+  BADGE_DARK_COLOR_MAP,
+} from "@/components/catalog/CatalogBadgePill";
 
 interface UniversityItem {
   name: string;
@@ -105,6 +119,14 @@ export function HeroSection() {
   const [destination, setDestination] = useState("");
   const [studyLevel, setStudyLevel] = useState("");
   const [fundingType, setFundingType] = useState("");
+  const [selectedHighlights, setSelectedHighlights] = useState<CatalogBadgeKey[]>([]);
+  const [showAllHighlights, setShowAllHighlights] = useState(false);
+
+  const toggleHighlight = (key: CatalogBadgeKey) => {
+    setSelectedHighlights((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
 
   // Guide wizard state
   const [guideStep, setGuideStep] = useState(1);
@@ -245,12 +267,20 @@ export function HeroSection() {
     return true;
   };
 
+  // Highlights badge matcher helper
+  const matchesHighlights = (schoolBadges: CatalogSchool["badges"] | undefined) => {
+    if (selectedHighlights.length === 0) return true;
+    const normalized = normalizeCatalogBadges(schoolBadges);
+    return selectedHighlights.every((key) => Boolean(normalized[key]));
+  };
+
   // Matched dynamic courses
   const matchedCourses = useMemo(() => {
     const list: any[] = [];
     activeSchools.forEach(school => {
       if (!matchesDestination(school.location, destination)) return;
       if (!matchesStudyLevel(school.level, studyLevel)) return;
+      if (!matchesHighlights(school.badges)) return;
 
       school.programmes.forEach(prog => {
         if (searchQuery.trim()) {
@@ -269,16 +299,16 @@ export function HeroSection() {
           duration: school.level.toLowerCase().includes("undergraduate") && !school.level.toLowerCase().includes("postgraduate") ? "3 - 4 Years" : "1 - 2 Years",
           fees: school.tuition,
           intake: school.intake || "Sep 2026",
-          badges: school.badges
+          badges: normalizeCatalogBadges(school.badges)
         });
       });
     });
-    // If a search query is active, return exact matches (even if empty, to trigger professional feedback)
-    if (searchQuery.trim()) {
+    // If a search query or highlight filter is active, return exact matches (even if empty, to trigger feedback)
+    if (searchQuery.trim() || selectedHighlights.length > 0) {
       return list;
     }
     return list.length > 0 ? list : SAMPLE_COURSES;
-  }, [activeSchools, destination, studyLevel, searchQuery]);
+  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights]);
 
   // Matched dynamic scholarships
   const matchedScholarships = useMemo(() => {
@@ -295,7 +325,7 @@ export function HeroSection() {
           coverage: school.scholarshipCoverage,
           deadline: "Rolling / 30 Jun 2026",
           level: school.level,
-          badges: school.badges
+          badges: normalizeCatalogBadges(school.badges)
         });
       }
     });
@@ -308,6 +338,7 @@ export function HeroSection() {
       .filter(school => {
         if (!matchesDestination(school.location, destination)) return false;
         if (!matchesStudyLevel(school.level, studyLevel)) return false;
+        if (!matchesHighlights(school.badges)) return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const matchName = school.name.toLowerCase().includes(q);
@@ -317,23 +348,101 @@ export function HeroSection() {
         }
         return true;
       })
-      .map(s => ({
-        id: s.id,
-        name: s.name,
-        country: s.location,
-        location: `${s.city}, ${s.location}`,
-        ranking: s.ranking || (s.badges?.top ? "Top Tier Institution" : "Verified Partner"),
-        popularCourses: s.programmes.slice(0, 3),
-        intake: s.intake || "Sep 2026",
-        fees: s.tuition,
-        badges: s.badges
-      }));
-    // If a search query is active, return exact matches
-    if (searchQuery.trim()) {
+      .map(s => {
+        const normalizedBadges = normalizeCatalogBadges(s.badges);
+        return {
+          id: s.id,
+          name: s.name,
+          country: s.location,
+          location: `${s.city}, ${s.location}`,
+          ranking: s.ranking || (normalizedBadges.topRanked ? "Top Ranked" : "Partner University"),
+          popularCourses: s.programmes.slice(0, 3),
+          intake: s.intake || "Sep 2026",
+          fees: s.tuition,
+          badges: normalizedBadges
+        };
+      });
+    // If a search query or highlight filter is active, return exact matches
+    if (searchQuery.trim() || selectedHighlights.length > 0) {
       return res;
     }
     return res.length > 0 ? res : SAMPLE_UNIVERSITIES;
-  }, [activeSchools, destination, studyLevel, searchQuery]);
+  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights]);
+
+  const renderHighlightsFilterBar = () => {
+    const visibleBadges = showAllHighlights ? CATALOG_BADGES : CATALOG_BADGES.slice(0, 6);
+    const hiddenCount = CATALOG_BADGES.length - visibleBadges.length;
+
+    return (
+      <div className="pt-1 border-t border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white/90 uppercase tracking-wider">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-brand-orange" />
+            Filter by highlights
+            {selectedHighlights.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-brand-orange text-white text-[10px] font-bold normal-case">
+                {selectedHighlights.length} active
+              </span>
+            )}
+          </span>
+          <div className="flex items-center gap-2">
+            {selectedHighlights.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedHighlights([])}
+                className="text-[11px] font-semibold text-rose-300 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1"
+              >
+                <X className="w-3 h-3" />
+                Clear highlights
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowAllHighlights((prev) => !prev)}
+              className="text-[11px] font-semibold text-brand-orange hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1"
+            >
+              {showAllHighlights ? (
+                <>
+                  <span>Show fewer</span>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </>
+              ) : (
+                <>
+                  <span>More highlights (+{hiddenCount})</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {visibleBadges.map((badge) => {
+            const isSelected = selectedHighlights.includes(badge.key);
+            const styles = BADGE_DARK_COLOR_MAP[badge.color] || BADGE_DARK_COLOR_MAP.slate;
+            return (
+              <button
+                key={badge.key}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => toggleHighlight(badge.key)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                  isSelected
+                    ? styles.chipActive
+                    : "bg-slate-900/75 text-white/80 border-white/15 hover:bg-slate-800 hover:text-white hover:border-white/30"
+                }`}
+              >
+                <CatalogBadgeIcon
+                  name={badge.icon}
+                  className={`w-3 h-3 shrink-0 ${isSelected ? styles.icon : "text-white/60"}`}
+                />
+                <span>{badge.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   // Results Modal State
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -531,15 +640,15 @@ export function HeroSection() {
                                       <div className="text-[11px] text-slate-300 truncate mt-0.5">
                                         {course.uni} · <span className="text-slate-400">{course.country}</span>
                                       </div>
-                                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-slate-400">
+                                      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
                                         <span className="text-white font-medium">{course.fees}</span>
                                         <span>·</span>
                                         <span className="text-emerald-400">{course.intake}</span>
-                                        {course.badges?.fastAcceptance && (
-                                          <span className="px-1.5 py-0.2 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                                            ⚡ Fast Acceptance
-                                          </span>
-                                        )}
+                                        {getActiveCatalogBadges(course.badges)
+                                          .slice(0, 3)
+                                          .map((badge) => (
+                                            <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                                          ))}
                                       </div>
                                     </div>
                                     <ArrowRight className="w-4 h-4 text-slate-500 group-hover/item:text-brand-orange group-hover/item:translate-x-1 transition-all shrink-0 mt-2" />
@@ -643,6 +752,8 @@ export function HeroSection() {
                     </div>
                   </div>
 
+                  {renderHighlightsFilterBar()}
+
                   <div className="flex flex-col sm:flex-row items-center justify-between pt-2 gap-4">
                     <div className="text-xs text-white/90 flex items-center gap-1.5 font-medium">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -678,6 +789,7 @@ export function HeroSection() {
                         <option value="US" className="bg-slate-900 text-white">United States (Fulbright, Merit)</option>
                         <option value="AU" className="bg-slate-900 text-white">Australia (Australia Awards, Research)</option>
                         <option value="EU" className="bg-slate-900 text-white">Europe (DAAD, Erasmus+)</option>
+                        <option value="GH" className="bg-slate-900 text-white">Ghana (Institutional & Merit)</option>
                       </select>
                     </div>
 
@@ -814,6 +926,15 @@ export function HeroSection() {
                                         <span>·</span>
                                         <span className="text-white font-medium">{uni.fees}</span>
                                       </div>
+                                      {getActiveCatalogBadges(uni.badges).length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                                          {getActiveCatalogBadges(uni.badges)
+                                            .slice(0, 3)
+                                            .map((badge) => (
+                                              <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                     <ArrowRight className="w-4 h-4 text-slate-500 group-hover/item:text-brand-orange group-hover/item:translate-x-1 transition-all shrink-0 mt-2" />
                                   </button>
@@ -894,6 +1015,8 @@ export function HeroSection() {
                       </select>
                     </div>
                   </div>
+
+                  {renderHighlightsFilterBar()}
 
                   <div className="flex flex-col sm:flex-row items-center justify-between pt-2 gap-4">
                     <div className="text-xs text-white/90 font-medium">
@@ -1021,7 +1144,8 @@ export function HeroSection() {
                                 <option value="Canada" className="bg-slate-900 text-white">Canada</option>
                                 <option value="United States" className="bg-slate-900 text-white">United States</option>
                                 <option value="Australia" className="bg-slate-900 text-white">Australia</option>
-                                <option value="Europe" className="bg-slate-900 text-white">Europe (Germany/Netherlands)</option>
+                                <option value="Europe" className="bg-slate-900 text-white">Europe (Germany / Ireland / Netherlands / France)</option>
+                                <option value="Ghana" className="bg-slate-900 text-white">Ghana</option>
                               </select>
                             </div>
 
@@ -1166,13 +1290,40 @@ export function HeroSection() {
       {showResultsModal && (
         <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl max-w-3xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 md:p-8 shadow-2xl border border-white/15">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
-              <div>
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/10 mb-6">
+              <div className="space-y-2">
                 <h3 className="text-xl font-bold text-white mt-0.5">{modalTitle}</h3>
+                {selectedHighlights.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-400 font-medium">Filtered by:</span>
+                    {selectedHighlights.map((key) => {
+                      const badge = CATALOG_BADGES.find((b) => b.key === key);
+                      if (!badge) return null;
+                      return (
+                        <button
+                          key={badge.key}
+                          type="button"
+                          onClick={() => toggleHighlight(badge.key)}
+                          className="inline-flex items-center gap-1 group cursor-pointer"
+                          title={`Remove ${badge.label} filter`}
+                        >
+                          <CatalogBadgePill badge={badge} size="xs" />
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedHighlights([])}
+                      className="text-[11px] font-semibold text-rose-300 hover:text-white ml-1 cursor-pointer"
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => setShowResultsModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1195,14 +1346,16 @@ export function HeroSection() {
                           <span>{course.duration}</span>
                           <span>·</span>
                           <span className="text-emerald-400">{course.intake}</span>
-                          {course.badges?.fastAcceptance && (
-                            <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30 text-[10px] normal-case">
-                              ⚡ Fast Acceptance
-                            </span>
-                          )}
                         </div>
                         <h4 className="text-base font-bold text-white mt-1">{course.title}</h4>
                         <div className="text-xs text-slate-300 mt-0.5">{course.uni} · <span className="font-semibold text-white">{course.fees}</span></div>
+                        {getActiveCatalogBadges(course.badges).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                            {getActiveCatalogBadges(course.badges).map((badge) => (
+                              <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         <Link
@@ -1239,16 +1392,20 @@ export function HeroSection() {
                           <span>{sch.coverage}</span>
                           <span>·</span>
                           <span>{sch.country}</span>
-                          {sch.badges?.noVisaCap && (
-                            <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] normal-case">
-                              No Visa Cap
-                            </span>
-                          )}
                         </div>
                         <h4 className="text-base font-bold text-white mt-1">{sch.title}</h4>
                         <div className="text-xs text-slate-300 mt-0.5">
                           {sch.university} · Deadline: <span className="font-semibold text-rose-400">{sch.deadline}</span>
                         </div>
+                        {getActiveCatalogBadges(sch.badges).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                            {getActiveCatalogBadges(sch.badges)
+                              .slice(0, 4)
+                              .map((badge) => (
+                                <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                              ))}
+                          </div>
+                        )}
                       </div>
                       <Link
                         href="/consultation"
@@ -1282,44 +1439,12 @@ export function HeroSection() {
                           <strong className="text-slate-200">Key faculties:</strong> {uni.popularCourses.join(", ")}
                         </div>
 
-                        {/* Badges */}
-                        {uni.badges && (
-                          <div className="flex flex-wrap items-center gap-1 pt-2">
-                            {uni.badges.highJobDemand && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                                High Job Demand
-                              </span>
-                            )}
-                            {uni.badges.noVisaCap && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-semibold">
-                                No Visa Cap
-                              </span>
-                            )}
-                            {uni.badges.loans && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold">
-                                Loans
-                              </span>
-                            )}
-                            {uni.badges.prime && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
-                                Prime
-                              </span>
-                            )}
-                            {uni.badges.top && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">
-                                Top Tier
-                              </span>
-                            )}
-                            {uni.badges.popular && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-semibold">
-                                Popular
-                              </span>
-                            )}
-                            {uni.badges.fastAcceptance && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30 font-semibold">
-                                Fast Acceptance
-                              </span>
-                            )}
+                        {/* Unified Badges from @dellics/config */}
+                        {getActiveCatalogBadges(uni.badges).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2.5">
+                            {getActiveCatalogBadges(uni.badges).map((badge) => (
+                              <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                            ))}
                           </div>
                         )}
                       </div>

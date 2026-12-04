@@ -11,7 +11,7 @@ export function middleware(request: NextRequest) {
     img-src * blob: data:;
     font-src 'self' data:;
     connect-src 'self' http://localhost:* https://*.supabase.co wss://*.supabase.co https://*.vercel.app https://api.dellicstravels.com https://vercel.live wss://ws-us3.pusher.com;
-    frame-src 'self' https://vercel.live;
+    frame-src 'self' https://vercel.live https://www.google.com https://maps.google.com;
   `.replace(/\s{2,}/g, ' ').trim();
  
   const requestHeaders = new Headers(request.headers)

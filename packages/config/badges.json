@@ -1,0 +1,18 @@
+[
+  { "key": "topRanked", "label": "Top Ranked", "icon": "Trophy", "color": "amber" },
+  { "key": "featured", "label": "Featured", "icon": "Sparkles", "color": "orange" },
+  { "key": "popular", "label": "Popular", "icon": "Heart", "color": "rose" },
+  { "key": "fastAcceptance", "label": "Fast Acceptance", "icon": "Zap", "color": "emerald" },
+  { "key": "highJobDemand", "label": "High Job Demand", "icon": "Briefcase", "color": "blue" },
+  { "key": "scholarshipsAvailable", "label": "Scholarships Available", "icon": "GraduationCap", "color": "violet" },
+  { "key": "loansAvailable", "label": "Loans Available", "icon": "Landmark", "color": "teal" },
+  { "key": "noVisaCap", "label": "No Visa Cap", "icon": "Globe", "color": "sky" },
+  { "key": "postStudyWorkVisa", "label": "Post-Study Work Visa", "icon": "Plane", "color": "indigo" },
+  { "key": "affordableTuition", "label": "Affordable Tuition", "icon": "BadgeDollarSign", "color": "green" },
+  { "key": "noApplicationFee", "label": "No Application Fee", "icon": "Tag", "color": "cyan" },
+  { "key": "englishTestWaiver", "label": "English Test Waiver", "icon": "Languages", "color": "fuchsia" },
+  { "key": "stemProgrammes", "label": "STEM Programmes", "icon": "FlaskConical", "color": "slate" },
+  { "key": "onlineHybrid", "label": "Online / Hybrid", "icon": "Laptop", "color": "purple" },
+  { "key": "applicationsOpen", "label": "Applications Open", "icon": "CalendarCheck", "color": "lime" },
+  { "key": "accommodationAvailable", "label": "Accommodation Available", "icon": "Home", "color": "yellow" }
+]

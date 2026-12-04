@@ -5,20 +5,20 @@ import {
   Mail,
   MapPin,
   ArrowRight,
-  Building2,
   MessageSquare,
-  Globe2,
   ChevronRight,
   Clock,
-  Sparkles
+  Sparkles,
+  Navigation,
+  Compass,
+  ExternalLink,
 } from "lucide-react";
 import { FaqSection } from "../../components/home";
 import { CONSULT_EMAILS, COMPANY_DETAILS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Contact Us | Dellics Education Consult",
-  description:
-    "Get in touch with our education advisors for admissions, scholarships, visa assistance, and study abroad consultation.",
+  description: `Get in touch with Dellics Education Consult at ${COMPANY_DETAILS.address} for admissions, scholarships, visa assistance, and study abroad consultation.`,
 };
 
 export default function ContactPage() {
@@ -36,7 +36,7 @@ export default function ContactPage() {
         {/* Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-brand-orange/10 text-brand-orange text-xs font-bold uppercase tracking-wider mb-4 border border-brand-orange/20">
-            <Sparkles className="w-3.5 h-3.5" /> Direct Support & Advisory
+            <Sparkles className="w-3.5 h-3.5" /> Direct Support &amp; Advisory
           </span>
           <h1 className="text-3xl sm:text-5xl font-display font-bold text-navy tracking-tight mb-5">
             Get in Touch with Our Education Team
@@ -46,7 +46,7 @@ export default function ContactPage() {
           </p>
         </div>
 
-        {/* Contact Grid: 6 Core Advisory & Office Cards */}
+        {/* Contact Grid: Core Advisory & Office Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
 
           {/* Card 1: Online Inquiry Desk */}
@@ -59,7 +59,7 @@ export default function ContactPage() {
                 Online Inquiry Desk
               </h2>
               <p className="text-sm text-slate-600 mb-6">
-                University Admissions, Scholarships & Student Visa Advisory
+                University Admissions, Scholarships &amp; Student Visa Advisory
               </p>
             </div>
             <div>
@@ -82,12 +82,18 @@ export default function ContactPage() {
               <h2 className="text-xl font-display font-bold text-navy mb-2">
                 Direct Enquiries
               </h2>
-              <div className="space-y-2 mb-6">
+              <div className="space-y-3 mb-6">
                 <div>
                   <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="text-base font-bold font-mono text-slate-900 hover:text-brand-orange block">
                     {COMPANY_DETAILS.phone}
                   </a>
                   <span className="text-xs text-slate-500 font-medium">Admissions &amp; Advisory Desk</span>
+                </div>
+                <div>
+                  <a href={`tel:${COMPANY_DETAILS.visaCompliancePhoneRaw}`} className="text-base font-bold font-mono text-slate-900 hover:text-brand-orange block">
+                    {COMPANY_DETAILS.visaCompliancePhone}
+                  </a>
+                  <span className="text-xs text-slate-500 font-medium">Visa Compliance Desk</span>
                 </div>
               </div>
             </div>
@@ -116,7 +122,7 @@ export default function ContactPage() {
                   <a href={`mailto:${CONSULT_EMAILS.admissions}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
                     {CONSULT_EMAILS.admissions}
                   </a>
-                  <span className="text-xs text-slate-500">Admissions & Applications</span>
+                  <span className="text-xs text-slate-500">Admissions &amp; Applications</span>
                 </div>
                 <div>
                   <a href={`mailto:${CONSULT_EMAILS.info}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
@@ -128,13 +134,13 @@ export default function ContactPage() {
                   <a href={`mailto:${CONSULT_EMAILS.support}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
                     {CONSULT_EMAILS.support}
                   </a>
-                  <span className="text-xs text-slate-500">Student Support & Portal</span>
+                  <span className="text-xs text-slate-500">Student Support &amp; Portal</span>
                 </div>
                 <div>
                   <a href={`mailto:${CONSULT_EMAILS.partnerships}`} className="text-sm font-semibold text-slate-900 hover:text-brand-orange block">
                     {CONSULT_EMAILS.partnerships}
                   </a>
-                  <span className="text-xs text-slate-500">University & Institution Partnerships</span>
+                  <span className="text-xs text-slate-500">University &amp; Institution Partnerships</span>
                 </div>
               </div>
             </div>
@@ -169,19 +175,17 @@ export default function ContactPage() {
             </div>
             <div>
               <a
-                href="https://maps.google.com/?q=Community+25+Devtraco+Courts+Rd+Tema+Ghana"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="#live-map"
                 className="inline-flex items-center gap-2 text-sm font-bold text-brand-orange hover:text-brand-orange-light transition-colors group-hover:translate-x-1 duration-200"
               >
-                <span>Find Our Tema Office (Maps)</span>
+                <span>View Interactive Location Map</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
             </div>
           </div>
 
           {/* Card 5: Consulting Hours */}
-          <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
+          <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group md:col-span-2 lg:col-span-2">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
                 <Clock className="w-6 h-6" />
@@ -215,33 +219,77 @@ export default function ContactPage() {
             </div>
           </div>
 
-          {/* Card 6: United States (Hidden until verified by owner) */}
-          {COMPANY_DETAILS.showUsPartnerOffice && (
-            <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
-                  <Building2 className="w-6 h-6" />
+        </div>
+
+        {/* Interactive Location Map Section */}
+        <section id="live-map" className="mb-16 scroll-mt-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+            <div className="space-y-2 max-w-2xl">
+              <span className="inline-block text-xs font-bold uppercase tracking-widest text-brand-orange">
+                Interactive Location Map
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-navy">
+                Visit Our Tema Headquarters
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Located at {COMPANY_DETAILS.address}. Stop by for in-person university admissions guidance, document verification, and student visa consultations.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href={COMPANY_DETAILS.maps.directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-brand-orange hover:bg-brand-orange-light text-white font-bold text-xs px-5 py-2.5 shadow-md transition-colors"
+              >
+                <Navigation className="w-3.5 h-3.5" />
+                <span>Get Driving Directions</span>
+              </a>
+              <a
+                href={COMPANY_DETAILS.maps.appleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-navy text-xs font-semibold px-5 py-2.5 shadow-xs transition-colors"
+              >
+                <Compass className="w-3.5 h-3.5 text-navy" />
+                <span>Apple Maps</span>
+                <ExternalLink className="w-3 h-3 text-slate-400" />
+              </a>
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/90 shadow-xl">
+            <div className="bg-navy text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-xs border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="flex w-8 h-8 items-center justify-center rounded-lg bg-brand-orange text-white shrink-0">
+                  <MapPin className="w-4 h-4" />
                 </div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
-                    USA
-                  </span>
-                  <h2 className="text-xl font-display font-bold text-navy">
-                    United States
-                  </h2>
+                <div>
+                  <p className="font-bold text-white">Dellics Education Consult</p>
+                  <p className="text-white/75">{COMPANY_DETAILS.address}</p>
                 </div>
-                <p className="text-sm text-slate-700 font-medium mb-6 leading-relaxed">
-                  30 N Gould ST, STER, SHERIDAN, WY 82801
-                </p>
               </div>
-              <div className="pt-2 text-xs text-slate-500 flex items-center gap-2">
-                <Globe2 className="w-4 h-4 text-slate-400" />
-                <span>International Partner Office</span>
+              <div className="flex items-center gap-3 text-white/65 font-mono text-[11px]">
+                <span>Coordinates: {COMPANY_DETAILS.coordinates.lat}, {COMPANY_DETAILS.coordinates.lng}</span>
               </div>
             </div>
-          )}
 
-        </div>
+            <div className="relative h-[400px] sm:h-[460px] w-full bg-slate-100">
+              <iframe
+                title="Dellics Education Consult Live Map"
+                src={COMPANY_DETAILS.maps.embedUrl}
+                width="100%"
+                height="100%"
+                style={{ border: 0 }}
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="w-full h-full"
+              />
+            </div>
+          </div>
+        </section>
 
         {/* Quick Consultation Banner */}
         <div className="bg-navy rounded-3xl p-8 sm:p-12 text-white relative overflow-hidden shadow-xl mb-16">
@@ -264,7 +312,7 @@ export default function ContactPage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href="https://wa.me/233552054174?text=Hello%20Dellics%20Education%20Consult,%20I%20would%20like%20to%20inquire%20about%20university%20admissions"
+                href={`${COMPANY_DETAILS.whatsappUrl}?text=Hello%20Dellics%20Education%20Consult,%20I%20would%20like%20to%20inquire%20about%20university%20admissions`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-md border border-white/20 transition-all flex items-center gap-2"

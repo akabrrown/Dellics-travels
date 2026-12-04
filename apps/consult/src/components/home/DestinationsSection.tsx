@@ -6,8 +6,8 @@ export function DestinationsSection() {
     { id: "canada", code: "CA", name: "Canada", desc: "Affordable tuition, multicultural environment, and a clear pathway to permanent residency. Work while you study!", tags: ["PR Pathway", "Affordable", "Safe"], link: "/destinations/canada" },
     { id: "usa", code: "US", name: "United States", desc: "The world's leading academic destination. Access to Ivy League schools, Silicon Valley connections, and OPT opportunities.", tags: ["Ivy League", "Research", "OPT"], link: "/destinations/usa" },
     { id: "australia", code: "AU", name: "Australia", desc: "World-class education in a stunning environment. Post-study work rights, vibrant student community, and sunny lifestyle.", tags: ["Work Rights", "PR Pathway", "Quality Life"], link: "/destinations/australia" },
-    { id: "europe", code: "EU", name: "Europe", desc: "Germany, Netherlands, France and more, offering low-cost tuition. Rich culture and global career opportunities.", tags: ["Low Tuition", "Culture", "Erasmus+"], link: "/contact?destination=europe" },
-    { id: "ghana", code: "GH", name: "Ghana", desc: "International students seeking quality education in Ghana. We guide you through admissions to top Ghanaian universities and colleges.", tags: ["Quality Education", "Affordable", "Welcoming"], link: "/contact?destination=ghana" },
+    { id: "europe", code: "EU", name: "Europe", desc: "Explore English-taught programmes across Germany, Ireland, the Netherlands, France, and more.", tags: ["English-Taught", "Culture", "Diverse Options"], link: "/destinations/europe" },
+    { id: "ghana", code: "GH", name: "Ghana", desc: "Explore accredited public and private Ghanaian universities with admissions guidance for local and international students.", tags: ["English-Taught", "Accredited", "Welcoming"], link: "/destinations/ghana" },
   ];
 
   return (

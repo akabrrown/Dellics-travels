@@ -1,13 +1,15 @@
+import { DELLICS_SHARED } from "@dellics/config";
+
 /**
  * Centralized Company Details and Configuration for Dellics Education Consult
- * Used across Privacy Policy, Terms of Service, Cookie Policy, Footer, and Contact pages.
+ * Used across Privacy Policy, Terms of Service, Cookie Policy, Footer, Contact, and JSON-LD.
  */
 
 export const CONSULT_EMAILS = {
-  info: "info@dellicseducation.com",
-  admissions: "admissions@dellicseducation.com",
-  support: "support@dellicseducation.com",
-  partnerships: "partnerships@dellicseducation.com",
+  info: DELLICS_SHARED.emails.consultInfo,
+  admissions: DELLICS_SHARED.emails.consultAdmissions,
+  support: DELLICS_SHARED.emails.consultSupport,
+  partnerships: DELLICS_SHARED.emails.consultPartnerships,
 } as const;
 
 export const COMPANY_DETAILS = {
@@ -16,24 +18,18 @@ export const COMPANY_DETAILS = {
   registrationNumber: "BN063030826",
   registrationType: "Registered Business Name (Ghana)",
   jurisdiction: "Republic of Ghana",
-  address: "Tema Community 25, Devtraco Estate, Greater Accra, Ghana",
-  addressParts: {
-    street: "Tema Community 25, Devtraco Estate",
-    city: "Tema",
-    region: "Greater Accra",
-    country: "Ghana",
-  },
-  phone: "+233 55 205 4174",
-  phoneRaw: "+233552054174",
-  whatsappUrl: "https://wa.me/233552054174",
+  address: DELLICS_SHARED.hq.address,
+  addressParts: DELLICS_SHARED.hq.addressParts,
+  coordinates: DELLICS_SHARED.hq.coordinates,
+  maps: DELLICS_SHARED.hq.maps,
+  phone: DELLICS_SHARED.phones.primary,
+  phoneRaw: DELLICS_SHARED.phones.primaryRaw,
+  visaCompliancePhone: DELLICS_SHARED.phones.visaCompliance,
+  visaCompliancePhoneRaw: DELLICS_SHARED.phones.visaComplianceRaw,
+  whatsappUrl: DELLICS_SHARED.phones.whatsappUrl,
   domain: process.env.NEXT_PUBLIC_CONSULT_DOMAIN || "dellicseducation.com",
   url: process.env.NEXT_PUBLIC_CONSULT_URL || "https://www.dellicseducation.com",
   emails: CONSULT_EMAILS,
-  showUsPartnerOffice: false, // Hidden until verified by owner
-  usPartnerOffice: {
-    address: "30 N Gould ST, STER, SHERIDAN, WY 82801",
-    country: "United States",
-  },
   parentCompany: {
     name: "Dellics Travels",
     url: process.env.NEXT_PUBLIC_TRAVELS_URL || "https://dellicstravels.com",
@@ -49,7 +45,11 @@ export const CONSULT_CONFIG = {
   emails: CONSULT_EMAILS,
   phone: COMPANY_DETAILS.phoneRaw,
   phoneDisplay: COMPANY_DETAILS.phone,
+  visaCompliancePhone: COMPANY_DETAILS.visaCompliancePhoneRaw,
+  visaCompliancePhoneDisplay: COMPANY_DETAILS.visaCompliancePhone,
   whatsappUrl: COMPANY_DETAILS.whatsappUrl,
+  coordinates: COMPANY_DETAILS.coordinates,
+  maps: COMPANY_DETAILS.maps,
   address: {
     line1: COMPANY_DETAILS.addressParts.street,
     city: COMPANY_DETAILS.addressParts.city,

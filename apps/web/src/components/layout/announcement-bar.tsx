@@ -28,7 +28,7 @@ export function AnnouncementBar() {
           </span>
           <div className="hidden lg:flex items-center gap-3 text-[11px] text-white/80">
             <a
-              href={`tel:${SITE.whatsappNumber}`}
+              href={`tel:${SITE.phone}`}
               className="flex items-center gap-1 hover:text-brand-orange transition-colors"
             >
               <Phone className="size-3 text-brand-orange" />

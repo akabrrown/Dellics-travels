@@ -1,3 +1,5 @@
+import { DELLICS_SHARED } from "@dellics/config";
+
 export function sanitizeApiUrl(url: string | undefined): string {
   if (!url) return "http://localhost:3000";
   return url
@@ -21,9 +23,9 @@ export const ADMIN_CONFIG = {
   appName: "Dellics Travels Admin Portal",
   apiUrl: sanitizeApiUrl(process.env.NEXT_PUBLIC_API_URL),
   webUrl: sanitizeWebUrl(process.env.NEXT_PUBLIC_WEB_URL),
-  supportEmail: "help@dellicstravels.com",
-  phone: "+233 55 205 4174",
+  supportEmail: DELLICS_SHARED.emails.travelsInfo,
+  phone: DELLICS_SHARED.phones.primary,
+  address: DELLICS_SHARED.hq.address,
   iataStatus: "IATA Accredited",
   defaultRefundLimitGHS: 500,
 };
-

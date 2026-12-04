@@ -41,6 +41,8 @@ import {
   getLocalCatalogSchools, 
   CATALOG_EVENT_KEY 
 } from "@/lib/consult-catalog";
+import { getActiveCatalogBadges } from "@dellics/config";
+import { CatalogBadgePill } from "@/components/catalog/CatalogBadgePill";
 
 interface AppRecord {
   id: string;
@@ -544,44 +546,14 @@ export default function StudentPortalPage() {
                           <span>App Fee: <strong className="text-white">{school.applicationFee}</strong></span>
                         </div>
 
-                        {/* Exact 7 Badges */}
-                        <div className="flex flex-wrap items-center gap-1 pt-2">
-                          {school.badges?.highJobDemand && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                              ✓ High Job Demand
-                            </span>
-                          )}
-                          {school.badges?.noVisaCap && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-semibold">
-                              ✓ No Visa Cap
-                            </span>
-                          )}
-                          {school.badges?.loans && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold">
-                              ✓ Loans
-                            </span>
-                          )}
-                          {school.badges?.prime && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
-                              ★ Prime
-                            </span>
-                          )}
-                          {school.badges?.top && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">
-                              ★ Top
-                            </span>
-                          )}
-                          {school.badges?.popular && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-semibold">
-                              ♥ Popular
-                            </span>
-                          )}
-                          {school.badges?.fastAcceptance && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30 font-semibold">
-                              ⚡ Fast Acceptance
-                            </span>
-                          )}
-                        </div>
+                        {/* Unified Badges from @dellics/config */}
+                        {getActiveCatalogBadges(school.badges).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 pt-2">
+                            {getActiveCatalogBadges(school.badges).map((badge) => (
+                              <CatalogBadgePill key={badge.key} badge={badge} size="xs" />
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between">

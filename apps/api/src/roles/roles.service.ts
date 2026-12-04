@@ -1,5 +1,6 @@
 
 import { PrismaService } from '../prisma/prisma.service';
+import { DELLICS_SHARED } from '@dellics/config';
 import * as crypto from 'crypto';
 import {
   Injectable,
@@ -224,7 +225,7 @@ export class RolesService {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || "Dellics Travels <help@dellicstravels.com>",
+          from: process.env.RESEND_FROM_EMAIL || `Dellics Travels <${DELLICS_SHARED.emails.travelsInfo}>`,
           to: [dto.email],
           subject: "Invitation to Dellics Travels Admin",
           html: htmlContent

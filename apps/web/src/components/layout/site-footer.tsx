@@ -6,6 +6,9 @@ import Link from "next/link";
 import {
   Clock,
   ArrowRight,
+  MapPin,
+  Mail,
+  Phone,
 } from "lucide-react";
 import { SITE } from "@/lib/site";
 
@@ -111,6 +114,22 @@ export function SiteFooter() {
               </div>
 
               <div className="flex flex-col gap-3 pt-2">
+                <div className="flex items-start gap-3 text-xs text-white/80">
+                  <MapPin className="size-4 text-brand-orange shrink-0 mt-0.5" />
+                  <span>{SITE.address}</span>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-white/80">
+                  <Mail className="size-4 text-brand-orange shrink-0" />
+                  <a href={`mailto:${SITE.email}`} className="hover:text-white transition-colors">
+                    {SITE.email}
+                  </a>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-white/80">
+                  <Phone className="size-4 text-brand-orange shrink-0" />
+                  <a href={`tel:${SITE.phone}`} className="hover:text-white transition-colors">
+                    {SITE.phoneDisplay}
+                  </a>
+                </div>
                 <div className="flex items-center gap-3 text-xs text-white/80">
                   <Clock className="size-4 text-brand-orange shrink-0" />
                   <span>24/7 Supports and Chat with Travel Consultant</span>

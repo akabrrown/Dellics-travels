@@ -3,20 +3,22 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { 
-  MapPin, 
-  Phone, 
-  Mail, 
-  Clock, 
-  CheckCircle2, 
-  MessageSquare, 
+import {
+  MapPin,
+  Phone,
+  Mail,
+  Clock,
+  CheckCircle2,
+  MessageSquare,
   ExternalLink,
   Loader2,
   Calendar,
   Sparkles,
-  ChevronRight
+  ChevronRight,
+  Navigation,
+  Compass,
 } from "lucide-react";
-import { CONSULT_EMAILS } from "@/lib/config";
+import { CONSULT_EMAILS, COMPANY_DETAILS } from "@/lib/config";
 
 export default function ConsultationPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,7 +107,7 @@ export default function ConsultationPage() {
   return (
     <main className="min-h-screen bg-slate-50 font-sans pt-20 pb-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        
+
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 mb-8">
           <Link href="/" className="hover:text-brand-orange transition-colors">Home</Link>
@@ -127,7 +129,7 @@ export default function ConsultationPage() {
         </div>
 
         <div className="grid lg:grid-cols-12 gap-8 items-start">
-          
+
           {/* Left Column: Form */}
           <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100">
             {errorMessage && (
@@ -138,33 +140,33 @@ export default function ConsultationPage() {
             )}
             {!isSubmitted ? (
               <form onSubmit={handleSubmit} className="space-y-6">
-                
+
                 {/* 1. Name */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       First Name *
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. Kwame"
                       value={formData.firstName}
                       onChange={(e) => updateField("firstName", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Last Name *
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. Mensah"
                       value={formData.lastName}
                       onChange={(e) => updateField("lastName", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                 </div>
@@ -175,26 +177,26 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Email Address *
                     </label>
-                    <input 
-                      type="email" 
+                    <input
+                      type="email"
                       required
                       placeholder="kwame@example.com"
                       value={formData.email}
                       onChange={(e) => updateField("email", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Phone / WhatsApp Number *
                     </label>
-                    <input 
-                      type="tel" 
+                    <input
+                      type="tel"
                       required
                       placeholder="+233 55 205 4174"
                       value={formData.phone}
                       onChange={(e) => updateField("phone", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                 </div>
@@ -205,7 +207,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Current Education Status *
                     </label>
-                    <select 
+                    <select
                       required
                       value={formData.currentEducation}
                       onChange={(e) => updateField("currentEducation", e.target.value)}
@@ -224,7 +226,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Desired Degree Level *
                     </label>
-                    <select 
+                    <select
                       required
                       value={formData.desiredDegree}
                       onChange={(e) => updateField("desiredDegree", e.target.value)}
@@ -246,19 +248,19 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Target Course of Study
                     </label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       placeholder="e.g. MSc Data Science, BSc Nursing, MBA..."
                       value={formData.desiredProgram}
                       onChange={(e) => updateField("desiredProgram", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all text-slate-900"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Preferred Destination *
                     </label>
-                    <select 
+                    <select
                       required
                       value={formData.preferredDestination}
                       onChange={(e) => updateField("preferredDestination", e.target.value)}
@@ -281,7 +283,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Target Intake
                     </label>
-                    <select 
+                    <select
                       value={formData.targetIntake}
                       onChange={(e) => updateField("targetIntake", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -297,7 +299,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       English Test Status
                     </label>
-                    <select 
+                    <select
                       value={formData.testStatus}
                       onChange={(e) => updateField("testStatus", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -314,7 +316,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Annual Budget
                     </label>
-                    <select 
+                    <select
                       value={formData.budgetRange}
                       onChange={(e) => updateField("budgetRange", e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
@@ -334,7 +336,7 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Consultation Format *
                     </label>
-                    <select 
+                    <select
                       required
                       value={formData.consultationMode}
                       onChange={(e) => updateField("consultationMode", e.target.value)}
@@ -350,11 +352,11 @@ export default function ConsultationPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                       Preferred Date
                     </label>
-                    <input 
-                      type="date" 
+                    <input
+                      type="date"
                       value={formData.preferredDate}
                       onChange={(e) => updateField("preferredDate", e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700" 
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all font-medium text-slate-700"
                     />
                   </div>
                 </div>
@@ -364,17 +366,17 @@ export default function ConsultationPage() {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                     Additional Notes or Specific University Preferences
                   </label>
-                  <textarea 
-                    rows={3} 
+                  <textarea
+                    rows={3}
                     value={formData.notes}
                     onChange={(e) => updateField("notes", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all resize-none text-slate-900" 
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-orange text-sm outline-none transition-all resize-none text-slate-900"
                     placeholder="Tell us about your target universities, previous visa history (if any), or specific questions..."
                   ></textarea>
                 </div>
 
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={isSubmitting}
                   className="w-full py-4 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition-colors shadow-lg shadow-navy/20 flex items-center justify-center gap-2 cursor-pointer"
                 >
@@ -419,7 +421,7 @@ export default function ConsultationPage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
-                  <a 
+                  <a
                     href={"https://wa.me/233552054174?text=Hello%20Dellics%20Education%20Consult,%20I%20booked%20a%20consultation%20with%20reference%20" + referenceId}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -427,7 +429,7 @@ export default function ConsultationPage() {
                   >
                     <MessageSquare className="w-4 h-4" /> Chat on WhatsApp Now
                   </a>
-                  <Link 
+                  <Link
                     href="/portal"
                     className="px-6 py-3 rounded-xl bg-navy text-white font-bold text-sm hover:bg-navy-light transition-colors flex items-center justify-center gap-2"
                   >
@@ -435,7 +437,7 @@ export default function ConsultationPage() {
                   </Link>
                 </div>
 
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsSubmitted(false)}
                   className="text-xs text-slate-500 hover:text-navy underline pt-2 block mx-auto cursor-pointer"
@@ -448,7 +450,7 @@ export default function ConsultationPage() {
 
           {/* Right Column: Physical Campus, Place Details & Hours */}
           <div className="lg:col-span-5 space-y-6">
-            
+
             {/* Card: Office Info & Place Details */}
             <div className="bg-navy text-white rounded-3xl p-8 shadow-xl relative overflow-hidden">
               <div className="relative z-10 text-center mb-6">
@@ -465,8 +467,7 @@ export default function ConsultationPage() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Physical Campus / Office</div>
                     <div className="text-slate-300 leading-relaxed">
-                      Community 25 Devtraco Courts Rd<br/>
-                      Tema, Greater Accra, Ghana
+                      {COMPANY_DETAILS.address}
                     </div>
                   </div>
                 </div>
@@ -475,9 +476,19 @@ export default function ConsultationPage() {
                   <Phone className="w-5 h-5 text-brand-orange shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Direct Enquiries</div>
-                    <div className="text-slate-300">
-                      +233 55 205 4174 (Admissions Desk)<br/>
-                      +233 24 412 3456 (Visa Compliance)
+                    <div className="text-slate-300 space-y-1">
+                      <div>
+                        <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="hover:text-brand-orange transition-colors">
+                          {COMPANY_DETAILS.phone}
+                        </a>{" "}
+                        (Admissions Desk)
+                      </div>
+                      <div>
+                        <a href={`tel:${COMPANY_DETAILS.visaCompliancePhoneRaw}`} className="hover:text-brand-orange transition-colors">
+                          {COMPANY_DETAILS.visaCompliancePhone}
+                        </a>{" "}
+                        (Visa Compliance)
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -497,24 +508,33 @@ export default function ConsultationPage() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Consulting Hours</div>
                     <div className="text-slate-300 leading-relaxed">
-                      Monday - Friday: 8:30 AM - 5:30 PM GMT<br/>
+                      Monday - Friday: 8:30 AM - 5:30 PM GMT<br />
                       Saturday: 10:00 AM - 2:00 PM (By Appointment)
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Map Link */}
-              <div className="mt-6 pt-5 border-t border-white/10 relative z-10">
-                <a 
-                  href="https://maps.google.com/?q=Community+25+Devtraco+Courts+Rd+Tema+Ghana"
+              {/* Map Links */}
+              <div className="mt-6 pt-5 border-t border-white/10 relative z-10 flex flex-col sm:flex-row gap-2.5">
+                <a
+                  href={COMPANY_DETAILS.maps.directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors border border-white/15"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-brand-orange hover:bg-brand-orange-light text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
                 >
-                  <MapPin className="w-4 h-4 text-brand-orange" />
-                  <span>Find Our Tema Office (Open in Maps)</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <Navigation className="w-3.5 h-3.5" />
+                  <span>Get Driving Directions</span>
+                </a>
+                <a
+                  href={COMPANY_DETAILS.maps.appleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors border border-white/15"
+                >
+                  <Compass className="w-3.5 h-3.5 text-brand-orange" />
+                  <span>Apple Maps</span>
+                  <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
             </div>

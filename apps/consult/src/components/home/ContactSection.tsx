@@ -11,9 +11,11 @@ import {
   CheckCircle2,
   MessageSquare,
   ExternalLink,
-  Loader2
+  Loader2,
+  Navigation,
+  Compass,
 } from "lucide-react";
-import { CONSULT_EMAILS } from "@/lib/config";
+import { CONSULT_EMAILS, COMPANY_DETAILS } from "@/lib/config";
 
 export function ContactSection() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -397,8 +399,7 @@ export function ContactSection() {
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Physical Campus / Office</div>
                     <div className="text-slate-300 leading-relaxed">
-                      Community 25 Devtraco Courts Rd<br />
-                      Tema, Greater Accra, Ghana
+                      {COMPANY_DETAILS.address}
                     </div>
                   </div>
                 </div>
@@ -407,9 +408,19 @@ export function ContactSection() {
                   <Phone className="w-5 h-5 text-brand-orange shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold text-white text-sm mb-0.5">Direct Enquiries</div>
-                    <div className="text-slate-300 leading-relaxed">
-                      +233 55 205 4174 (Admissions Desk)<br />
-                      +233 24 412 3456 (Visa Compliance)
+                    <div className="text-slate-300 leading-relaxed space-y-1">
+                      <div>
+                        <a href={`tel:${COMPANY_DETAILS.phoneRaw}`} className="hover:text-brand-orange transition-colors">
+                          {COMPANY_DETAILS.phone}
+                        </a>{" "}
+                        (Admissions Desk)
+                      </div>
+                      <div>
+                        <a href={`tel:${COMPANY_DETAILS.visaCompliancePhoneRaw}`} className="hover:text-brand-orange transition-colors">
+                          {COMPANY_DETAILS.visaCompliancePhone}
+                        </a>{" "}
+                        (Visa Compliance)
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -439,22 +450,39 @@ export function ContactSection() {
 
             {/* Card 2: Interactive Location Map with Google Place Embed */}
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm overflow-hidden">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-brand-orange" />
-                  <span className="font-bold text-sm text-navy">Find Our Tema Office</span>
+                  <MapPin className="w-4 h-4 text-brand-orange shrink-0" />
+                  <div>
+                    <span className="font-bold text-sm text-navy block leading-tight">Dellics Education Consult</span>
+                    <span className="text-[11px] text-slate-500">{COMPANY_DETAILS.address}</span>
+                  </div>
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mb-4">
                 <a
-                  href="https://maps.google.com/?q=Community+25+Devtraco+Courts+Rd+Tema+Ghana"
+                  href={COMPANY_DETAILS.maps.directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-bold text-brand-orange hover:underline flex items-center gap-1"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange hover:bg-brand-orange-light text-white font-bold text-[11px] px-3.5 py-1.5 shadow-xs transition-colors"
                 >
-                  Open in Maps <ExternalLink className="w-3 h-3" />
+                  <Navigation className="w-3 h-3" />
+                  <span>Get Driving Directions</span>
+                </a>
+                <a
+                  href={COMPANY_DETAILS.maps.appleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-300 text-navy font-semibold text-[11px] px-3.5 py-1.5 transition-colors"
+                >
+                  <Compass className="w-3 h-3 text-navy" />
+                  <span>Apple Maps</span>
+                  <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
                 </a>
               </div>
 
-              <div className="w-full h-52 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 relative">
+              <div className="w-full h-56 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 relative">
                 <iframe
                   title="Dellics Education Consult Location"
                   width="100%"
@@ -463,7 +491,7 @@ export function ContactSection() {
                   loading="lazy"
                   allowFullScreen
                   referrerPolicy="no-referrer-when-downgrade"
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3970.4357493631627!2d0.016335!3d5.700145!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1020810d42af46af%3A0x356e1fa24652c775!2sCommunity%2025%20Devtraco%20Courts%20Rd%2C%20Tema!5e0!3m2!1sen!2sgh!4v1716000000000"
+                  src={COMPANY_DETAILS.maps.embedUrl}
                 ></iframe>
               </div>
             </div>

@@ -26,6 +26,18 @@ import {
   CatalogSchool,
   DEFAULT_CATALOG_SCHOOLS
 } from "@/lib/consult-catalog";
+import {
+  CATALOG_BADGES,
+  createEmptyCatalogBadges,
+  normalizeCatalogBadges,
+  getActiveCatalogBadges,
+  type CatalogBadgeKey,
+} from "@dellics/config";
+import {
+  CatalogBadgeIcon,
+  CatalogBadgePill,
+  BADGE_LIGHT_COLOR_MAP,
+} from "./CatalogBadgePill";
 import { adminApi } from "@/lib/api";
 
 type SortField = "name-asc" | "name-desc" | "recent" | "tuition";
@@ -74,15 +86,7 @@ export function ConsultantCatalogManager() {
     applicationFee: "",
     ranking: "",
     scholarshipCoverage: "",
-    badges: {
-      highJobDemand: false,
-      noVisaCap: false,
-      loans: false,
-      prime: false,
-      top: false,
-      popular: false,
-      fastAcceptance: false,
-    },
+    badges: createEmptyCatalogBadges(),
   });
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
@@ -128,15 +132,7 @@ export function ConsultantCatalogManager() {
       applicationFee: "",
       ranking: "",
       scholarshipCoverage: "",
-      badges: {
-        highJobDemand: false,
-        noVisaCap: false,
-        loans: false,
-        prime: false,
-        top: false,
-        popular: false,
-        fastAcceptance: false,
-      },
+      badges: createEmptyCatalogBadges(),
     });
     setIsModalOpen(true);
   };
@@ -163,15 +159,7 @@ export function ConsultantCatalogManager() {
       applicationFee: school.applicationFee || "",
       ranking: school.ranking || "",
       scholarshipCoverage: school.scholarshipCoverage || "",
-      badges: {
-        highJobDemand: Boolean(school.badges?.highJobDemand),
-        noVisaCap: Boolean(school.badges?.noVisaCap),
-        loans: Boolean(school.badges?.loans),
-        prime: Boolean(school.badges?.prime),
-        top: Boolean(school.badges?.top),
-        popular: Boolean(school.badges?.popular),
-        fastAcceptance: Boolean(school.badges?.fastAcceptance),
-      },
+      badges: normalizeCatalogBadges(school.badges),
     });
     setIsModalOpen(true);
   };
@@ -303,15 +291,10 @@ export function ConsultantCatalogManager() {
                     p.toLowerCase().includes("master")
                 ))));
 
+        const normalizedBadges = normalizeCatalogBadges(school.badges);
         const matchesBadge =
           badgeFilter === "all" ||
-          (badgeFilter === "highJobDemand" && school.badges?.highJobDemand) ||
-          (badgeFilter === "noVisaCap" && school.badges?.noVisaCap) ||
-          (badgeFilter === "loans" && school.badges?.loans) ||
-          (badgeFilter === "prime" && school.badges?.prime) ||
-          (badgeFilter === "top" && school.badges?.top) ||
-          (badgeFilter === "popular" && school.badges?.popular) ||
-          (badgeFilter === "fastAcceptance" && school.badges?.fastAcceptance);
+          Boolean(normalizedBadges[badgeFilter as CatalogBadgeKey]);
 
         return matchesQuery && matchesLevel && matchesBadge;
       })
@@ -428,14 +411,12 @@ export function ConsultantCatalogManager() {
           onChange={(e) => setBadgeFilter(e.target.value)}
           className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-700"
         >
-          <option value="all">All Badges</option>
-          <option value="top">Top Tier (★ Top)</option>
-          <option value="prime">Prime Partner</option>
-          <option value="popular">Popular (♥ Popular)</option>
-          <option value="fastAcceptance">Fast Acceptance (⚡)</option>
-          <option value="highJobDemand">High Job Demand</option>
-          <option value="noVisaCap">No Visa Cap</option>
-          <option value="loans">Student Loans</option>
+          <option value="all">All Highlights &amp; Badges</option>
+          {CATALOG_BADGES.map((badge) => (
+            <option key={badge.key} value={badge.key}>
+              {badge.label}
+            </option>
+          ))}
         </select>
 
         {/* Sort */}
@@ -508,29 +489,14 @@ export function ConsultantCatalogManager() {
                   </div>
                 )}
 
-                {/* Badges display */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {school.badges?.prime && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                      Prime
-                    </span>
-                  )}
-                  {school.badges?.top && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                      ★ Top
-                    </span>
-                  )}
-                  {school.badges?.popular && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                      ♥ Popular
-                    </span>
-                  )}
-                  {school.badges?.fastAcceptance && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
-                      ⚡ Fast Acceptance
-                    </span>
-                  )}
-                </div>
+                {/* Badges display (Unified from @dellics/config) */}
+                {getActiveCatalogBadges(school.badges).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {getActiveCatalogBadges(school.badges).map((badge) => (
+                      <CatalogBadgePill key={badge.key} badge={badge} />
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -815,71 +781,50 @@ export function ConsultantCatalogManager() {
                 </div>
               </div>
 
-              {/* 8. Badges */}
+              {/* 8. Feature Highlights & Badges (Full shared 16-badge grid) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Feature Highlights &amp; Badges
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs text-slate-700">
-                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.top}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, top: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>★ Top Tier</span>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Feature Highlights &amp; Badges
                   </label>
-
-                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.prime}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, prime: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>Prime Partner</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.popular}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, popular: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>♥ Popular</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.badges.fastAcceptance}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          badges: { ...formData.badges, fastAcceptance: e.target.checked },
-                        })
-                      }
-                      className="size-4 rounded text-[#EA580C] focus:ring-[#EA580C]"
-                    />
-                    <span>⚡ Fast Acceptance</span>
-                  </label>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {Object.values(formData.badges).filter(Boolean).length} selected
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+                  {CATALOG_BADGES.map((badge) => {
+                    const checked = Boolean(formData.badges[badge.key]);
+                    const colorStyle = BADGE_LIGHT_COLOR_MAP[badge.color] || BADGE_LIGHT_COLOR_MAP.slate;
+                    return (
+                      <label
+                        key={badge.key}
+                        className={`flex items-center gap-2 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
+                          checked
+                            ? colorStyle.activeCard
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              badges: { ...formData.badges, [badge.key]: e.target.checked },
+                            })
+                          }
+                          className="size-3.5 rounded text-[#EA580C] focus:ring-[#EA580C] shrink-0"
+                        />
+                        <CatalogBadgeIcon
+                          name={badge.icon}
+                          className={`size-3.5 shrink-0 ${checked ? colorStyle.icon : "text-slate-400"}`}
+                        />
+                        <span className="text-[11px] font-semibold leading-tight truncate" title={badge.label}>
+                          {badge.label}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 

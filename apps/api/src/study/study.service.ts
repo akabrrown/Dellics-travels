@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { DELLICS_SHARED } from '@dellics/config';
 import {
   StudyApplicationStage,
   StudyApplicationStatus,
@@ -218,7 +219,7 @@ export class StudyService {
                 </div>
                 <p style="font-size: 12px; color: #64748b;">This code expires in 10 minutes. If you did not request this code, please disregard this email.</p>
                 <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-                <p style="font-size: 11px; color: #94a3b8;">Community 25 Devtraco Courts Rd, Tema, Greater Accra, Ghana | admissions@dellicseducation.com</p>
+                <p style="font-size: 11px; color: #94a3b8;">${DELLICS_SHARED.hq.address} | ${DELLICS_SHARED.emails.consultAdmissions}</p>
               </div>
             `,
           }),
