@@ -169,8 +169,11 @@ export default function ContactPage() {
                   Physical Campus / Office
                 </h2>
               </div>
-              <p className="text-sm sm:text-base text-slate-700 font-medium mb-6 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-700 font-medium mb-2 leading-relaxed">
                 {COMPANY_DETAILS.address}
+              </p>
+              <p className="text-xs text-slate-500 font-medium mb-6">
+                Postal Address: {COMPANY_DETAILS.postalAddress}
               </p>
             </div>
             <div>

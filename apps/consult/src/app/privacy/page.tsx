@@ -81,7 +81,8 @@ export default function PrivacyPolicyPage() {
                 </div>
                 <div className="p-3 bg-white rounded-xl border border-slate-200 sm:col-span-2">
                   <span className="font-bold text-navy block mb-1">Registered Address:</span>
-                  <span className="text-slate-900">{COMPANY_DETAILS.address}</span>
+                  <span className="text-slate-900 block">{COMPANY_DETAILS.address}</span>
+                  <span className="text-slate-600 block mt-1">Postal Address: {COMPANY_DETAILS.postalAddress}</span>
                 </div>
               </div>
             </div>
@@ -452,7 +453,8 @@ export default function PrivacyPolicyPage() {
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
                 <div>
                   <span className="text-xs text-slate-500 block">Office Address:</span>
-                  <span>{COMPANY_DETAILS.address}</span>
+                  <span className="block">{COMPANY_DETAILS.address}</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">Postal Address: {COMPANY_DETAILS.postalAddress}</span>
                 </div>
               </div>
             </div>

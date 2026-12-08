@@ -16,7 +16,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "About Dellics Travels - Licensed Travel Agency in Ghana",
   description:
-    `Learn about Dellics Travels: IATA-accredited agency based at ${SITE.address}. Our mission, values, and experienced travel management team.`,
+    `Learn about Dellics Travels: licensed travel agency based at ${SITE.address}. Our mission, values, and experienced travel management team.`,
 };
 
 const DRIVERS = [
@@ -63,7 +63,7 @@ export default function AboutPage() {
                 Dellics Travels was founded with a singular conviction: that travel should be transparent, deeply enriching, and completely free from stress. Whether an executive traveling for urgent international trade meetings, a family booking their dream Dubai vacation, or a member of the diaspora walking through the historic Door of Return in Cape Coast Castle - our team stands beside you every step of the way.
               </p>
               <p>
-                Headquartered at <strong className="text-navy">{SITE.address}</strong>, we combine official <strong className="text-brand-orange">IATA Accreditation</strong> with enterprise Global Distribution Systems (Amadeus, Travelport, and Global Hotel Networks).
+                Headquartered at <strong className="text-navy">{SITE.address}</strong> (Postal Address: {SITE.postalAddress}), we combine licensed Ghanaian travel expertise with enterprise Global Distribution Systems (Amadeus, Travelport, and Global Hotel Networks).
               </p>
               <p>
                 When you book with Dellics, you are not dealing with an anonymous algorithm or an unverified broker. You work with certified, passionate travel consultants who actively protect your schedule, your budget, and your safety.
@@ -105,7 +105,7 @@ export default function AboutPage() {
                 {SITE.address}
               </p>
               <p className="mt-1 text-xs text-white/80">
-                P.O. Box CO 2686, Tema, Greater Accra · IATA Accredited
+                Postal Address: {SITE.postalAddress} · Reg: {SITE.registrationNumber}
               </p>
             </div>
           </div>

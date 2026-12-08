@@ -1,4 +1,4 @@
-﻿import Image from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { Star, CheckCircle2, ArrowRight } from "lucide-react";
 import { HeroSlider } from "@/components/home/hero-slider";
@@ -256,7 +256,7 @@ export default async function HomePage() {
             <div className="h-10 w-px bg-slate-300 hidden sm:block"></div>
             <div className="flex flex-col text-center sm:text-left">
               <span className="font-bold text-slate-800 leading-tight">Excellent 4.9 out of 5</span>
-              <span className="text-sm text-slate-500">Based on 250+ verified reviews</span>
+              <span className="text-sm text-slate-500">Based on verified customer reviews</span>
             </div>
           </div>
 

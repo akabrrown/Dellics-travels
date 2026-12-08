@@ -51,7 +51,7 @@ export default async function FlightConfirmationPage({
 
           <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/70 px-3.5 py-1 text-xs font-bold text-emerald-800">
             <ShieldCheck className="size-3.5" />
-            <span>Stripe Payment Confirmed · IATA Electronic Ticket Issued</span>
+            <span>Stripe Payment Confirmed · Electronic Ticket Issued</span>
           </div>
 
           <h1 className="font-display text-3xl font-extrabold text-navy tracking-tight sm:text-4xl">

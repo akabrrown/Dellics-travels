@@ -1,4 +1,4 @@
-﻿export interface SendAdminOtpEmailParams {
+export interface SendAdminOtpEmailParams {
   to: string;
   name?: string;
   otpCode: string;
@@ -79,7 +79,7 @@ export function buildAdminOtpHtml({
                 <tr>
                   <td style="text-align:center;">
                     <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cbd5e1;line-height:1.6;">
-                      &copy; ${year} Dellics Travels &middot; IATA Accredited Agency
+                      &copy; ${year} Dellics Travels &middot; Licensed Travel Agency
                     </p>
                     <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#e2e8f0;line-height:1.6;">
                       This is an automated security message. Do not share this code with anyone.
@@ -173,7 +173,7 @@ export function buildAdminForgotPasswordHtml({
                 <tr>
                   <td style="text-align:center;">
                     <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cbd5e1;line-height:1.6;">
-                      &copy; ${year} Dellics Travels &middot; IATA Accredited Agency
+                      &copy; ${year} Dellics Travels &middot; Licensed Travel Agency
                     </p>
                     <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#e2e8f0;line-height:1.6;">
                       If you did not request a password reset, you can safely ignore this email.

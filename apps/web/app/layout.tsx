@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE.name}`,
   },
   description:
-    "Dellics Travels is a Ghana-based IATA-certified travel agency offering flights, hotels, tours, airport transfers and visa assistance worldwide.",
+    "Dellics Travels is a Ghana-based licensed travel agency offering flights, hotels, tours, airport transfers and visa assistance worldwide.",
   icons: {
     icon: [
       { url: "/favicon.png", type: "image/png" },

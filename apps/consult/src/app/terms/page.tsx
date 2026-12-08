@@ -66,6 +66,7 @@ export default function TermsOfServicePage() {
               <p><strong>Business Name:</strong> {COMPANY_DETAILS.businessName}</p>
               <p><strong>Registration Number:</strong> {COMPANY_DETAILS.registrationNumber} ({COMPANY_DETAILS.registrationType})</p>
               <p><strong>Office Location:</strong> {COMPANY_DETAILS.address}</p>
+              <p><strong>Postal Address:</strong> {COMPANY_DETAILS.postalAddress}</p>
               <p><strong>Contact Telephone:</strong> {COMPANY_DETAILS.phone}</p>
               <p><strong>Official Email:</strong> {COMPANY_DETAILS.emails.info}</p>
             </div>
@@ -284,7 +285,8 @@ export default function TermsOfServicePage() {
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
                 <div>
                   <span className="text-xs text-slate-500 block">Office Address:</span>
-                  <span>{COMPANY_DETAILS.address}</span>
+                  <span className="block">{COMPANY_DETAILS.address}</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">Postal Address: {COMPANY_DETAILS.postalAddress}</span>
                 </div>
               </div>
             </div>

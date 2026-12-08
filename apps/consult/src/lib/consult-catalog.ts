@@ -14,6 +14,7 @@ export interface CatalogSchool {
   intake?: string;
   ranking?: string;
   scholarshipCoverage?: string;
+  successChance?: "High" | "Moderate" | "Low" | "";
   badges: CatalogBadgesMap;
   createdAt: string;
   updatedAt: string;

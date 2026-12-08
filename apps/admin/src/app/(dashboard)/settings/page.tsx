@@ -121,11 +121,11 @@ export default function GlobalSettings() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    Aviation Accreditation Status
+                    Business Registration Number
                   </label>
                   <input
                     type="text"
-                    defaultValue="IATA Accredited"
+                    defaultValue="BN076061024 (Ghana)"
                     disabled
                     className="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold"
                   />
@@ -138,6 +138,17 @@ export default function GlobalSettings() {
                   <input
                     type="text"
                     defaultValue={ADMIN_CONFIG.address}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#0A0060]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Postal Address
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue={ADMIN_CONFIG.postalAddress}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#0A0060]"
                   />
                 </div>

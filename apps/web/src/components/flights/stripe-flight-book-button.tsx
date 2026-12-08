@@ -20,7 +20,7 @@ interface StripeFlightBookButtonProps {
 export function StripeFlightBookButton({
   origin,
   destination,
-  airline = "IATA Accredited Airline",
+  airline = "Scheduled International Carrier",
   price = 850,
   departureDate,
   returnDate,

@@ -53,7 +53,7 @@ export default function LocationSearchScreen() {
   const handleSelect = (place: Place) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     // Format the value based on the field type
-    // If it's a flight, we usually want "City (IATA)"
+    // If it's a flight, we usually want "City (AIRPORT_CODE)"
     // If it's a hotel or generic, we might just want "City"
     let formattedValue = place.cityName;
     

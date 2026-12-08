@@ -848,6 +848,44 @@ model PastQuestion {
   @@map("past_questions")
 }
 
+model ConsultEvent {
+  id            String                     @id @default(uuid())
+  title         String
+  format        String                     @default("Virtual")
+  location      String
+  event_date    String
+  start_time    String
+  end_time      String
+  starts_at     DateTime
+  ends_at       DateTime
+  description   String
+  total_seats   Int                        @default(50)
+  seats_taken   Int                        @default(0)
+  button_text   String                     @default("Register Free")
+  is_published  Boolean                    @default(false)
+  created_at    DateTime                   @default(now())
+  updated_at    DateTime                   @updatedAt
+  registrations ConsultEventRegistration[]
+
+  @@index([is_published, ends_at])
+  @@map("consult_events")
+}
+
+model ConsultEventRegistration {
+  id         String       @id @default(uuid())
+  event_id   String
+  full_name  String
+  email      String
+  phone      String
+  created_at DateTime     @default(now())
+  event      ConsultEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+
+  @@unique([event_id, email])
+  @@index([event_id])
+  @@map("consult_event_registrations")
+}
+
+
 
 
 

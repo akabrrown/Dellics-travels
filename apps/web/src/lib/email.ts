@@ -1,4 +1,4 @@
-﻿export interface SendPasswordResetEmailParams {
+export interface SendPasswordResetEmailParams {
   to: string;
   name?: string;
   resetUrl: string;
@@ -140,7 +140,7 @@ function buildResetPasswordHtml({
                 <tr>
                   <td style="text-align:center;">
                     <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#cbd5e1;line-height:1.6;">
-                      &copy; ${year} Dellics Travels &middot; IATA Accredited Agency
+                      &copy; ${year} Dellics Travels &middot; Licensed Travel Agency
                     </p>
                     <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#e2e8f0;line-height:1.6;">
                       This is an automated message. Do not reply to this email.

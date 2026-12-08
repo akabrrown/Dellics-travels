@@ -24,6 +24,7 @@ export const SITE = {
     ghana: {
       entity: "Dellics Travels",
       address: DELLICS_SHARED.hq.address,
+      postalAddress: DELLICS_SHARED.hq.postalAddress,
       region: DELLICS_SHARED.hq.addressParts.region,
       country: DELLICS_SHARED.hq.addressParts.country,
       phone: DELLICS_SHARED.phones.primaryRaw,
@@ -32,6 +33,7 @@ export const SITE = {
     },
   },
   address: DELLICS_SHARED.hq.address,
+  postalAddress: DELLICS_SHARED.hq.postalAddress,
   addressParts: DELLICS_SHARED.hq.addressParts,
   coordinates: DELLICS_SHARED.hq.coordinates,
   maps: DELLICS_SHARED.hq.maps,

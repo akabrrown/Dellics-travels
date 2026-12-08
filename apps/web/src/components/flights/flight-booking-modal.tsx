@@ -162,7 +162,7 @@ export function FlightBookingModal({
         destination: destCode,
         departureDate,
         returnDate: flight.returnDate,
-        airline: flight.airline || "IATA Accredited Carrier",
+        airline: flight.airline || "Scheduled International Carrier",
         price: totalPrice,
         currency: flight.currency || "USD",
         email: email.trim(),
@@ -229,7 +229,7 @@ export function FlightBookingModal({
                     Flight Reservation
                   </h3>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-brand-orange bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                    IATA Accredited
+                    Direct Ticketing
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 font-medium">
@@ -285,7 +285,7 @@ export function FlightBookingModal({
                   <div className="flex items-center gap-2">
                     <Plane className="size-4 text-brand-orange" />
                     <span className="font-bold text-sm text-navy">
-                      {flight.airline || "IATA Accredited Airline"}
+                      {flight.airline || "Scheduled International Carrier"}
                     </span>
                     <span className="text-[11px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
                       {flight.flightNumber || "DL-842"}
@@ -390,7 +390,7 @@ export function FlightBookingModal({
               <div className="rounded-2xl bg-blue-50/80 border border-blue-100 p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
                 <ShieldCheck className="size-4 text-blue-600 shrink-0 mt-0.5" />
                 <span className="text-[11px] leading-relaxed font-medium">
-                  Enter passenger details exactly as they appear on your government passport or national ID for airline check-in and IATA ticketing.
+                  Enter passenger details exactly as they appear on your government passport or national ID for airline check-in and electronic ticketing.
                 </span>
               </div>
 
@@ -668,7 +668,7 @@ export function FlightBookingModal({
                   </div>
                   <div>
                     <span className="text-slate-500 block text-[11px]">Airline Carrier</span>
-                    <span className="font-bold text-navy">{flight.airline || "IATA Airline"}</span>
+                    <span className="font-bold text-navy">{flight.airline || "Scheduled Carrier"}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block text-[11px]">Seat / Meal</span>

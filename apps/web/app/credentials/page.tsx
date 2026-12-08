@@ -8,7 +8,7 @@ import { CtaBanner } from "@/components/cta-banner";
 export const metadata: Metadata = {
   title: "Industry Credentials & Global Accreditations",
   description:
-    "Dellics Travels accreditations: IATA Accredited, Amadeus, Travelport, TOUGHA, Airalo, and Paystack secured.",
+    "Dellics Travels accreditations: GTA Licensed, Amadeus, Travelport, TOUGHA, Airalo, and Paystack secured.",
 };
 
 const CREDENTIALS = [
@@ -19,14 +19,6 @@ const CREDENTIALS = [
     logo: "/badges/gta.png",
     copy: "Officially licensed and regulated by the Ministry of Tourism, Arts and Culture under the Ghana Tourism Authority. 100% compliant with national tourism regulations.",
     guarantee: "Official state-licensed tour and travel operations.",
-  },
-  {
-    badge: "Official Aviation Certification",
-    name: "IATA Accredited",
-    id: "Certified Travel Agency",
-    logo: "/badges/iata.png",
-    copy: "Globally recognized International Air Transport Association certification. Enables direct issuance of electronic tickets on all world scheduled airlines.",
-    guarantee: "100% genuine GDS tickets issued without third-party brokers.",
   },
   {
     badge: "Industry Union Membership",
@@ -92,7 +84,7 @@ export default function CredentialsPage() {
     <>
       <PageHero
         title="Accreditations & Global Partnerships"
-        subtitle="Dellics Travels is an IATA Accredited travel management firm with direct integrations across the world's leading aviation and hospitality networks."
+        subtitle="Dellics Travels is a licensed travel management firm with direct integrations across leading global aviation and hospitality networks."
         image="/images/services/plane.jpg"
         breadcrumbs={[{ label: "Credentials" }]}
       />
@@ -152,7 +144,7 @@ export default function CredentialsPage() {
 
       <CtaBanner
         title="Ready to Experience Certified Luxury Travel?"
-        copy="Work with a team backed by official IATA Accreditation. We guarantee transparent pricing and dependable on-ground service."
+        copy="Work with a licensed Ghanaian travel management team. We provide transparent pricing and dependable on-ground service."
         label="Inquire Now"
         href="/inquire"
       />

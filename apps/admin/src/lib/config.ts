@@ -26,6 +26,6 @@ export const ADMIN_CONFIG = {
   supportEmail: DELLICS_SHARED.emails.travelsInfo,
   phone: DELLICS_SHARED.phones.primary,
   address: DELLICS_SHARED.hq.address,
-  iataStatus: "IATA Accredited",
+  postalAddress: DELLICS_SHARED.hq.postalAddress,
   defaultRefundLimitGHS: 500,
 };

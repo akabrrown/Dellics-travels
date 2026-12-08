@@ -140,7 +140,7 @@ function FlightBookingContent() {
         destination: destCode,
         departureDate,
         returnDate: returnDate || undefined,
-        airline: "IATA Accredited Carrier",
+        airline: "Scheduled International Carrier",
         price: totalPrice,
         currency: "USD",
         email: email.trim(),
@@ -155,7 +155,7 @@ function FlightBookingContent() {
       }
     } catch {
       // Fallback confirmation redirect
-      window.location.href = `/flights/confirmation?origin=${encodeURIComponent(originCode)}&dest=${encodeURIComponent(destCode)}&airline=IATA%20Carrier&price=${totalPrice}&currency=USD&passenger=${encodeURIComponent(`${firstName} ${lastName}`)}`;
+      window.location.href = `/flights/confirmation?origin=${encodeURIComponent(originCode)}&dest=${encodeURIComponent(destCode)}&airline=International%20Carrier&price=${totalPrice}&currency=USD&passenger=${encodeURIComponent(`${firstName} ${lastName}`)}`;
     } finally {
       setLoading(false);
     }
@@ -183,7 +183,7 @@ function FlightBookingContent() {
             <div className="flex items-center gap-2.5 mb-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 text-brand-orange border border-orange-200">
                 <Plane className="size-3.5" />
-                IATA Accredited Ticketing
+                Verified Airline Ticketing
               </span>
               <span className="text-xs text-slate-500 font-medium">
                 Instant PNR Dispatch
@@ -608,7 +608,7 @@ function FlightBookingContent() {
                 <div className="flex items-center gap-3 p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-900">
                   <ShieldCheck className="size-5 text-emerald-600 shrink-0" />
                   <div>
-                    <span className="font-bold block">100% Guaranteed IATA Ticketing</span>
+                    <span className="font-bold block">100% Verified Electronic Ticketing</span>
                     <span className="text-[11px] text-emerald-800">
                       Your booking is protected with 256-bit SSL encryption. Official airline e-ticket and invoice are sent directly to your email.
                     </span>
@@ -662,7 +662,7 @@ function FlightBookingContent() {
                 <div className="flex items-center gap-2">
                   <Plane className="size-4 text-brand-orange" />
                   <span className="font-bold text-sm text-navy">
-                    IATA Accredited Airline
+                    Scheduled International Carrier
                   </span>
                 </div>
                 <span className="text-xs font-bold uppercase tracking-wider text-brand-orange bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">

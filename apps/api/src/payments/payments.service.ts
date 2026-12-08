@@ -169,7 +169,7 @@ export class PaymentsService {
       this.configService.get<string>('NEXT_PUBLIC_WEB_URL') ||
       'http://localhost:3001';
     const currency = (opts.currency || 'USD').toLowerCase();
-    const flightTitle = `Flight Booking: ${opts.origin} → ${opts.destination} (${opts.airline || 'IATA Accredited Airline'})`;
+    const flightTitle = `Flight Booking: ${opts.origin} → ${opts.destination} (${opts.airline || 'Scheduled International Carrier'})`;
     const flightDesc = `Departure: ${opts.departureDate}${opts.returnDate ? ` · Return: ${opts.returnDate}` : ''} · ${opts.cabinClass || 'Economy'} (${opts.passengerCount || 1} Passenger(s))`;
 
     this.logger.log(

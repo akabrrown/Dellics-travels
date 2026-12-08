@@ -116,7 +116,10 @@ export function SiteFooter() {
               <div className="flex flex-col gap-3 pt-2">
                 <div className="flex items-start gap-3 text-xs text-white/80">
                   <MapPin className="size-4 text-brand-orange shrink-0 mt-0.5" />
-                  <span>{SITE.address}</span>
+                  <div className="space-y-0.5">
+                    <span className="block">{SITE.address}</span>
+                    <span className="block text-white/70">Postal Address: {SITE.postalAddress}</span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-white/80">
                   <Mail className="size-4 text-brand-orange shrink-0" />

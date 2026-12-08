@@ -1,6 +1,7 @@
 export interface DellicsSharedConfig {
   readonly hq: {
     readonly address: string;
+    readonly postalAddress: string;
     readonly addressParts: {
       readonly street: string;
       readonly city: string;

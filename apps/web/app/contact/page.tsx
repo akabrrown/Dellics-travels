@@ -157,6 +157,7 @@ export default function ContactPage() {
                       <span>Dellics Travels Corporate HQ</span>
                     </div>
                     <p className="text-white/80 leading-relaxed">{SITE.address}</p>
+                    <p className="text-white/70">Postal Address: {SITE.postalAddress}</p>
                     <p className="text-white/80 pt-1">
                       Tel:{" "}
                       <a href={`tel:${SITE.phone}`} className="hover:text-brand-orange transition-colors">
@@ -179,7 +180,7 @@ export default function ContactPage() {
 
                   <p className="flex items-center gap-2 pt-2">
                     <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
-                    <span className="text-white/80">IATA Accredited Global Travel Agency</span>
+                    <span className="text-white/80">Licensed Global Travel &amp; Ticketing Agency</span>
                   </p>
                 </div>
               </div>

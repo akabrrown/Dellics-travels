@@ -489,7 +489,7 @@ export default function ProfilePage() {
                       onChange={setHomeAirport}
                       placeholder="Search international airport or city (e.g. Accra, London, JFK)..."
                     />
-                    <p className="text-[11px] text-slate-400">Live search across global IATA international airports & departure hubs.</p>
+                    <p className="text-[11px] text-slate-400">Live search across global international airports &amp; departure hubs.</p>
                   </div>
 
 
@@ -592,7 +592,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-600">
                   <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                  <span>IATA & TOUGHA Certified</span>
+                  <span>GTA Licensed &amp; TOUGHA Member</span>
                 </div>
               </div>
             </div>
@@ -957,7 +957,7 @@ export default function ProfilePage() {
                 </div>
                 <h4 className="text-sm font-bold text-navy">Bank-Grade Encryption</h4>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  All passport identifiers and dates are encrypted with AES-256 at rest and transmitted securely to IATA-compliant GDS systems only upon confirmed flight booking.
+                  All passport identifiers and dates are encrypted with AES-256 at rest and transmitted securely to authorized global distribution systems only upon confirmed flight booking.
                 </p>
               </div>
             </div>
@@ -1278,10 +1278,13 @@ export default function ProfilePage() {
               <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Agency Identification</h4>
                 <p className="text-xs text-slate-600">
-                  Dellics Travels · IATA Accredited
+                  Dellics Travels · GTA Licensed Agency
                 </p>
                 <p className="text-xs text-slate-500">
                   {SITE.address}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Postal Address: {SITE.postalAddress}
                 </p>
                 <p className="text-xs text-slate-500">
                   Hotline: {SITE.phoneDisplay}

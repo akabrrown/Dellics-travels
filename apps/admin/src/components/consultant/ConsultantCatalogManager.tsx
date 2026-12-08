@@ -50,6 +50,23 @@ const INTAKE_SEASONS = [
   "Rolling",
 ];
 
+const INTAKE_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+type SuccessChanceOption = "" | "High" | "Moderate" | "Low";
+
 export function ConsultantCatalogManager() {
   const [schools, setSchools] = useState<CatalogSchool[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +89,9 @@ export function ConsultantCatalogManager() {
     [currentYear]
   );
   const [selectedIntakes, setSelectedIntakes] = useState<string[]>([]);
+  const [intakeMode, setIntakeMode] = useState<"season" | "month">("season");
   const [intakeSeason, setIntakeSeason] = useState<string>("Fall / Autumn");
+  const [intakeMonth, setIntakeMonth] = useState<string>("September");
   const [intakeYear, setIntakeYear] = useState<number>(currentYear);
 
   // Form State
@@ -86,6 +105,7 @@ export function ConsultantCatalogManager() {
     applicationFee: "",
     ranking: "",
     scholarshipCoverage: "",
+    successChance: "" as SuccessChanceOption,
     badges: createEmptyCatalogBadges(),
   });
 
@@ -120,7 +140,9 @@ export function ConsultantCatalogManager() {
   const handleAddNew = () => {
     setEditingSchoolId(null);
     setSelectedIntakes([`Fall ${currentYear}`]);
+    setIntakeMode("season");
     setIntakeSeason("Fall / Autumn");
+    setIntakeMonth("September");
     setIntakeYear(currentYear);
     setFormData({
       name: "",
@@ -132,6 +154,7 @@ export function ConsultantCatalogManager() {
       applicationFee: "",
       ranking: "",
       scholarshipCoverage: "",
+      successChance: "",
       badges: createEmptyCatalogBadges(),
     });
     setIsModalOpen(true);
@@ -146,7 +169,9 @@ export function ConsultantCatalogManager() {
     } else {
       setSelectedIntakes([`Fall ${currentYear}`]);
     }
+    setIntakeMode("season");
     setIntakeSeason("Fall / Autumn");
+    setIntakeMonth("September");
     setIntakeYear(currentYear);
 
     setFormData({
@@ -159,6 +184,7 @@ export function ConsultantCatalogManager() {
       applicationFee: school.applicationFee || "",
       ranking: school.ranking || "",
       scholarshipCoverage: school.scholarshipCoverage || "",
+      successChance: (school.successChance as SuccessChanceOption) || "",
       badges: normalizeCatalogBadges(school.badges),
     });
     setIsModalOpen(true);
@@ -166,8 +192,13 @@ export function ConsultantCatalogManager() {
 
   // Intake pill helpers
   const handleAddIntake = () => {
-    const seasonClean = intakeSeason === "Fall / Autumn" ? "Fall" : intakeSeason;
-    const formatted = `${seasonClean} ${intakeYear}`;
+    const labelClean =
+      intakeMode === "month"
+        ? intakeMonth
+        : intakeSeason === "Fall / Autumn"
+        ? "Fall"
+        : intakeSeason;
+    const formatted = `${labelClean} ${intakeYear}`;
     if (!selectedIntakes.includes(formatted)) {
       setSelectedIntakes([...selectedIntakes, formatted]);
     }
@@ -241,6 +272,7 @@ export function ConsultantCatalogManager() {
       ranking: formData.ranking.trim(),
       scholarshipCoverage: formData.scholarshipCoverage.trim(),
       scholarship_coverage: formData.scholarshipCoverage.trim(),
+      successChance: formData.successChance,
       badges: { ...formData.badges },
       programmes: progsArray.length > 0 ? progsArray : ["General Degree Programmes"],
       popular_programs: progsArray.length > 0 ? progsArray : ["General Degree Programmes"],
@@ -470,12 +502,18 @@ export function ConsultantCatalogManager() {
                     <strong className="text-slate-800">App Fee:</strong> {school.applicationFee || "Free"}
                   </div>
                   <div>
-                    <strong className="text-slate-800">Intake:</strong>{" "}
+                    <strong className="text-slate-800">Intakes:</strong>{" "}
                     <span className="text-[#EA580C] font-semibold">{school.intake || "Fall 2026"}</span>
                   </div>
                   {school.ranking && (
                     <div>
                       <strong className="text-slate-800">Rank:</strong> {school.ranking}
+                    </div>
+                  )}
+                  {school.successChance && (
+                    <div>
+                      <strong className="text-slate-800">Success Chance:</strong>{" "}
+                      <span className="font-semibold text-emerald-700">{school.successChance}</span>
                     </div>
                   )}
                 </div>
@@ -607,27 +645,70 @@ export function ConsultantCatalogManager() {
                   </select>
                 </div>
 
-                {/* 3. INTAKE BY SEASON (Season dropdown + Year dropdown + Add Intake) */}
+                {/* 3. AVAILABLE INTAKES (Season or Month + Year + Add Intake) */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Upcoming Intake (Season &amp; Year) *
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Available Intakes *
+                    </label>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setIntakeMode("season")}
+                        className={`px-2 py-0.5 rounded-md transition-colors ${
+                          intakeMode === "season"
+                            ? "bg-white text-[#0A0060] shadow-xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        Season
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIntakeMode("month")}
+                        className={`px-2 py-0.5 rounded-md transition-colors ${
+                          intakeMode === "month"
+                            ? "bg-white text-[#0A0060] shadow-xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        Month
+                      </button>
+                    </div>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <select
-                      value={intakeSeason}
-                      onChange={(e) => setIntakeSeason(e.target.value)}
-                      className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
-                    >
-                      {INTAKE_SEASONS.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
+                    {intakeMode === "season" ? (
+                      <select
+                        value={intakeSeason}
+                        onChange={(e) => setIntakeSeason(e.target.value)}
+                        aria-label="Intake Season"
+                        className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
+                      >
+                        {INTAKE_SEASONS.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <select
+                        value={intakeMonth}
+                        onChange={(e) => setIntakeMonth(e.target.value)}
+                        aria-label="Intake Month"
+                        className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
+                      >
+                        {INTAKE_MONTHS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    )}
 
                     <select
                       value={intakeYear}
                       onChange={(e) => setIntakeYear(Number(e.target.value))}
+                      aria-label="Intake Year"
                       className="w-24 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
                     >
                       {intakeYears.map((yr) => (
@@ -667,7 +748,7 @@ export function ConsultantCatalogManager() {
                     ))}
                     {selectedIntakes.length === 0 && (
                       <span className="text-[11px] text-amber-700 italic">
-                        Select a season and year, then click &quot;Add&quot; to include an intake.
+                        Choose a season or month and year, then click &quot;Add&quot; to include an intake.
                       </span>
                     )}
                   </div>
@@ -752,15 +833,15 @@ export function ConsultantCatalogManager() {
                 </div>
               </div>
 
-              {/* 7. Institutional Ranking & Scholarship Coverage */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 7. Institutional Ranking, Success Chance & Scholarship Coverage */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                     Institutional Ranking (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Russell Group, Top 20 Worldwide, No. 1 in Canada"
+                    placeholder="e.g. Russell Group, Top 20 Worldwide"
                     value={formData.ranking}
                     onChange={(e) => setFormData({ ...formData, ranking: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"
@@ -769,11 +850,29 @@ export function ConsultantCatalogManager() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Scholarship Coverage (Feeds Scholarships Tab)
+                    Success Chance (Optional)
+                  </label>
+                  <select
+                    value={formData.successChance}
+                    onChange={(e) =>
+                      setFormData({ ...formData, successChance: e.target.value as SuccessChanceOption })
+                    }
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
+                  >
+                    <option value="">Not specified</option>
+                    <option value="High">High</option>
+                    <option value="Moderate">Moderate</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Scholarship Coverage
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 50% Vice-Chancellor Award, Full MasterCard Foundation"
+                    placeholder="e.g. 50% Vice-Chancellor Award"
                     value={formData.scholarshipCoverage}
                     onChange={(e) => setFormData({ ...formData, scholarshipCoverage: e.target.value })}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060]"

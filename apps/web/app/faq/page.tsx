@@ -43,7 +43,7 @@ const FAQ_ITEMS: FAQItem[] = [
     category: "all",
     categoryLabel: "General",
     question: "Is Dellics Travels a legitimate travel agency?",
-    answer: "Dellics Travels is a registered travel agency serving customers with flight bookings, holidays, tours and other travel services. Where applicable, display your GTA licence, IATA accreditation and TOUGHA membership with genuine verification information.",
+    answer: "Dellics Travels is a registered travel agency serving customers with flight bookings, holidays, tours and other travel services. We operate under our Ghana Tourism Authority (GTA) licence and TOUGHA membership.",
   },
   {
     id: "g2",
@@ -109,7 +109,7 @@ export default function FAQPage() {
     <>
       <PageHero
         title="FAQs & Knowledgebase"
-        subtitle="Clear, authoritative answers regarding our IATA flight ticketing, 3.3M+ verified hotel stays, diaspora heritage tours, visa advisory, and secure payments."
+        subtitle="Clear, authoritative answers regarding our global flight ticketing, 3.3M+ verified hotel stays, diaspora heritage tours, visa advisory, and secure payments."
         image="/images/services/corporate-travel-management.jpg"
         breadcrumbs={[{ label: "FAQs" }]}
       />
@@ -129,7 +129,7 @@ export default function FAQPage() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-slate-400" />
             <Input
               type="text"
-              placeholder="Search by topic, e.g. IATA ticketing, visa approval, refunds, Cape Coast..."
+              placeholder="Search by topic, e.g. flight ticketing, visa approval, refunds, Cape Coast..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="h-12 pl-12 pr-4 rounded-2xl bg-white border-slate-200 text-sm font-medium shadow-sm focus:border-navy focus:ring-2 focus:ring-navy/10"
@@ -309,7 +309,7 @@ export default function FAQPage() {
 
       <CtaBanner
         title="Ready to Plan Your Next Journey?"
-        copy="Work with an IATA-certified agency that guarantees transparent pricing, direct airline ticketing, and round-the-clock peace of mind."
+        copy="Work with a licensed agency that guarantees transparent pricing, direct airline ticketing, and round-the-clock peace of mind."
         label="Start Your Travel Inquiry"
         href="/inquire"
       />

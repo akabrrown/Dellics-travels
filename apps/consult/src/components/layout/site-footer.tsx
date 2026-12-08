@@ -22,6 +22,7 @@ const STUDY_DESTINATIONS = [
 
 const EXPLORE_DELLICS = [
   { label: "About Us", href: "/about" },
+  { label: "Events Calendar", href: "/events" },
   { label: "Success Stories", href: "/success-stories" },
   { label: "Student Portal", href: "/portal" },
   { label: "Contact Us", href: "/contact" },
@@ -59,7 +60,10 @@ export function SiteFooter() {
             </p>
             <div className="flex items-start gap-2.5 pt-1 text-xs text-slate-400">
               <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
-              <span>{COMPANY_DETAILS.address}</span>
+              <div className="space-y-0.5">
+                <span className="block">{COMPANY_DETAILS.address}</span>
+                <span className="block text-slate-400">Postal Address: {COMPANY_DETAILS.postalAddress}</span>
+              </div>
             </div>
 
             {/* Ecosystem Crosslink */}

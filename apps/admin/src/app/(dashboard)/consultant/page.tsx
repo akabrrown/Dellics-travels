@@ -20,15 +20,17 @@ import {
   Headphones,
   AlertTriangle,
   BookOpen,
-  Award
+  Award,
+  Calendar
 } from "lucide-react";
 import { ConsultantCatalogManager } from "@/components/consultant/ConsultantCatalogManager";
+import { ConsultantEventsManager } from "@/components/consultant/ConsultantEventsManager";
 import { ConsultationManager, StudentConsultationRequest } from "@/components/consultant/ConsultationManager";
 import { ConsultantRosterManager } from "@/components/consultant/ConsultantRosterManager";
 import { PastQuestionsManager } from "@/components/consultant/PastQuestionsManager";
 import { ConsultantClaimsAndPartnersManager } from "@/components/consultant/ConsultantClaimsAndPartnersManager";
 
-type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "consultations" | "roster" | "past_questions" | "claims_partners";
+type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "events" | "consultations" | "roster" | "past_questions" | "claims_partners";
 
 // Schema Types
 type StudyDocument = { id: string; name: string; file_url: string; status: "PENDING" | "APPROVED" | "REJECTED"; updated_at: string };
@@ -68,7 +70,7 @@ export default function ConsultantPage() {
   // Sync tab from URL searchParams
   useEffect(() => {
     const tabParam = searchParams?.get("tab") as TabType;
-    if (tabParam && ["crm", "tests", "docs", "visa", "catalog", "consultations", "roster", "past_questions"].includes(tabParam)) {
+    if (tabParam && ["crm", "tests", "docs", "visa", "catalog", "events", "consultations", "roster", "past_questions", "claims_partners"].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -447,6 +449,13 @@ export default function ConsultantPage() {
               <span>Hero Search & School Catalog</span>
             </button>
             <button 
+              onClick={() => setActiveTab("events")}
+              className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "events" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+            >
+              <Calendar className="size-4 text-[#EA580C]" />
+              <span>Events</span>
+            </button>
+            <button 
               onClick={() => setActiveTab("past_questions")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "past_questions" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
             >
@@ -752,6 +761,13 @@ export default function ConsultantPage() {
             {activeTab === "catalog" && (
               <div className="animate-in fade-in duration-300">
                 <ConsultantCatalogManager />
+              </div>
+            )}
+
+            {/* TAB: EVENTS MANAGER */}
+            {activeTab === "events" && (
+              <div className="animate-in fade-in duration-300">
+                <ConsultantEventsManager />
               </div>
             )}
 

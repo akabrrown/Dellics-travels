@@ -41,6 +41,7 @@ export class CatalogService {
       ranking: meta.ranking || s.ranking || '',
       scholarshipCoverage: meta.scholarshipCoverage || s.scholarship_coverage || '',
       scholarship_coverage: meta.scholarshipCoverage || s.scholarship_coverage || '',
+      successChance: meta.successChance || s.success_chance || '',
       programmes: programmes,
       popular_programs: programmes,
       badges: normalizeCatalogBadges(meta.badges || s.badges),
@@ -117,6 +118,7 @@ export class CatalogService {
       intake: dto.intake || 'Fall 2026',
       ranking: dto.ranking || '',
       scholarshipCoverage: dto.scholarshipCoverage || dto.scholarship_coverage || '',
+      successChance: dto.successChance ?? dto.success_chance ?? '',
       badges: normalizeCatalogBadges(dto.badges),
       flag: dto.flag || '🎓',
       programmes: progs,
@@ -170,6 +172,12 @@ export class CatalogService {
       intake: dto.intake !== undefined ? dto.intake : existingMeta.intake || 'Fall 2026',
       ranking: dto.ranking !== undefined ? dto.ranking : existingMeta.ranking || '',
       scholarshipCoverage: dto.scholarshipCoverage !== undefined ? dto.scholarshipCoverage : existingMeta.scholarshipCoverage || '',
+      successChance:
+        dto.successChance !== undefined
+          ? dto.successChance
+          : dto.success_chance !== undefined
+          ? dto.success_chance
+          : existingMeta.successChance || '',
       badges: normalizeCatalogBadges(dto.badges ?? existingMeta.badges),
       flag: dto.flag || existingMeta.flag || '🎓',
       programmes: progs,

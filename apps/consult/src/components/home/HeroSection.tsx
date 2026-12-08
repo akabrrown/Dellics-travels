@@ -34,6 +34,13 @@ import {
   CatalogBadgePill,
   BADGE_DARK_COLOR_MAP,
 } from "@/components/catalog/CatalogBadgePill";
+import {
+  ConsultEventItem,
+  fetchPublicEvents,
+  formatEventDate,
+  formatEventTime12h,
+} from "@/lib/consult-events";
+import { EventRegistrationModal } from "@/components/events/EventRegistrationModal";
 
 interface UniversityItem {
   name: string;
@@ -43,6 +50,7 @@ interface UniversityItem {
   popularCourses: string[];
   intake: string;
   fees: string;
+  successChance?: string;
   badges?: CatalogSchool["badges"];
 }
 
@@ -54,15 +62,6 @@ interface ScholarshipItem {
   deadline: string;
   level: string;
   badges?: CatalogSchool["badges"];
-}
-
-interface EventItem {
-  title: string;
-  date: string;
-  time: string;
-  format: string;
-  description: string;
-  spotsLeft: number;
 }
 
 const TABS = [
@@ -96,12 +95,6 @@ const SAMPLE_UNIVERSITIES: UniversityItem[] = [
   { name: "Harvard University", country: "United States", location: "Cambridge, Massachusetts", ranking: "Ivy League", popularCourses: ["Economics", "Computer Science"], intake: "Aug 2026", fees: "USD $54,000 - $62,000" },
 ];
 
-const SAMPLE_EVENTS: EventItem[] = [
-  { title: "UK & Canada Study Abroad Fair 2026", date: "Saturday, 25 October 2026", time: "10:00 AM - 4:00 PM GMT", format: "In-Person (Accra/Tema)", description: "Meet official admissions representatives from 25+ UK and Canadian universities. Free on-the-spot profile evaluation and spot offers.", spotsLeft: 34 },
-  { title: "Visa & Financial Proof Masterclass (UKVI & IRCC)", date: "Wednesday, 4 November 2026", time: "6:00 PM - 7:30 PM GMT", format: "Virtual Webinar", description: "Detailed breakdown of the 28-day fund rule, CAD living cost calculations, and sponsorship evidence.", spotsLeft: 85 },
-  { title: "Australia & US Direct Admissions Day", date: "Saturday, 21 November 2026", time: "11:00 AM - 3:00 PM GMT", format: "In-Person (Accra/Tema)", description: "Explore Post-Study Work rights (up to 4 years in Australia and 3-year STEM OPT in the US). Application fee waiver codes distributed.", spotsLeft: 42 },
-];
-
 export function HeroSection() {
   const [activeTab, setActiveTab] = useState("courses");
 
@@ -118,6 +111,7 @@ export function HeroSection() {
   const [searchQuery, setSearchQuery] = useState("");
   const [destination, setDestination] = useState("");
   const [studyLevel, setStudyLevel] = useState("");
+  const [intakeFilter, setIntakeFilter] = useState("");
   const [fundingType, setFundingType] = useState("");
   const [selectedHighlights, setSelectedHighlights] = useState<CatalogBadgeKey[]>([]);
   const [showAllHighlights, setShowAllHighlights] = useState(false);
@@ -143,32 +137,49 @@ export function HeroSection() {
 
   // Dynamic School Feed from API (No localStorage)
   const [catalogSchools, setCatalogSchools] = useState<CatalogSchool[]>([]);
+  const [events, setEvents] = useState<ConsultEventItem[]>([]);
+  const [eventsLoaded, setEventsLoaded] = useState(false);
+  const [selectedEventForReg, setSelectedEventForReg] = useState<ConsultEventItem | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    const loadSchools = async () => {
+    const loadFeedData = async () => {
       try {
         const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-        const res = await fetch(`${apiBase}/catalog/schools`, { cache: "no-store" });
-        if (res.ok) {
-          const json = await res.json();
+        const [schoolsRes, liveEvents] = await Promise.all([
+          fetch(`${apiBase}/catalog/schools`, { cache: "no-store" }),
+          fetchPublicEvents().catch(() => [] as ConsultEventItem[]),
+        ]);
+
+        if (isMounted) {
+          setEvents(liveEvents);
+          setEventsLoaded(true);
+        }
+
+        if (schoolsRes.ok) {
+          const json = await schoolsRes.json();
           if (json && Array.isArray(json.data) && json.data.length > 0 && isMounted) {
             setCatalogSchools(json.data);
             return;
           }
         }
-      } catch { }
+      } catch {
+        if (isMounted) {
+          setEvents([]);
+          setEventsLoaded(true);
+        }
+      }
       if (isMounted) {
-        setCatalogSchools(DEFAULT_CATALOG_SCHOOLS);
+        setCatalogSchools((prev) => (prev.length > 0 ? prev : DEFAULT_CATALOG_SCHOOLS));
       }
     };
-    loadSchools();
-    window.addEventListener("focus", loadSchools);
-    const interval = setInterval(loadSchools, 15000);
+    loadFeedData();
+    window.addEventListener("focus", loadFeedData);
+    const interval = setInterval(loadFeedData, 15000);
 
     return () => {
       isMounted = false;
-      window.removeEventListener("focus", loadSchools);
+      window.removeEventListener("focus", loadFeedData);
       clearInterval(interval);
     };
   }, []);
@@ -176,6 +187,19 @@ export function HeroSection() {
   const activeSchools = useMemo(() => {
     return catalogSchools.length > 0 ? catalogSchools : DEFAULT_CATALOG_SCHOOLS;
   }, [catalogSchools]);
+
+  const availableIntakeOptions = useMemo(() => {
+    const set = new Set<string>();
+    activeSchools.forEach((school) => {
+      if (!school.intake) return;
+      school.intake
+        .split(/[,/]/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .forEach((t) => set.add(t));
+    });
+    return Array.from(set);
+  }, [activeSchools]);
 
   // Video Autoplay & Looping Playback
   useEffect(() => {
@@ -274,6 +298,13 @@ export function HeroSection() {
     return selectedHighlights.every((key) => Boolean(normalized[key]));
   };
 
+  // Intake matcher helper
+  const matchesIntake = (schoolIntake: string | undefined, selected: string) => {
+    if (!selected) return true;
+    if (!schoolIntake) return false;
+    return schoolIntake.toLowerCase().includes(selected.toLowerCase());
+  };
+
   // Matched dynamic courses
   const matchedCourses = useMemo(() => {
     const list: any[] = [];
@@ -281,6 +312,7 @@ export function HeroSection() {
       if (!matchesDestination(school.location, destination)) return;
       if (!matchesStudyLevel(school.level, studyLevel)) return;
       if (!matchesHighlights(school.badges)) return;
+      if (!matchesIntake(school.intake, intakeFilter)) return;
 
       school.programmes.forEach(prog => {
         if (searchQuery.trim()) {
@@ -288,7 +320,8 @@ export function HeroSection() {
           const matchProg = prog.toLowerCase().includes(q);
           const matchUni = school.name.toLowerCase().includes(q);
           const matchCity = school.city.toLowerCase().includes(q);
-          if (!matchProg && !matchUni && !matchCity) return;
+          const matchIntake = Boolean(school.intake && school.intake.toLowerCase().includes(q));
+          if (!matchProg && !matchUni && !matchCity && !matchIntake) return;
         }
 
         list.push({
@@ -298,17 +331,17 @@ export function HeroSection() {
           city: school.city,
           duration: school.level.toLowerCase().includes("undergraduate") && !school.level.toLowerCase().includes("postgraduate") ? "3 - 4 Years" : "1 - 2 Years",
           fees: school.tuition,
-          intake: school.intake || "Sep 2026",
+          intake: school.intake || "Fall 2026",
           badges: normalizeCatalogBadges(school.badges)
         });
       });
     });
-    // If a search query or highlight filter is active, return exact matches (even if empty, to trigger feedback)
-    if (searchQuery.trim() || selectedHighlights.length > 0) {
+    // If a search query, highlight, or intake filter is active, return exact matches (even if empty, to trigger feedback)
+    if (searchQuery.trim() || selectedHighlights.length > 0 || intakeFilter) {
       return list;
     }
     return list.length > 0 ? list : SAMPLE_COURSES;
-  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights]);
+  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights, intakeFilter]);
 
   // Matched dynamic scholarships
   const matchedScholarships = useMemo(() => {
@@ -339,12 +372,14 @@ export function HeroSection() {
         if (!matchesDestination(school.location, destination)) return false;
         if (!matchesStudyLevel(school.level, studyLevel)) return false;
         if (!matchesHighlights(school.badges)) return false;
+        if (!matchesIntake(school.intake, intakeFilter)) return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const matchName = school.name.toLowerCase().includes(q);
           const matchCity = school.city.toLowerCase().includes(q);
           const matchProg = school.programmes.some(p => p.toLowerCase().includes(q));
-          if (!matchName && !matchCity && !matchProg) return false;
+          const matchIntake = Boolean(school.intake && school.intake.toLowerCase().includes(q));
+          if (!matchName && !matchCity && !matchProg && !matchIntake) return false;
         }
         return true;
       })
@@ -357,17 +392,18 @@ export function HeroSection() {
           location: `${s.city}, ${s.location}`,
           ranking: s.ranking || (normalizedBadges.topRanked ? "Top Ranked" : "Partner University"),
           popularCourses: s.programmes.slice(0, 3),
-          intake: s.intake || "Sep 2026",
+          intake: s.intake || "Fall 2026",
           fees: s.tuition,
+          successChance: s.successChance || "",
           badges: normalizedBadges
         };
       });
-    // If a search query or highlight filter is active, return exact matches
-    if (searchQuery.trim() || selectedHighlights.length > 0) {
+    // If a search query, highlight, or intake filter is active, return exact matches
+    if (searchQuery.trim() || selectedHighlights.length > 0 || intakeFilter) {
       return res;
     }
     return res.length > 0 ? res : SAMPLE_UNIVERSITIES;
-  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights]);
+  }, [activeSchools, destination, studyLevel, searchQuery, selectedHighlights, intakeFilter]);
 
   const renderHighlightsFilterBar = () => {
     const visibleBadges = showAllHighlights ? CATALOG_BADGES : CATALOG_BADGES.slice(0, 6);
@@ -569,15 +605,15 @@ export function HeroSection() {
               {activeTab === "courses" && (
                 <form onSubmit={handleSearchSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                    <div className="md:col-span-6 relative z-40" ref={courseSearchRef}>
+                    <div className="md:col-span-5 relative z-40" ref={courseSearchRef}>
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
-                        Course or Subject
+                        Course, Subject, or Intake
                       </label>
                       <div className="relative">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
                         <input
                           type="text"
-                          placeholder="e.g. Data Science, Nursing, MBA, Law..."
+                          placeholder="e.g. Data Science, Nursing, September 2027..."
                           className="w-full pl-10 pr-10 py-3 bg-slate-900 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white placeholder:text-white/60 caret-white selection:bg-brand-orange font-medium"
                           value={searchQuery}
                           onFocus={() => {
@@ -699,6 +735,7 @@ export function HeroSection() {
                                     setSearchQuery("");
                                     setDestination("");
                                     setStudyLevel("");
+                                    setIntakeFilter("");
                                     setIsCourseFocused(false);
                                   }}
                                   className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-semibold transition-all cursor-pointer"
@@ -729,16 +766,16 @@ export function HeroSection() {
                       </select>
                     </div>
 
-                    <div className="md:col-span-3">
+                    <div className="md:col-span-2">
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
                         Destination
                       </label>
                       <div className="relative">
-                        <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
+                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
                         <select
                           value={destination}
                           onChange={(e) => setDestination(e.target.value)}
-                          className="w-full pl-10 pr-4 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
+                          className="w-full pl-9 pr-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
                         >
                           <option value="" className="bg-slate-900 text-white">Any Country</option>
                           <option value="UK" className="bg-slate-900 text-white">United Kingdom</option>
@@ -749,6 +786,25 @@ export function HeroSection() {
                           <option value="GH" className="bg-slate-900 text-white">Ghana</option>
                         </select>
                       </div>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
+                        Intake
+                      </label>
+                      <select
+                        value={intakeFilter}
+                        onChange={(e) => setIntakeFilter(e.target.value)}
+                        aria-label="Filter courses by intake"
+                        className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
+                      >
+                        <option value="" className="bg-slate-900 text-white">All Intakes</option>
+                        {availableIntakeOptions.map((item) => (
+                          <option key={item} value={item} className="bg-slate-900 text-white">
+                            {item}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -828,7 +884,7 @@ export function HeroSection() {
 
                   <div className="flex flex-col sm:flex-row items-center justify-between pt-2 gap-4">
                     <div className="text-xs text-white/90 font-medium">
-                      Over 250+ university scholarship schemes verified for Ghanaian students
+                      Guidance on scholarships for Ghanaian students
                     </div>
                     <button
                       type="submit"
@@ -844,16 +900,16 @@ export function HeroSection() {
               {/* 3. UNIVERSITIES TAB */}
               {activeTab === "universities" && (
                 <form onSubmit={handleSearchSubmit} className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="md:col-span-2 relative z-40" ref={uniSearchRef}>
                       <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
-                        Search by University Name or City
+                        Search by University, City, or Intake
                       </label>
                       <div className="relative">
                         <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70 pointer-events-none" />
                         <input
                           type="text"
-                          placeholder="e.g. Oxford, Toronto, Manchester, Melbourne..."
+                          placeholder="e.g. Oxford, Toronto, September 2027..."
                           className="w-full pl-10 pr-10 py-3 bg-slate-900 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white placeholder:text-white/60 caret-white selection:bg-brand-orange font-medium"
                           value={searchQuery}
                           onFocus={() => {
@@ -925,6 +981,20 @@ export function HeroSection() {
                                         <span className="text-slate-300">Popular: {uni.popularCourses.slice(0, 2).join(", ")}</span>
                                         <span>·</span>
                                         <span className="text-white font-medium">{uni.fees}</span>
+                                        {uni.intake && (
+                                          <>
+                                            <span>·</span>
+                                            <span className="text-emerald-400 font-medium">{uni.intake}</span>
+                                          </>
+                                        )}
+                                        {uni.successChance && (
+                                          <>
+                                            <span>·</span>
+                                            <span className="text-amber-300 font-semibold">
+                                              Chance: {uni.successChance}
+                                            </span>
+                                          </>
+                                        )}
                                       </div>
                                       {getActiveCatalogBadges(uni.badges).length > 0 && (
                                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
@@ -983,6 +1053,7 @@ export function HeroSection() {
                                   onClick={() => {
                                     setSearchQuery("");
                                     setDestination("");
+                                    setIntakeFilter("");
                                     setIsUniFocused(false);
                                   }}
                                   className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-semibold transition-all cursor-pointer"
@@ -1014,13 +1085,32 @@ export function HeroSection() {
                         <option value="GH" className="bg-slate-900 text-white">Ghana</option>
                       </select>
                     </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 drop-shadow-sm">
+                        Available Intake
+                      </label>
+                      <select
+                        value={intakeFilter}
+                        onChange={(e) => setIntakeFilter(e.target.value)}
+                        aria-label="Filter universities by intake"
+                        className="w-full px-3 py-3 bg-slate-900/90 border border-white/20 rounded-xl text-sm focus:outline-none focus:border-brand-orange !text-white backdrop-blur-md font-medium"
+                      >
+                        <option value="" className="bg-slate-900 text-white">All Intakes</option>
+                        {availableIntakeOptions.map((item) => (
+                          <option key={item} value={item} className="bg-slate-900 text-white">
+                            {item}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   {renderHighlightsFilterBar()}
 
                   <div className="flex flex-col sm:flex-row items-center justify-between pt-2 gap-4">
                     <div className="text-xs text-white/90 font-medium">
-                      Official partnership status with top Russell Group & U15 institutions
+                      Support applying to leading universities in the UK and Canada
                     </div>
                     <button
                       type="submit"
@@ -1036,44 +1126,81 @@ export function HeroSection() {
               {/* 4. EVENTS TAB */}
               {activeTab === "events" && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {SAMPLE_EVENTS.map((evt, idx) => (
-                      <div key={idx} className="bg-white/10 p-4 rounded-2xl border border-white/15 flex flex-col justify-between backdrop-blur-md">
-                        <div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-brand-orange/20 text-white border border-brand-orange/30">
-                            {evt.format}
-                          </span>
-                          <h4 className="font-bold text-white text-sm mt-2 mb-1 line-clamp-2">{evt.title}</h4>
-                          <p className="text-xs text-white/90 flex items-center gap-1 mb-2 font-medium">
-                            <Clock className="w-3.5 h-3.5 text-brand-orange" /> {evt.date} · {evt.time}
-                          </p>
-                          <p className="text-xs text-white/80 line-clamp-2">{evt.description}</p>
-                        </div>
-                        <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-                          <span className="text-[11px] text-emerald-400 font-semibold">{evt.spotsLeft} seats left</span>
-                          <button
-                            onClick={() => {
-                              setModalTitle(`Register: ${evt.title}`);
-                              setShowResultsModal(true);
-                            }}
-                            className="text-xs font-bold text-white hover:text-brand-orange transition-colors flex items-center gap-1 cursor-pointer"
-                          >
-                            Free Pass &rarr;
-                          </button>
-                        </div>
+                  {!eventsLoaded ? (
+                    <div className="p-8 text-center rounded-2xl bg-white/10 border border-white/15 text-xs text-white/80">
+                      Loading upcoming events...
+                    </div>
+                  ) : events.length === 0 ? (
+                    <div className="p-8 text-center rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md space-y-3">
+                      <Calendar className="w-8 h-8 text-brand-orange mx-auto" />
+                      <p className="text-sm font-bold text-white">
+                        No upcoming events right now — check back soon
+                      </p>
+                      <div>
+                        <Link
+                          href="/consultation"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange-light text-white text-xs font-bold transition-colors shadow-md"
+                        >
+                          <span>Book Free Consultation</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {events.slice(0, 3).map((evt) => {
+                        const isFull = evt.seatsLeft <= 0;
+                        return (
+                          <div
+                            key={evt.id}
+                            className="bg-white/10 p-4 rounded-2xl border border-white/15 flex flex-col justify-between backdrop-blur-md"
+                          >
+                            <div>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-brand-orange/20 text-white border border-brand-orange/30">
+                                {evt.format} · {evt.location}
+                              </span>
+                              <h4 className="font-bold text-white text-sm mt-2 mb-1 line-clamp-2">
+                                {evt.title}
+                              </h4>
+                              <p className="text-xs text-white/90 flex items-center gap-1 mb-2 font-medium">
+                                <Clock className="w-3.5 h-3.5 text-brand-orange shrink-0" />{" "}
+                                {formatEventDate(evt.eventDate)} ·{" "}
+                                {formatEventTime12h(evt.startTime)} –{" "}
+                                {formatEventTime12h(evt.endTime)}
+                              </p>
+                              <p className="text-xs text-white/80 line-clamp-2">
+                                {evt.description}
+                              </p>
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
+                              <span
+                                className={`text-[11px] font-semibold ${
+                                  isFull ? "text-rose-300" : "text-emerald-400"
+                                }`}
+                              >
+                                {isFull ? "Full" : `${evt.seatsLeft} seats left`}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isFull}
+                                onClick={() => setSelectedEventForReg(evt)}
+                                className="text-xs font-bold text-white hover:text-brand-orange transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isFull ? "Full" : evt.buttonText || "Register Free"} &rarr;
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   <div className="text-center pt-2">
-                    <button
-                      onClick={() => {
-                        setModalTitle("All Upcoming Education Events");
-                        setShowResultsModal(true);
-                      }}
-                      className="text-xs font-bold text-white hover:text-brand-orange underline cursor-pointer"
+                    <Link
+                      href="/events"
+                      className="text-xs font-bold text-white hover:text-brand-orange underline cursor-pointer inline-flex items-center gap-1"
                     >
-                      View Full 2026/2027 Event Calendar &rarr;
-                    </button>
+                      View Full Event Calendar &rarr;
+                    </Link>
                   </div>
                 </div>
               )}
@@ -1438,6 +1565,22 @@ export function HeroSection() {
                         <div className="mt-2 text-xs text-slate-400">
                           <strong className="text-slate-200">Key faculties:</strong> {uni.popularCourses.join(", ")}
                         </div>
+                        {uni.intake && (
+                          <div className="mt-1.5 text-xs text-slate-300">
+                            <strong className="text-slate-200">Available Intakes:</strong>{" "}
+                            <span className="text-emerald-400 font-semibold">{uni.intake}</span>
+                          </div>
+                        )}
+                        {uni.successChance && (
+                          <div className="mt-2 rounded-xl bg-white/5 border border-white/10 px-3 py-2">
+                            <p className="text-xs font-semibold text-amber-300">
+                              Estimated success chance: {uni.successChance}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              Based on Dellics&apos; assessment of typical applicants. Not a guarantee.
+                            </p>
+                          </div>
+                        )}
 
                         {/* Unified Badges from @dellics/config */}
                         {getActiveCatalogBadges(uni.badges).length > 0 && (
@@ -1465,21 +1608,48 @@ export function HeroSection() {
 
             {activeTab === "events" && (
               <div className="space-y-4">
-                {SAMPLE_EVENTS.map((evt, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <span className="text-[11px] font-bold text-brand-orange uppercase">{evt.format} · {evt.date}</span>
-                      <h4 className="text-base font-bold text-white mt-1">{evt.title}</h4>
-                      <p className="text-xs text-slate-300 mt-1">{evt.description}</p>
-                    </div>
+                {events.length === 0 ? (
+                  <div className="p-8 text-center bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                    <p className="text-sm font-semibold text-white">
+                      No upcoming events right now — check back soon
+                    </p>
                     <Link
                       href="/consultation"
-                      className="px-5 py-2.5 rounded-xl bg-brand-orange text-white text-xs font-bold hover:bg-brand-orange-light transition-colors whitespace-nowrap text-center shadow-sm"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-orange text-white text-xs font-bold hover:bg-brand-orange-light transition-colors"
                     >
-                      Reserve Free Seat
+                      Book Free Consultation
                     </Link>
                   </div>
-                ))}
+                ) : (
+                  events.map((evt) => {
+                    const isFull = evt.seatsLeft <= 0;
+                    return (
+                      <div
+                        key={evt.id}
+                        className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div>
+                          <span className="text-[11px] font-bold text-brand-orange uppercase">
+                            {evt.format} · {evt.location} · {formatEventDate(evt.eventDate)}
+                          </span>
+                          <h4 className="text-base font-bold text-white mt-1">{evt.title}</h4>
+                          <p className="text-xs text-slate-300 mt-1">{evt.description}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isFull}
+                          onClick={() => {
+                            setShowResultsModal(false);
+                            setSelectedEventForReg(evt);
+                          }}
+                          className="px-5 py-2.5 rounded-xl bg-brand-orange text-white text-xs font-bold hover:bg-brand-orange-light transition-colors whitespace-nowrap text-center shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          {isFull ? "Event Full" : evt.buttonText || "Register Free"}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             )}
 
@@ -1505,6 +1675,19 @@ export function HeroSection() {
         </div>
       )}
 
+      <EventRegistrationModal
+        event={selectedEventForReg}
+        onClose={() => setSelectedEventForReg(null)}
+        onRegistered={(eventId, seatsLeft) => {
+          setEvents((prev) =>
+            prev.map((evt) =>
+              evt.id === eventId
+                ? { ...evt, seatsLeft, seatsTaken: Math.max(0, evt.totalSeats - seatsLeft) }
+                : evt
+            )
+          );
+        }}
+      />
     </section>
   );
 }

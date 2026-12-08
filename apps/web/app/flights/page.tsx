@@ -28,7 +28,7 @@ import { FLIGHT_HERO_SLIDES } from "@/data/home";
 export const metadata: Metadata = {
   title: "Flight Booking & International Ticketing",
   description:
-    "Book domestic and international flights with Dellics Travels - IATA Accredited. Best fares on Emirates, Qatar, Delta, British Airways, KLM and more.",
+    "Book domestic and international flights with Dellics Travels. Best fares on Emirates, Qatar, Delta, British Airways, KLM and more.",
 };
 
 const DEFAULT_ROUTES = [
@@ -206,7 +206,7 @@ const FAQS = [
   },
   {
     q: "Do I need a visa to travel?",
-    a: "Flight booking does not automatically guarantee permission to enter a country. Visa, passport, transit and other entry requirements depend on your nationality, destination and itinerary. Customers should verify the applicable requirements before travelling. IATA notes that travel-document rules can change frequently."
+    a: "Flight booking does not automatically guarantee permission to enter a country. Visa, passport, transit and other entry requirements depend on your nationality, destination and itinerary. Customers should verify the applicable requirements before travelling, as travel-document rules can change frequently."
   },
   {
     q: "Can Dellics Travels help me with visa requirements?",
@@ -384,7 +384,7 @@ export default async function FlightsPage() {
 
       <CtaBanner
         title="Need Group Flight Bookings or Special Itineraries?"
-        copy="Our IATA ticketing desk specializes in corporate delegations, family groups (3+ passengers), and multi-leg round-the-world tickets."
+        copy="Our global ticketing desk specializes in corporate delegations, family groups (3+ passengers), and multi-leg round-the-world tickets."
         label="Request Group Fare Quote"
         href="/inquire"
       />

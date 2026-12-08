@@ -175,7 +175,7 @@ export function AirportCombobox({
                   {loading ? "Searching live airport directory..." : "No airports matching your search"}
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  Try searching by 3-letter IATA code or city name.
+                  Try searching by 3-letter airport code or city name.
                 </p>
               </div>
             )}

@@ -1,8 +1,9 @@
 {
   "hq": {
-    "address": "House No. GH-0490-2550, Near Farmers Market, Community 25, Tema, Greater Accra, Ghana",
+    "address": "House No. GN-0490-2550, Near Farmer's Market, Community 25, Tema, Greater Accra, Ghana",
+    "postalAddress": "P.O. Box SK 232, Tema",
     "addressParts": {
-      "street": "House No. GH-0490-2550, Near Farmers Market, Community 25",
+      "street": "House No. GN-0490-2550, Near Farmer's Market, Community 25",
       "city": "Tema",
       "region": "Greater Accra",
       "country": "Ghana",

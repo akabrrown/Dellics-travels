@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsArray,
   IsObject,
+  IsIn,
 } from 'class-validator';
 
 export class CreateCatalogSchoolDto {
@@ -74,4 +75,12 @@ export class CreateCatalogSchoolDto {
   @IsOptional()
   @IsObject()
   badges?: Record<string, any>;
+
+  @IsOptional()
+  @IsIn(['', 'High', 'Moderate', 'Low'])
+  successChance?: string;
+
+  @IsOptional()
+  @IsIn(['', 'High', 'Moderate', 'Low'])
+  success_chance?: string;
 }

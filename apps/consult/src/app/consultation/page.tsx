@@ -469,6 +469,9 @@ export default function ConsultationPage() {
                     <div className="text-slate-300 leading-relaxed">
                       {COMPANY_DETAILS.address}
                     </div>
+                    <div className="text-slate-400 text-[11px] mt-1">
+                      Postal Address: {COMPANY_DETAILS.postalAddress}
+                    </div>
                   </div>
                 </div>
 

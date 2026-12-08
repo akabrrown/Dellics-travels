@@ -24,14 +24,6 @@ export const ACCREDITATION_BADGES: AccreditationBadge[] = [
     highlight: "Licensed & Regulated Operator",
   },
   {
-    src: "/badges/iata.png",
-    alt: "IATA Accredited Agency",
-    name: "IATA Accredited",
-    category: "Global Aviation Certification",
-    description: "International Air Transport Association certification enabling direct electronic ticket issuance across all major global airlines without brokers.",
-    highlight: "Direct Global Airline Ticketing",
-  },
-  {
     src: "/badges/tougha.jpg",
     alt: "Tour Operators Union of Ghana (TOUGHA)",
     name: "TOUGHA Ghana",
@@ -152,7 +144,7 @@ export function AccreditationsModal({
             Official Accreditations &amp; Global Travel Partners
           </h2>
           <p className="mt-2 max-w-2xl text-xs sm:text-sm text-white/75 leading-relaxed">
-            Dellics Travels is licensed by the Ghana Tourism Authority (GTA), certified by IATA, and directly integrated with the world&apos;s leading aviation, hospitality, and payment networks.
+            Dellics Travels is licensed by the Ghana Tourism Authority (GTA) and integrated with leading aviation, hospitality, and payment networks.
           </p>
         </div>
 

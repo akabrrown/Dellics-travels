@@ -1,4 +1,4 @@
-﻿import {
+import {
   Injectable,
   Logger,
   HttpException,
@@ -834,7 +834,7 @@ export class SearchService {
       }
     }
 
-    // Live global IATA places autocomplete
+    // Live global airport places autocomplete
     try {
       const tpRes = await firstValueFrom(
         this.httpService.get(

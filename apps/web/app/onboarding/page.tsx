@@ -363,7 +363,7 @@ export default function OnboardingPage() {
                     placeholder="Search international airport or city..."
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Search and select from live international IATA airport hubs worldwide.
+                    Search and select from live international airport hubs worldwide.
                   </p>
                 </div>
 

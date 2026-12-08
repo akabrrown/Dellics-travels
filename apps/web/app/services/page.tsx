@@ -22,13 +22,13 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "All Travel Services & Concierge Solutions",
   description:
-    "Dellics Travels full service travel offerings - IATA flight ticketing, 3.3M+ hotels, international tour packages, VIP airport transfers, visa assistance, and corporate accounts.",
+    "Dellics Travels full service travel offerings - global flight ticketing, 3.3M+ hotels, international tour packages, VIP airport transfers, visa assistance, and corporate accounts.",
 };
 
 const ALL_SERVICES = [
   {
     title: "International Flight Ticketing",
-    badge: "IATA Accredited",
+    badge: "Direct GDS Ticketing",
     icon: Plane,
     image: "/images/services/plane.jpg",
     href: "/flights",

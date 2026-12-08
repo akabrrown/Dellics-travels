@@ -248,7 +248,8 @@ export default function CookiePolicyPage() {
                 <MapPin className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" />
                 <div>
                   <span className="text-xs text-slate-500 block">Office Address:</span>
-                  <span>{COMPANY_DETAILS.address}</span>
+                  <span className="block">{COMPANY_DETAILS.address}</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">Postal Address: {COMPANY_DETAILS.postalAddress}</span>
                 </div>
               </div>
             </div>
