@@ -6,13 +6,19 @@ import {
   Body,
   Param,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { CrmService } from './crm.service';
+import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('crm')
 export class CrmController {
   constructor(private readonly crmService: CrmService) {}
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('customers')
   async getCustomers(
     @Query('search') search?: string,
@@ -32,6 +38,8 @@ export class CrmController {
     });
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('customers/:id')
   async getCustomerById(@Param('id') id: string) {
     const customer = await this.crmService.getCustomerById(id);
@@ -41,6 +49,8 @@ export class CrmController {
     return customer;
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('customers/:id/interactions')
   async getCustomerInteractions(
     @Param('id') id: string,
@@ -52,11 +62,15 @@ export class CrmController {
     );
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('support.view')
   @Get('interactions/inquiry/:inquiryId')
   async getInteractionsByInquiry(@Param('inquiryId') inquiryId: string) {
     return this.crmService.getInteractionsByInquiry(inquiryId);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('customers/:id/revenue')
   async getCustomerRevenue(@Param('id') id: string) {
     const revenue = await this.crmService.getCustomerRevenue(id);
@@ -66,6 +80,8 @@ export class CrmController {
     return revenue;
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('pipeline')
   async getPipeline(
     @Query('source') source?: string,
@@ -75,6 +91,8 @@ export class CrmController {
     return this.crmService.getPipeline({ source, agent, stage });
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
   @Patch('pipeline/:id')
   async updateLeadStage(
     @Param('id') id: string,
@@ -106,6 +124,8 @@ export class CrmController {
     return this.crmService.logInteraction(body);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('stats')
   async getStats() {
     return this.crmService.getStats();

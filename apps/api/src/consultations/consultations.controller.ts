@@ -15,6 +15,8 @@ import { ConsultationsService } from './consultations.service';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
 import { UpdateConsultationDto } from './dto/update-consultation.dto';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('consultations')
 export class ConsultationsController {
@@ -30,7 +32,8 @@ export class ConsultationsController {
 
   // ADMIN ONLY: List consultations with optional status filter, newest first
   @Get()
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.consultations.view')
   async findAll(@Req() req: any, @Query('status') status?: string) {
     const user = req.user;
     const isConsultantOnly = user?.roleId === 'consultant';
@@ -39,14 +42,16 @@ export class ConsultationsController {
 
   // ADMIN ONLY: Retrieve a single consultation request
   @Get(':id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.consultations.view')
   async findOne(@Param('id') id: string) {
     return this.consultationsService.findOne(id);
   }
 
   // ADMIN ONLY: Update status, assigned consultant, or internal notes
   @Patch(':id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.applications.update')
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateConsultationDto,

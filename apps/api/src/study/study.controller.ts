@@ -18,6 +18,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { StudyService } from './study.service';
 import { StudyDocumentStatus, StudyTestStatus } from '@prisma/client';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import {
   SendCodeDto,
   VerifyCodeDto,
@@ -129,12 +131,15 @@ export class StudyController {
   // ==========================================
 
   @Get('metrics')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.students.view')
   async getMetrics() {
     return this.studyService.getMetrics();
   }
 
   @Get('applications')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.students.view')
   async getApplications(
     @Req() req: any,
     @Query('search') search?: string,
@@ -146,6 +151,8 @@ export class StudyController {
   }
 
   @Patch('applications/:id')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.applications.update')
   async updateApplication(@Param('id') id: string, @Body() body: any) {
     return this.studyService.updateApplication(id, body);
   }
@@ -211,13 +218,15 @@ export class StudyController {
   }
 
   @Get('past-questions/admin')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.past_questions.manage')
   async getPastQuestionsAdmin(@Query('exam') exam?: string) {
     return this.studyService.getAllPastQuestionsAdmin(exam);
   }
 
   @Post('past-questions/upload')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.past_questions.manage')
   @UseInterceptors(FileInterceptor('file', {
     limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max
   }))
@@ -226,13 +235,15 @@ export class StudyController {
   }
 
   @Post('past-questions')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.past_questions.manage')
   async createPastQuestion(@Body() body: CreatePastQuestionDto) {
     return this.studyService.createPastQuestion(body);
   }
 
   @Patch('past-questions/:id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.past_questions.manage')
   async updatePastQuestion(
     @Param('id') id: string,
     @Body() body: UpdatePastQuestionDto,
@@ -241,7 +252,8 @@ export class StudyController {
   }
 
   @Delete('past-questions/:id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.past_questions.manage')
   async deletePastQuestion(@Param('id') id: string) {
     return this.studyService.deletePastQuestion(id);
   }
@@ -255,7 +267,8 @@ export class StudyController {
   }
 
   @Patch('claims')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.claims_partners.manage')
   async updateClaims(@Body() body: any) {
     return this.studyService.updateClaims(body);
   }
@@ -269,25 +282,29 @@ export class StudyController {
   }
 
   @Get('official-partners/admin')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.claims_partners.manage')
   async getOfficialPartnersAdmin() {
     return this.studyService.getOfficialPartnersAdmin();
   }
 
   @Post('official-partners')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.claims_partners.manage')
   async createOfficialPartner(@Body() body: any) {
     return this.studyService.createOfficialPartner(body);
   }
 
   @Patch('official-partners/:id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.claims_partners.manage')
   async updateOfficialPartner(@Param('id') id: string, @Body() body: any) {
     return this.studyService.updateOfficialPartner(id, body);
   }
 
   @Delete('official-partners/:id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.claims_partners.manage')
   async deleteOfficialPartner(@Param('id') id: string) {
     return this.studyService.deleteOfficialPartner(id);
   }

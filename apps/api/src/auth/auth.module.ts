@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Global, Module, forwardRef } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { SupabaseStrategy } from './supabase.strategy';
 import { AuthController } from './auth.controller';
@@ -8,6 +8,7 @@ import { AdminAuthGuard } from './guards/admin-auth.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
 import { RolesModule } from '../roles/roles.module';
 
+@Global()
 @Module({
   imports: [PassportModule, PrismaModule, forwardRef(() => RolesModule)],
   controllers: [AuthController],

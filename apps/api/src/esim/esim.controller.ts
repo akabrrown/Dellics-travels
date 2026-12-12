@@ -9,8 +9,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { EsimService } from './esim.service';
-import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('esim')
 export class EsimController {
@@ -25,16 +28,22 @@ export class EsimController {
     return this.esimService.getPackages(targetRegion, type);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('esims.view')
   @Get('admin/orders')
   async getAdminOrders() {
     return this.esimService.getAdminOrders();
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('esims.manage')
   @Post('admin/sync-packages')
   async syncPackages() {
     return this.esimService.syncPackagesCatalog();
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('esims.manage')
   @Post('admin/webhooks/opt-in')
   async optInWebhooks(@Body() body: { webhookUrl: string }) {
     const url =
@@ -42,7 +51,7 @@ export class EsimController {
     return this.esimService.optInWebhooks(url);
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @Post('order')
   async createOrder(@Req() req: Request, @Body() body: { packageId: string }) {
     const user = req.user as any;
@@ -52,7 +61,7 @@ export class EsimController {
     return this.esimService.initiateOrder(userId, body.packageId);
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @Get('orders')
   async getOrders(@Req() req: Request) {
     const user = req.user as any;

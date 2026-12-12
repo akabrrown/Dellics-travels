@@ -17,12 +17,18 @@ import {
   KeyRound,
   ArrowLeft
 } from "lucide-react";
-import { loginAdminAccount, loginAdminAccountInit, forgotAdminPasswordInit, resetAdminPassword } from "@/lib/auth";
+import {
+  loginAdminAccount,
+  loginAdminAccountInit,
+  forgotAdminPasswordInit,
+  resetAdminPassword,
+  forceChangeAdminPassword,
+} from "@/lib/auth";
 import { ADMIN_CONFIG } from "@/lib/config";
 import { Sparkles } from "lucide-react";
 
 
-type ViewMode = "login" | "forgot_password_init" | "forgot_password_reset";
+type ViewMode = "login" | "force_change_password" | "forgot_password_init" | "forgot_password_reset";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -32,6 +38,7 @@ export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -93,6 +100,13 @@ export default function AdminLogin() {
         return;
       }
 
+      if (res.mustChangePassword) {
+        setLoading(false);
+        setViewMode("force_change_password");
+        setMessage("You must set a new personal password (minimum 8 characters) before entering.");
+        return;
+      }
+
       setSuccess(true);
       setTimeout(() => {
         router.push("/");
@@ -147,13 +161,40 @@ export default function AdminLogin() {
         return;
       }
 
-      setViewMode("forgot_password_reset");
-      setMessage("A password reset code has been sent to your email.");
+      setSuccess(true);
+      setMessage(
+        res.message ||
+          "If an active operations account exists for that work email, a password reset link has been sent."
+      );
       setLoading(false);
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred.");
       setLoading(false);
     }
+  };
+
+  const handleForceChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword || newPassword.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    resetState();
+    setLoading(true);
+    const res = await forceChangeAdminPassword(newPassword);
+    if (!res.success) {
+      setError(res.error || "Failed to update password.");
+      setLoading(false);
+      return;
+    }
+    setSuccess(true);
+    setTimeout(() => {
+      router.push("/");
+    }, 400);
   };
 
   const handleForgotReset = async (e: React.FormEvent) => {
@@ -436,6 +477,63 @@ export default function AdminLogin() {
                     : "Resend Access Code"}
                 </button>
               </div>
+            </form>
+          )}
+
+          {viewMode === "force_change_password" && (
+            <form onSubmit={handleForceChangePassword} className="space-y-5" noValidate>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  New Personal Password (min 8 characters)
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0A0060] focus:ring-1 focus:ring-[#0A0060] outline-none transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0A0060] focus:ring-1 focus:ring-[#0A0060] outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || newPassword.length < 8}
+                className="w-full rounded-xl bg-[#0A0060] hover:bg-[#0A0060]/90 text-white py-3.5 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+              >
+                <span>{loading ? "Updating Password…" : "Set Password & Sign In"}</span>
+                <CheckCircle2 className="size-4" />
+              </button>
             </form>
           )}
 

@@ -5,6 +5,8 @@ export interface AdminTokenPayload {
   id: string;
   email: string;
   roleId: string;
+  tokenVersion: number;
+  mustChangePassword?: boolean;
   exp: number;
 }
 
@@ -20,13 +22,21 @@ export class AuthTokenService {
   }
 
   generateAdminToken(
-    user: { id: string; email: string; roleId: string },
+    user: {
+      id: string;
+      email: string;
+      roleId: string;
+      tokenVersion?: number;
+      mustChangePassword?: boolean;
+    },
     ttlSeconds: number = 28800,
   ): string {
     const payload: AdminTokenPayload = {
       id: user.id,
       email: user.email.toLowerCase(),
       roleId: user.roleId,
+      tokenVersion: user.tokenVersion ?? 0,
+      ...(user.mustChangePassword ? { mustChangePassword: true } : {}),
       exp: Math.floor(Date.now() / 1000) + ttlSeconds,
     };
 
@@ -39,70 +49,40 @@ export class AuthTokenService {
     return `dt_sec_${encodedPayload}.${signature}`;
   }
 
-    verifyAdminToken(token: string): AdminTokenPayload | null {
+  verifyAdminToken(token: string): AdminTokenPayload | null {
     if (!token || !token.startsWith('dt_sec_')) return null;
 
-    const raw = token.replace('dt_sec_', '');
+    const raw = token.slice('dt_sec_'.length);
     const parts = raw.split('.');
+    if (parts.length !== 2) return null;
 
-    // 1. Check HMAC signature format
-    if (parts.length === 2) {
-      const [encodedPayload, signature] = parts;
-      const expectedSignature = crypto
-        .createHmac('sha256', this.secret)
-        .update(encodedPayload)
-        .digest('base64url');
+    const [encodedPayload, signature] = parts;
+    const expectedSignature = crypto
+      .createHmac('sha256', this.secret)
+      .update(encodedPayload)
+      .digest('base64url');
 
-      if (
-        signature.length === expectedSignature.length &&
-        crypto.timingSafeEqual(
-          Buffer.from(signature),
-          Buffer.from(expectedSignature),
-        )
-      ) {
-        try {
-          const payload: AdminTokenPayload = JSON.parse(
-            Buffer.from(encodedPayload, 'base64url').toString('utf8'),
-          );
-
-          const now = Math.floor(Date.now() / 1000);
-          if (!payload.exp || payload.exp >= now) {
-            return payload;
-          }
-        } catch {
-          // Continue to fallback check
-        }
-      }
+    if (
+      signature.length !== expectedSignature.length ||
+      !crypto.timingSafeEqual(
+        Buffer.from(signature),
+        Buffer.from(expectedSignature),
+      )
+    ) {
+      return null;
     }
 
-    // 2. Fallback support for active operational sessions in dev/session storage
     try {
-      const decoded = Buffer.from(raw, 'base64').toString('utf8');
-      if (decoded.includes('@')) {
-        const [email] = decoded.split(':');
-        const cleanEmail = email.trim().toLowerCase();
-        
-        const teamMap: Record<string, { id: string; roleId: string }> = {
-          'ops@dellicstravels.com': { id: 'ADM-001', roleId: 'master_admin' },
-          'kwabena.o@dellicstravels.com': { id: 'ADM-001-ALT', roleId: 'master_admin' },
-          'akosua.m@dellicstravels.com': { id: 'ADM-002', roleId: 'supervisor' },
-          'emmanuel.t@dellicstravels.com': { id: 'ADM-003', roleId: 'customer_service' },
-          'abena.f@dellicstravels.com': { id: 'ADM-004', roleId: 'finance_team' },
-        };
-
-        if (teamMap[cleanEmail]) {
-          return {
-            id: teamMap[cleanEmail].id,
-            email: cleanEmail,
-            roleId: teamMap[cleanEmail].roleId,
-            exp: Math.floor(Date.now() / 1000) + 86400,
-          };
-        }
+      const payload: AdminTokenPayload = JSON.parse(
+        Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+      );
+      const now = Math.floor(Date.now() / 1000);
+      if (!payload.id || !payload.email || (payload.exp && payload.exp < now)) {
+        return null;
       }
+      return payload;
     } catch {
-      // Invalid token
+      return null;
     }
-
-    return null;
   }
 }

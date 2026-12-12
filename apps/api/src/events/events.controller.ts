@@ -15,6 +15,8 @@ import { Throttle } from '@nestjs/throttler';
 import { EventsService } from './events.service';
 import { CreateEventDto, UpdateEventDto, RegisterEventDto } from './dto/event.dto';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('events')
 export class EventsController {
@@ -28,42 +30,48 @@ export class EventsController {
 
   // ADMIN ONLY: All events (including drafts and ended events)
   @Get('admin')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async getAdminEvents() {
     return this.eventsService.getAdminEvents();
   }
 
   // ADMIN ONLY: Create event
   @Post()
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async createEvent(@Body() dto: CreateEventDto) {
     return this.eventsService.createEvent(dto);
   }
 
   // ADMIN ONLY: Update event details / publish status
   @Patch(':id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async updateEvent(@Param('id') id: string, @Body() dto: UpdateEventDto) {
     return this.eventsService.updateEvent(id, dto);
   }
 
   // ADMIN ONLY: Delete event (cascades registrations)
   @Delete(':id')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async deleteEvent(@Param('id') id: string) {
     return this.eventsService.deleteEvent(id);
   }
 
   // ADMIN ONLY: View event registrations
   @Get(':id/registrations')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async getRegistrations(@Param('id') id: string) {
     return this.eventsService.getEventRegistrations(id);
   }
 
   // ADMIN ONLY: Export event registrations CSV
   @Get(':id/registrations/csv')
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
   async exportRegistrationsCsv(@Param('id') id: string, @Res() res: Response) {
     const { filename, csv } = await this.eventsService.getEventRegistrationsCsv(id);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');

@@ -119,7 +119,11 @@ model User {
   admin_otp_hash       String?
   admin_otp_expires_at DateTime?
   admin_role_id        String?
-  admin_role           AdminRole? @relation("UserAdminRole", fields: [admin_role_id], references: [id])
+  admin_status         String         @default("ACTIVE")
+  must_change_password Boolean        @default(false)
+  admin_token_version  Int            @default(0)
+  admin_last_login_at  DateTime?
+  admin_role           AdminRole?     @relation("UserAdminRole", fields: [admin_role_id], references: [id])
   student_profile      Json?
 
   trips                 Trip[]
@@ -883,6 +887,21 @@ model ConsultEventRegistration {
   @@unique([event_id, email])
   @@index([event_id])
   @@map("consult_event_registrations")
+}
+
+model AdminAuditLog {
+  id             String   @id @default(uuid())
+  actor_id       String?
+  actor_email    String
+  action         String
+  target_user_id String?
+  target_email   String?
+  details        Json?
+  created_at     DateTime @default(now())
+
+  @@index([created_at(sort: Desc)])
+  @@index([action])
+  @@map("admin_audit_logs")
 }
 
 

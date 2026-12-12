@@ -1,4 +1,4 @@
-﻿import {
+import {
   Controller,
   Get,
   Post,
@@ -13,16 +13,23 @@
 import type { RawBodyRequest } from '@nestjs/common';
 import { BookingService } from './booking.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('booking')
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.view')
   @Get('admin/overview')
   async getAdminOverview() {
     return this.bookingService.getAdminOverview();
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.view')
   @Get('admin/all')
   async getAdminBookings(
     @Query('status') status?: string,
@@ -38,21 +45,29 @@ export class BookingController {
     });
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('refunds.view')
   @Get('admin/refunds')
   async getAdminRefunds() {
     return this.bookingService.getAdminRefunds();
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('analytics.view')
   @Get('admin/analytics')
   async getAdminAnalytics(@Query('range') range?: string) {
     return this.bookingService.getAdminAnalytics(range);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.manage')
   @Delete('admin/offline/:id')
   async deleteOfflineBooking(@Param('id') id: string) {
     return this.bookingService.deleteOfflineBooking(id);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.manage')
   @Post('admin/create-offline')
   async createOfflineBooking(@Body() body: any) {
     return this.bookingService.createOfflineBooking(body);

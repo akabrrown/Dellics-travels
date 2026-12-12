@@ -33,7 +33,7 @@ import {
   Plane,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
-import { useRole, AdminRole } from "@/lib/roles";
+import { useRole } from "@/lib/roles";
 import { isAuthenticated, getAdminSession, clearAdminSession, AdminUserSession } from "@/lib/auth";
 import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { ADMIN_CONFIG } from "@/lib/config";
@@ -144,28 +144,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     activeEsims: 0,
   });
 
-  const { activeRole, allRoles, switchRole, checkPermission } = useRole();
+  const { activeRole, checkPermission, roleLoaded } = useRole();
 
-  // 1. Enforce Authentication Gate
+  // 1. Enforce Authentication Gate (server-backed session only, no localStorage bypass)
   useEffect(() => {
-    console.log("LAYOUT useEffect fired!");
     const checkAuth = () => {
-      // E2E test bypass
-      if (typeof window !== "undefined" && localStorage.getItem("__e2e_bypass__") === "true") {
-        setSession({
-          id: "admin-1",
-          name: "Master Admin",
-          email: "admin@dellicstravels.com",
-          roleId: "master_admin",
-          roleTitle: "Master Admin",
-          token: "mock-admin-token-123",
-          otpEnabled: true,
-          loginAt: new Date().toISOString(),
-        });
-        setAuthChecked(true);
-        return;
-      }
-
       if (!isAuthenticated()) {
         router.push("/login");
         return;
@@ -327,7 +310,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   console.log("LAYOUT RENDER:", { authChecked, session: !!session, role: activeRole.id });
 
-  if (!authChecked) {
+  if (!authChecked || !roleLoaded) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white space-y-4">
         <div className="size-12 rounded-full border-2 border-[#F4740D] border-t-transparent animate-spin" />
@@ -340,8 +323,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     clearAdminSession();
     router.push("/login");
   };
-
-  const isMasterAdmin = activeRole.id === "master_admin";
 
   return (
     <div className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans">
@@ -397,26 +378,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <LogOut className="size-3.5" />
             </button>
           </div>
-
-          {/* Role Switcher (Visible exclusively for Master Admin testing) */}
-          {isMasterAdmin && (
-            <div className="pt-1">
-              <label className="text-[9px] uppercase font-bold text-slate-400 block mb-1">
-                Role View Simulator (Master Only):
-              </label>
-              <select
-                value={activeRole.id}
-                onChange={(e) => switchRole(e.target.value)}
-                className="w-full bg-white/10 text-white border border-white/20 rounded-lg px-2 py-1 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-brand-orange"
-              >
-                {allRoles.map((r: AdminRole) => (
-                  <option key={r.id} value={r.id} className="bg-slate-900 text-white">
-                    {r.title} {r.isCustom ? "(Custom)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
         </div>
       </aside>
 

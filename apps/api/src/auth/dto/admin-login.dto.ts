@@ -1,4 +1,4 @@
-﻿import { IsEmail, IsOptional, IsString, Length } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length, MinLength } from 'class-validator';
 import { IsNotDisposableEmail } from '../../common/validators/is-not-disposable-email.validator';
 
 export class AdminLoginInitDto {
@@ -25,12 +25,19 @@ export class AdminLoginDto {
   @Length(6, 6)
   otp?: string;
 }
+
 export class ChangePasswordDto {
   @IsString()
   currentPassword: string;
 
   @IsString()
   @Length(8, 128)
+  newPassword: string;
+}
+
+export class ForceChangePasswordDto {
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters.' })
   newPassword: string;
 }
 
@@ -41,6 +48,28 @@ export class SetupAccountDto {
 
   @IsString()
   token: string;
+
+  @IsString()
+  @Length(8, 128)
+  newPassword: string;
+}
+
+export class AdminForgotPasswordInitDto {
+  @IsEmail()
+  email: string;
+}
+
+export class AdminForgotPasswordResetDto {
+  @IsEmail()
+  email: string;
+
+  @IsOptional()
+  @IsString()
+  token?: string;
+
+  @IsOptional()
+  @IsString()
+  otp?: string;
 
   @IsString()
   @Length(8, 128)

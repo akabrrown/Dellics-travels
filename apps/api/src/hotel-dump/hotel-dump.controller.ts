@@ -9,9 +9,12 @@ import {
 } from '@nestjs/common';
 import { HotelDumpService } from './hotel-dump.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('hotel-dump')
-// @UseGuards(AdminAuthGuard)
+@UseGuards(AdminAuthGuard, PermissionsGuard)
+@RequirePermissions('settings.manage')
 export class HotelDumpController {
   constructor(private readonly dumpService: HotelDumpService) {}
 
