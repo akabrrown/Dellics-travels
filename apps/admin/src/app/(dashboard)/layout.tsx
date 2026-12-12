@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -26,6 +26,11 @@ import {
   Target,
   Lock,
   GraduationCap,
+  Calendar,
+  BookOpen,
+  Award,
+  FolderOpen,
+  Plane,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole, AdminRole } from "@/lib/roles";
@@ -34,6 +39,90 @@ import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { ADMIN_CONFIG } from "@/lib/config";
 import { Sparkles } from "lucide-react";
 
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission: string;
+  badge?: string;
+  badgeColor?: string;
+}
+
+interface NavGroup {
+  group: string;
+  items: NavItem[];
+}
+
+function SidebarNavList({
+  filteredNavGroups,
+  pathname,
+}: {
+  filteredNavGroups: NavGroup[];
+  pathname: string;
+}) {
+  const searchParams = useSearchParams();
+  const currentTab = searchParams?.get("tab");
+
+  const isItemActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    const [hrefPath, hrefQuery] = href.split("?");
+    if (hrefQuery) {
+      const targetTab = new URLSearchParams(hrefQuery).get("tab");
+      return pathname === hrefPath && currentTab === targetTab;
+    }
+    if (hrefPath === "/consultant") {
+      return pathname === "/consultant" && (!currentTab || currentTab === "crm");
+    }
+    return pathname.startsWith(hrefPath);
+  };
+
+  return (
+    <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-5 scrollbar-thin scrollbar-thumb-white/10">
+      {filteredNavGroups.map((group) => (
+        <div key={group.group}>
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            {group.group}
+          </p>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                      active
+                        ? "bg-white/15 text-white shadow-sm border border-white/10"
+                        : "text-slate-300 hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`size-4 shrink-0 ${
+                          active ? "text-[#F4740D]" : "text-slate-400"
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.badgeColor}`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 interface SidebarCounts {
   heldBookings: number;
@@ -132,24 +221,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [pathname, authChecked]);
 
-  const handleSignOut = () => {
-    clearAdminSession();
-    router.push("/login");
-  };
-
-  const isActive = (href: string) => {
-    if (href === "/") return pathname === "/";
-    return pathname.startsWith(href);
-  };
-
-  const navGroups = [
+  const navGroups: NavGroup[] = [
     {
       group: "Dellics Consult",
       items: [
         { label: "Consultant CRM", href: "/consultant", icon: FileText, permission: "consult.students.view" },
         { label: "Consultations", href: "/consultant?tab=consultations", icon: Headphones, permission: "consult.consultations.view" },
         { label: "Consultants Roster", href: "/consultant?tab=roster", icon: Users, permission: "consult.consultants.manage" },
+        { label: "Tests Coordination", href: "/consultant?tab=tests", icon: Target, permission: "consult.applications.update" },
+        { label: "Document Verification", href: "/consultant?tab=docs", icon: FolderOpen, permission: "consult.students.view" },
+        { label: "Visa Pipeline", href: "/consultant?tab=visa", icon: Plane, permission: "consult.applications.update" },
         { label: "University Catalog", href: "/consultant?tab=catalog", icon: GraduationCap, permission: "consult.catalog.manage" },
+        { label: "Events", href: "/consultant?tab=events", icon: Calendar, permission: "consult.events.manage" },
+        { label: "Past Questions", href: "/consultant?tab=past_questions", icon: BookOpen, permission: "consult.past_questions.manage" },
+        { label: "Claims & Official Partners", href: "/consultant?tab=claims_partners", icon: Award, permission: "consult.claims_partners.manage" },
       ],
     },
     {
@@ -251,6 +336,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
+  const handleSignOut = () => {
+    clearAdminSession();
+    router.push("/login");
+  };
+
   const isMasterAdmin = activeRole.id === "master_admin";
 
   return (
@@ -281,47 +371,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-5 scrollbar-thin scrollbar-thumb-white/10">
-          {filteredNavGroups.map((group) => (
-            <div key={group.group}>
-              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                {group.group}
-              </p>
-              <ul className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${active
-                            ? "bg-white/15 text-white shadow-sm border border-white/10"
-                            : "text-slate-300 hover:text-white hover:bg-white/5"
-                          }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            className={`size-4 shrink-0 ${active ? "text-[#F4740D]" : "text-slate-400"
-                              }`}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        {item.badge && (
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.badgeColor}`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
+        <Suspense fallback={<div className="flex-1 py-4 px-3" />}>
+          <SidebarNavList filteredNavGroups={filteredNavGroups} pathname={pathname} />
+        </Suspense>
 
         {/* Admin Role Identity Strip & Profile */}
         <div className="p-3.5 border-t border-white/10 bg-black/25 flex flex-col gap-2">

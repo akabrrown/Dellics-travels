@@ -63,7 +63,9 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: "consult.students.view", label: "View Students & Documents", category: "Consult", description: "Access student onboarding files and dossiers." },
   { key: "consult.applications.update", label: "Update Application Status", category: "Consult", description: "Advance application pipeline stage and status." },
   { key: "consult.catalog.manage", label: "Manage University Catalog", category: "Consult", description: "Add, update, or remove partner universities in the catalog." },
+  { key: "consult.events.manage", label: "Manage Consult Events", category: "Consult", description: "Create, publish, and manage Consult events and attendee registrations." },
   { key: "consult.past_questions.manage", label: "Manage Past Questions", category: "Consult", description: "Upload past question PDFs, manage official practice links, and administer the Dellics Library." },
+  { key: "consult.claims_partners.manage", label: "Manage Claims & Partners", category: "Consult", description: "Update homepage claims, accreditations, and official partner institutions." },
 ];
 
 export const DEFAULT_ROLES: AdminRole[] = [

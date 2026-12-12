@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 
 import { useSearchParams } from "next/navigation";
 import { RoleGuard } from "@/components/role-guard";
+import { useRole } from "@/lib/roles";
 import { adminApi } from "@/lib/api";
 import {  
   Users, 
@@ -32,6 +33,21 @@ import { ConsultantClaimsAndPartnersManager } from "@/components/consultant/Cons
 
 type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "events" | "consultations" | "roster" | "past_questions" | "claims_partners";
 
+const TAB_PERMISSION_MAP: Record<TabType, string> = {
+  crm: "consult.students.view",
+  consultations: "consult.consultations.view",
+  roster: "consult.consultants.manage",
+  tests: "consult.applications.update",
+  docs: "consult.students.view",
+  visa: "consult.applications.update",
+  catalog: "consult.catalog.manage",
+  events: "consult.events.manage",
+  past_questions: "consult.past_questions.manage",
+  claims_partners: "consult.claims_partners.manage",
+};
+
+const ALL_CONSULT_PERMISSIONS = Array.from(new Set(Object.values(TAB_PERMISSION_MAP)));
+
 // Schema Types
 type StudyDocument = { id: string; name: string; file_url: string; status: "PENDING" | "APPROVED" | "REJECTED"; updated_at: string };
 type StudyTest = { id: string; test_type: string; status: string; score?: string; notes?: string; test_date?: string };
@@ -56,6 +72,7 @@ type Student = {
 };
 
 export default function ConsultantPage() {
+  const { checkPermission } = useRole();
   const searchParams = useSearchParams();
   const initialTab = (searchParams?.get("tab") as TabType) || "crm";
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
@@ -67,13 +84,20 @@ export default function ConsultantPage() {
   const [metrics, setMetrics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  // Sync tab from URL searchParams
+  // Sync tab from URL searchParams, or default to first permitted Consult tab
   useEffect(() => {
     const tabParam = searchParams?.get("tab") as TabType;
     if (tabParam && ["crm", "tests", "docs", "visa", "catalog", "events", "consultations", "roster", "past_questions", "claims_partners"].includes(tabParam)) {
       setActiveTab(tabParam);
+      return;
     }
-  }, [searchParams]);
+    if (!checkPermission(TAB_PERMISSION_MAP[activeTab])) {
+      const firstPermitted = (Object.keys(TAB_PERMISSION_MAP) as TabType[]).find((t) =>
+        checkPermission(TAB_PERMISSION_MAP[t])
+      );
+      if (firstPermitted) setActiveTab(firstPermitted);
+    }
+  }, [searchParams, checkPermission, activeTab]);
 
   // Load consultations from API
   const loadConsultations = useCallback(async () => {
@@ -323,7 +347,7 @@ export default function ConsultantPage() {
   }, [metrics, students, consultationRequests]);
 
   return (
-    <RoleGuard permission="consultant.view" moduleName="Consultant CRM">
+    <RoleGuard permission={ALL_CONSULT_PERMISSIONS} moduleName="Dellics Consult">
       <div className="space-y-8 max-w-7xl mx-auto relative pb-12">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -394,6 +418,7 @@ export default function ConsultantPage() {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[600px]">
           {/* Tab Navigation */}
           <div className="flex items-center gap-6 px-6 pt-6 border-b border-slate-100 overflow-x-auto">
+            {checkPermission(TAB_PERMISSION_MAP.crm) && (
             <button 
               onClick={() => setActiveTab("crm")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "crm" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -401,6 +426,8 @@ export default function ConsultantPage() {
               <Users className="size-4" />
               <span>Student CRM</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.consultations) && (
             <button 
               onClick={() => setActiveTab("consultations")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "consultations" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -413,6 +440,8 @@ export default function ConsultantPage() {
                 </span>
               )}
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.roster) && (
             <button 
               onClick={() => setActiveTab("roster")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "roster" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -420,6 +449,8 @@ export default function ConsultantPage() {
               <Users className="size-4" />
               <span>Consultants</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.tests) && (
             <button 
               onClick={() => setActiveTab("tests")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "tests" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -427,6 +458,8 @@ export default function ConsultantPage() {
               <Target className="size-4" />
               <span>Tests Coordination</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.docs) && (
             <button 
               onClick={() => setActiveTab("docs")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "docs" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -434,6 +467,8 @@ export default function ConsultantPage() {
               <FolderOpen className="size-4" />
               <span>Document Verification</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.visa) && (
             <button 
               onClick={() => setActiveTab("visa")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "visa" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -441,6 +476,8 @@ export default function ConsultantPage() {
               <Plane className="size-4" />
               <span>Visa Pipeline</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.catalog) && (
             <button 
               onClick={() => setActiveTab("catalog")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "catalog" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -448,6 +485,8 @@ export default function ConsultantPage() {
               <GraduationCap className="size-4" />
               <span>Hero Search & School Catalog</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.events) && (
             <button 
               onClick={() => setActiveTab("events")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "events" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -455,6 +494,8 @@ export default function ConsultantPage() {
               <Calendar className="size-4 text-[#EA580C]" />
               <span>Events</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.past_questions) && (
             <button 
               onClick={() => setActiveTab("past_questions")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "past_questions" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -462,6 +503,8 @@ export default function ConsultantPage() {
               <BookOpen className="size-4 text-[#EA580C]" />
               <span>Past Questions Manager</span>
             </button>
+            )}
+            {checkPermission(TAB_PERMISSION_MAP.claims_partners) && (
             <button 
               onClick={() => setActiveTab("claims_partners")}
               className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "claims_partners" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
@@ -469,10 +512,17 @@ export default function ConsultantPage() {
               <Award className="size-4 text-amber-600" />
               <span>Claims &amp; Official Partners</span>
             </button>
+            )}
           </div>
 
           {/* Content Area */}
           <div className="p-6 flex-1">
+            {!checkPermission(TAB_PERMISSION_MAP[activeTab]) ? (
+              <RoleGuard permission={TAB_PERMISSION_MAP[activeTab]} moduleName="this Dellics Consult section">
+                <span />
+              </RoleGuard>
+            ) : (
+            <>
             
             {/* TAB: CRM */}
             {activeTab === "crm" && (
@@ -790,6 +840,8 @@ export default function ConsultantPage() {
               <div className="animate-in fade-in duration-300">
                 <ConsultantClaimsAndPartnersManager />
               </div>
+            )}
+            </>
             )}
 
           </div>

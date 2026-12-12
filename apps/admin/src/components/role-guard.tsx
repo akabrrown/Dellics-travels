@@ -6,14 +6,16 @@ import { ShieldAlert, ArrowLeft, Lock } from "lucide-react";
 import { useRole } from "@/lib/roles";
 
 interface RoleGuardProps {
-  permission: string;
+  permission: string | string[];
   moduleName?: string;
   children: React.ReactNode;
 }
 
 export function RoleGuard({ permission, moduleName, children }: RoleGuardProps) {
   const { activeRole, checkPermission } = useRole();
-  const allowed = checkPermission(permission);
+  const permissionsList = Array.isArray(permission) ? permission : [permission];
+  const allowed = permissionsList.some((p) => checkPermission(p));
+  const permissionDisplay = permissionsList.join(" | ");
 
   if (allowed) {
     return <>{children}</>;
@@ -36,7 +38,7 @@ export function RoleGuard({ permission, moduleName, children }: RoleGuardProps) 
         <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
           Your current authenticated role (<strong>{activeRole.title}</strong>) does not have the{" "}
           <code className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-slate-800 font-mono text-[11px]">
-            {permission}
+            {permissionDisplay}
           </code>{" "}
           privilege required to view or manage {moduleName || "this operations module"}.
         </p>

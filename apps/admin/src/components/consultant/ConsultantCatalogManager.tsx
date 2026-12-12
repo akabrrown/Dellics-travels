@@ -20,7 +20,8 @@ import {
   Globe2,
   Banknote,
   FileCheck,
-  AlertTriangle
+  AlertTriangle,
+  Calendar,
 } from "lucide-react";
 import {
   CatalogSchool,
@@ -38,32 +39,10 @@ import {
   CatalogBadgePill,
   BADGE_LIGHT_COLOR_MAP,
 } from "./CatalogBadgePill";
+import { IntakeWheelPickerModal } from "./IntakeWheelPickerModal";
 import { adminApi } from "@/lib/api";
 
 type SortField = "name-asc" | "name-desc" | "recent" | "tuition";
-
-const INTAKE_SEASONS = [
-  "Fall / Autumn",
-  "Spring",
-  "Summer",
-  "Winter",
-  "Rolling",
-];
-
-const INTAKE_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 type SuccessChanceOption = "" | "High" | "Moderate" | "Low";
 
@@ -84,15 +63,9 @@ export function ConsultantCatalogManager() {
 
   // Multi-intake builder state
   const currentYear = useMemo(() => new Date().getFullYear(), []);
-  const intakeYears = useMemo(
-    () => [currentYear, currentYear + 1, currentYear + 2, currentYear + 3],
-    [currentYear]
-  );
   const [selectedIntakes, setSelectedIntakes] = useState<string[]>([]);
   const [intakeMode, setIntakeMode] = useState<"season" | "month">("season");
-  const [intakeSeason, setIntakeSeason] = useState<string>("Fall / Autumn");
-  const [intakeMonth, setIntakeMonth] = useState<string>("September");
-  const [intakeYear, setIntakeYear] = useState<number>(currentYear);
+  const [isIntakePickerOpen, setIsIntakePickerOpen] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -141,9 +114,7 @@ export function ConsultantCatalogManager() {
     setEditingSchoolId(null);
     setSelectedIntakes([`Fall ${currentYear}`]);
     setIntakeMode("season");
-    setIntakeSeason("Fall / Autumn");
-    setIntakeMonth("September");
-    setIntakeYear(currentYear);
+    setIsIntakePickerOpen(false);
     setFormData({
       name: "",
       level: "Undergraduate & Postgraduate",
@@ -170,9 +141,7 @@ export function ConsultantCatalogManager() {
       setSelectedIntakes([`Fall ${currentYear}`]);
     }
     setIntakeMode("season");
-    setIntakeSeason("Fall / Autumn");
-    setIntakeMonth("September");
-    setIntakeYear(currentYear);
+    setIsIntakePickerOpen(false);
 
     setFormData({
       name: school.name,
@@ -191,17 +160,13 @@ export function ConsultantCatalogManager() {
   };
 
   // Intake pill helpers
-  const handleAddIntake = () => {
-    const labelClean =
-      intakeMode === "month"
-        ? intakeMonth
-        : intakeSeason === "Fall / Autumn"
-        ? "Fall"
-        : intakeSeason;
-    const formatted = `${labelClean} ${intakeYear}`;
-    if (!selectedIntakes.includes(formatted)) {
-      setSelectedIntakes([...selectedIntakes, formatted]);
-    }
+  const handleAddPickedIntake = (formatted: string) => {
+    setSelectedIntakes((prev) => {
+      if (prev.some((existing) => existing.trim().toLowerCase() === formatted.trim().toLowerCase())) {
+        return prev;
+      }
+      return [...prev, formatted];
+    });
   };
 
   const handleRemoveIntake = (intakeToRemove: string) => {
@@ -645,101 +610,34 @@ export function ConsultantCatalogManager() {
                   </select>
                 </div>
 
-                {/* 3. AVAILABLE INTAKES (Season or Month + Year + Add Intake) */}
+                {/* 3. AVAILABLE INTAKES (Scroll-wheel pop-up picker for Season/Month + unlimited Year) */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                       Available Intakes *
                     </label>
-                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
-                      <button
-                        type="button"
-                        onClick={() => setIntakeMode("season")}
-                        className={`px-2 py-0.5 rounded-md transition-colors ${
-                          intakeMode === "season"
-                            ? "bg-white text-[#0A0060] shadow-xs"
-                            : "text-slate-500 hover:text-slate-800"
-                        }`}
-                      >
-                        Season
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIntakeMode("month")}
-                        className={`px-2 py-0.5 rounded-md transition-colors ${
-                          intakeMode === "month"
-                            ? "bg-white text-[#0A0060] shadow-xs"
-                            : "text-slate-500 hover:text-slate-800"
-                        }`}
-                      >
-                        Month
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {intakeMode === "season" ? (
-                      <select
-                        value={intakeSeason}
-                        onChange={(e) => setIntakeSeason(e.target.value)}
-                        aria-label="Intake Season"
-                        className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
-                      >
-                        {INTAKE_SEASONS.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <select
-                        value={intakeMonth}
-                        onChange={(e) => setIntakeMonth(e.target.value)}
-                        aria-label="Intake Month"
-                        className="flex-1 min-w-[120px] px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
-                      >
-                        {INTAKE_MONTHS.map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-
-                    <select
-                      value={intakeYear}
-                      onChange={(e) => setIntakeYear(Number(e.target.value))}
-                      aria-label="Intake Year"
-                      className="w-24 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#0A0060] bg-white text-slate-800"
-                    >
-                      {intakeYears.map((yr) => (
-                        <option key={yr} value={yr}>
-                          {yr}
-                        </option>
-                      ))}
-                    </select>
-
                     <button
                       type="button"
-                      onClick={handleAddIntake}
-                      className="px-3.5 py-2 rounded-xl bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold transition-colors flex items-center gap-1 shrink-0"
+                      onClick={() => setIsIntakePickerOpen(true)}
+                      className="px-3 py-1.5 rounded-xl bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
-                      <Plus className="size-3.5" />
-                      <span>Add</span>
+                      <Calendar className="size-3.5" />
+                      <span>Add intake</span>
                     </button>
                   </div>
 
                   {/* Multi-intake Selected Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5 mt-2 min-h-[28px]">
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[42px] p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
                     {selectedIntakes.map((intakeItem) => (
                       <span
                         key={intakeItem}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs"
                       >
                         <span>{intakeItem}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveIntake(intakeItem)}
-                          className="hover:text-rose-600 transition-colors"
+                          className="hover:text-rose-600 transition-colors cursor-pointer"
                           title="Remove intake"
                         >
                           <X className="size-3" />
@@ -748,7 +646,7 @@ export function ConsultantCatalogManager() {
                     ))}
                     {selectedIntakes.length === 0 && (
                       <span className="text-[11px] text-amber-700 italic">
-                        Choose a season or month and year, then click &quot;Add&quot; to include an intake.
+                        Click &quot;Add intake&quot; to pick a season or month and year.
                       </span>
                     )}
                   </div>
@@ -1006,6 +904,14 @@ export function ConsultantCatalogManager() {
           </div>
         </div>
       )}
+      <IntakeWheelPickerModal
+        isOpen={isIntakePickerOpen}
+        existingIntakes={selectedIntakes}
+        initialMode={intakeMode}
+        onModeChange={setIntakeMode}
+        onAdd={handleAddPickedIntake}
+        onClose={() => setIsIntakePickerOpen(false)}
+      />
     </div>
   );
 }
