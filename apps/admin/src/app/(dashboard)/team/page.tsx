@@ -57,6 +57,8 @@ const CATEGORIES: Array<PermissionDefinition["category"]> = [
   "Content & Commerce",
   "Operations & Support",
   "Finance & System",
+  "Invoices",
+  "Travel Partners",
   "Administration",
   "Consult",
 ];
@@ -91,6 +93,10 @@ export default function RolesAndTeamPage() {
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null);
   const [removeMode, setRemoveMode] = useState<"remove" | "delete">("remove");
   const [removeSubmitting, setRemoveSubmitting] = useState(false);
+
+  // Custom Role Deletion Modal
+  const [deleteRoleTarget, setDeleteRoleTarget] = useState<AdminRole | null>(null);
+  const [deleteRoleSubmitting, setDeleteRoleSubmitting] = useState(false);
 
   // Role Re-assignment
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -293,16 +299,18 @@ export default function RolesAndTeamPage() {
     }
   };
 
-  const handleDeleteCustomRole = async (role: AdminRole) => {
-    if (!confirm(`Delete custom role "${role.title}"? Assigned staff will move to Customer Support.`)) {
-      return;
-    }
+  const handleDeleteCustomRole = async () => {
+    if (!deleteRoleTarget) return;
     try {
-      await adminApi.delete(`/roles/${role.id}`);
-      showToast(`Deleted custom role "${role.title}".`);
+      setDeleteRoleSubmitting(true);
+      await adminApi.delete(`/roles/${deleteRoleTarget.id}`);
+      showToast(`Deleted custom role "${deleteRoleTarget.title}".`);
+      setDeleteRoleTarget(null);
       await Promise.all([refreshRoles(), fetchMembers()]);
     } catch (err: any) {
       showToast(err?.message || "Failed to delete custom role.", "error");
+    } finally {
+      setDeleteRoleSubmitting(false);
     }
   };
 
@@ -701,11 +709,11 @@ export default function RolesAndTeamPage() {
                             {canManageCustomRoles && role.isCustom && (
                               <button
                                 type="button"
-                                onClick={() => handleDeleteCustomRole(role)}
+                                onClick={() => setDeleteRoleTarget(role)}
                                 className="text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 font-semibold"
                               >
                                 <Trash2 className="size-3" />
-                                <span>Delete</span>
+                                <span>Delete role</span>
                               </button>
                             )}
                           </div>
@@ -1178,6 +1186,55 @@ export default function RolesAndTeamPage() {
             </div>
           </div>
         )}
+
+        {/* CUSTOM ROLE DELETE MODAL */}
+        {deleteRoleTarget && (() => {
+          const assignedUsers = members.filter((m) => m.roleId === deleteRoleTarget.id);
+          return (
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-3xl p-6 max-w-md w-full border border-slate-200 shadow-2xl space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-2xl bg-rose-50 text-rose-600 shrink-0">
+                    <AlertTriangle className="size-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Delete Custom Role &ldquo;{deleteRoleTarget.title}&rdquo;
+                    </h3>
+                    {assignedUsers.length > 0 ? (
+                      <p className="text-xs text-rose-700 mt-1 font-medium">
+                        {assignedUsers.length} admin user(s) still have this role ({assignedUsers.map((u) => u.name).join(", ")}). Please reassign them to another role in Active Administrative Operators first.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-500 mt-1">
+                        No users are assigned to this role. Deleting it will permanently remove this custom role definition and record the action in the Audit Log.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteRoleTarget(null)}
+                    className="px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {assignedUsers.length > 0 ? "Close" : "Cancel"}
+                  </button>
+                  {assignedUsers.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={deleteRoleSubmitting}
+                      onClick={handleDeleteCustomRole}
+                      className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-60"
+                    >
+                      {deleteRoleSubmitting ? "Deleting..." : "Delete Role"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </RoleGuard>
   );

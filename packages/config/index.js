@@ -1,5 +1,6 @@
 const data = require("./company.json");
 const CATALOG_BADGES = require("./badges.json");
+const PERMISSION_CATALOG = require("./permissions.json");
 
 const { lat, lng } = data.hq.coordinates;
 
@@ -66,6 +67,7 @@ function getActiveCatalogBadges(raw) {
 module.exports = {
   DELLICS_SHARED,
   CATALOG_BADGES,
+  PERMISSION_CATALOG,
   LEGACY_BADGE_MAP,
   createEmptyCatalogBadges,
   normalizeCatalogBadges,

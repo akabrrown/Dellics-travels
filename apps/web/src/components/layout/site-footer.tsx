@@ -11,6 +11,7 @@ import {
   Phone,
 } from "lucide-react";
 import { SITE } from "@/lib/site";
+import { DELLICS_SHARED } from "@dellics/config";
 
 const BOOK_LINKS = [
   { label: "Flights", href: "/flights" },
@@ -284,6 +285,9 @@ export function SiteFooter() {
             <p>
               © {new Date().getFullYear()} Dellics Travels Online Travel Agency.
               All rights reserved.
+              {(DELLICS_SHARED as { iataNumber?: string }).iataNumber?.trim()
+                ? ` · IATA Accreditation No. ${(DELLICS_SHARED as { iataNumber?: string }).iataNumber?.trim()}`
+                : ""}
             </p>
             <div className="flex flex-wrap items-center gap-4 sm:gap-6">
               {LEGAL_LINKS.map((item) => (

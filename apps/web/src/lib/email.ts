@@ -170,9 +170,7 @@ export async function sendPasswordResetEmail({
   name,
   resetUrl,
 }: SendPasswordResetEmailParams): Promise<{ success: boolean; messageId?: string }> {
-  const apiKey =
-    process.env.RESEND_API_KEY ||
-    process.env.NEXT_PUBLIC_RESEND_API_KEY;
+  const apiKey = process.env.RESEND_API_KEY;
 
   const html = buildResetPasswordHtml({ name, resetUrl });
 

@@ -1,20 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  PERMISSION_CATALOG as SHARED_PERMISSION_CATALOG,
+  type SharedPermissionDefinition,
+  type PermissionCategory,
+} from "@dellics/config";
 import { adminApi } from "./api";
 
-export interface PermissionDefinition {
-  key: string;
-  label: string;
-  category:
-    | "Core"
-    | "Content & Commerce"
-    | "Operations & Support"
-    | "Finance & System"
-    | "Administration"
-    | "Consult";
-  description: string;
-}
+export type PermissionDefinition = SharedPermissionDefinition;
+export type { PermissionCategory };
 
 export interface AdminRole {
   id: string;
@@ -25,55 +20,8 @@ export interface AdminRole {
   permissions: Record<string, boolean>;
 }
 
-export const PERMISSION_CATALOG: PermissionDefinition[] = [
-  // Core
-  { key: "dashboard.view", label: "Executive Dashboard", category: "Core", description: "Access top-level KPI metrics, revenue charts, and operational summary." },
-  { key: "bookings.view", label: "View Bookings Hub", category: "Core", description: "Inspect flight, hotel, tour, and package reservations." },
-  { key: "bookings.manage", label: "Manage & Override Bookings", category: "Core", description: "Manually confirm, modify, or cancel reservations." },
-  { key: "travelers.view", label: "View Traveler Profiles", category: "Core", description: "Read traveler history, passport numbers, and preferences." },
-  { key: "travelers.manage", label: "Manage Traveler Profiles", category: "Core", description: "Edit customer profile data and loyalty status." },
-
-  // Content & Commerce
-  { key: "content.view", label: "View Packages & Destinations", category: "Content & Commerce", description: "Browse curated holiday packages and tour catalog." },
-  { key: "content.create", label: "Create & Design Packages", category: "Content & Commerce", description: "Design custom tours, day itineraries, and components." },
-  { key: "content.publish", label: "Publish Packages Live", category: "Content & Commerce", description: "Push holiday packages to the public website." },
-  { key: "content.delete", label: "Delete Packages", category: "Content & Commerce", description: "Remove tour packages from catalog." },
-  { key: "promotions.manage", label: "Manage Promo Codes", category: "Content & Commerce", description: "Create and activate seasonal discount codes." },
-  { key: "esims.view", label: "View eSIM Orders", category: "Content & Commerce", description: "Check Airalo eSIM order statuses and ICCIDs." },
-  { key: "esims.manage", label: "Reprovision eSIM Orders", category: "Content & Commerce", description: "Manually trigger eSIM profile resends." },
-
-  // Operations & Support
-  { key: "support.view", label: "View Support Inquiries", category: "Operations & Support", description: "Read client inquiries and message threads." },
-  { key: "support.reply", label: "Respond to Inquiries", category: "Operations & Support", description: "Send official customer responses and quotes." },
-  { key: "reviews.manage", label: "Moderate Reviews", category: "Operations & Support", description: "Approve, feature, or reject client testimonials." },
-
-  // Finance & System
-  { key: "finance.view", label: "View Finance & Reconciliation", category: "Finance & System", description: "Inspect Paystack transactions, settlement ledger, and gross revenue." },
-  { key: "finance.export", label: "Export Financial Reports", category: "Finance & System", description: "Download CSV audit reports and tax statements." },
-  { key: "refunds.view", label: "View Refund Queue", category: "Finance & System", description: "Read pending refund requests." },
-  { key: "refunds.approve", label: "Approve Refunds", category: "Finance & System", description: "Trigger Paystack merchant refund settlements." },
-  { key: "health.view", label: "View Supplier Health", category: "Finance & System", description: "Monitor live latency of GDS, RateHawk, Airalo, and Paystack." },
-  { key: "analytics.view", label: "View Analytics & BI", category: "Finance & System", description: "Inspect conversion funnels and cohort metrics." },
-
-  // Administration
-  { key: "membership.manage", label: "Manage Voyager Club", category: "Administration", description: "Grant points, adjust membership tiers." },
-  { key: "team.view", label: "View Team & Roles", category: "Administration", description: "See admin team member list." },
-  { key: "team.manage_roles", label: "Assign & Manage Staff", category: "Administration", description: "Invite staff, assign roles, reset passwords, deactivate or remove team members." },
-  { key: "team.custom_roles", label: "Manage Custom Roles", category: "Administration", description: "Create, edit, and delete role definitions." },
-  { key: "audit.view", label: "View Audit Log", category: "Administration", description: "Read immutable timeline of sensitive admin actions." },
-  { key: "settings.manage", label: "Manage Security Settings", category: "Administration", description: "Configure 2FA policy, supplier syncs, and company profile." },
-
-  // Consult
-  { key: "consult.consultations.view", label: "View Consultations", category: "Consult", description: "Access student consultation booking requests." },
-  { key: "consult.consultations.assign", label: "Assign Consultants", category: "Consult", description: "Assign certified consultants to student bookings." },
-  { key: "consult.consultants.manage", label: "Manage Consultants", category: "Consult", description: "Add, edit, or deactivate consultants on the roster." },
-  { key: "consult.students.view", label: "View Students & Documents", category: "Consult", description: "Access student onboarding files and dossiers." },
-  { key: "consult.applications.update", label: "Update Application Status", category: "Consult", description: "Advance application pipeline stage and status." },
-  { key: "consult.catalog.manage", label: "Manage University Catalog", category: "Consult", description: "Add, update, or remove partner universities in the catalog." },
-  { key: "consult.events.manage", label: "Manage Consult Events", category: "Consult", description: "Create, publish, and manage Consult events and attendee registrations." },
-  { key: "consult.past_questions.manage", label: "Manage Past Questions", category: "Consult", description: "Upload past question PDFs and administer the Dellics Library." },
-  { key: "consult.claims_partners.manage", label: "Manage Claims & Partners", category: "Consult", description: "Update homepage claims, accreditations, and official partner institutions." },
-];
+export const PERMISSION_CATALOG: PermissionDefinition[] =
+  SHARED_PERMISSION_CATALOG as unknown as PermissionDefinition[];
 
 const EMPTY_ROLE: AdminRole = {
   id: "unauthenticated",

@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { UploadCloud, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import Image from "next/image";
+import { getAdminSession } from "@/lib/auth";
 
 interface ImageUploaderProps {
   value: string;
@@ -36,8 +37,10 @@ export function ImageUploader({ value, onChange, placeholder, className = "" }: 
       const formData = new FormData();
       formData.append("file", file);
       
+      const token = getAdminSession()?.token;
       const res = await fetch("/api/upload", {
         method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
       

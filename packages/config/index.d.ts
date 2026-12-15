@@ -99,8 +99,26 @@ export interface CatalogBadgeDefinition {
 
 export type CatalogBadgesMap = Record<CatalogBadgeKey, boolean>;
 
+export type PermissionCategory =
+  | "Core"
+  | "Content & Commerce"
+  | "Operations & Support"
+  | "Finance & System"
+  | "Invoices"
+  | "Travel Partners"
+  | "Administration"
+  | "Consult";
+
+export interface SharedPermissionDefinition {
+  readonly key: string;
+  readonly label: string;
+  readonly category: PermissionCategory;
+  readonly description: string;
+}
+
 export declare const DELLICS_SHARED: DellicsSharedConfig;
 export declare const CATALOG_BADGES: readonly CatalogBadgeDefinition[];
+export declare const PERMISSION_CATALOG: readonly SharedPermissionDefinition[];
 export declare const LEGACY_BADGE_MAP: Readonly<Record<string, CatalogBadgeKey>>;
 export declare function createEmptyCatalogBadges(): CatalogBadgesMap;
 export declare function normalizeCatalogBadges(

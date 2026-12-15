@@ -31,6 +31,8 @@ import {
   Award,
   FolderOpen,
   Plane,
+  Receipt,
+  Handshake,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -249,6 +251,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           badge: counts.activeEsims > 0 ? `${counts.activeEsims}` : undefined,
           badgeColor: "bg-blue-100 text-blue-800",
         },
+        { label: "Travel Partners", href: "/partners", icon: Handshake, permission: "partners.view" },
       ],
     },
     {
@@ -277,6 +280,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       group: "Finance & System",
       items: [
         { label: "Finance & Reconciliation", href: "/finance", icon: CreditCard, permission: "finance.view" },
+        { label: "Invoices", href: "/invoices", icon: Receipt, permission: "invoices.view" },
         {
           label: "Supplier Health",
           href: "/health",

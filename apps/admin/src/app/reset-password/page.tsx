@@ -97,9 +97,18 @@ function ResetPasswordForm() {
       </div>
 
       {error && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
-          <AlertCircle className="size-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 space-y-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0A0060] hover:text-[#F4740D] underline"
+          >
+            <ArrowLeft className="size-3" />
+            <span>Request a new reset link on Admin Login</span>
+          </Link>
         </div>
       )}
 

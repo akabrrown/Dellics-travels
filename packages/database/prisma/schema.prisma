@@ -904,6 +904,103 @@ model AdminAuditLog {
   @@map("admin_audit_logs")
 }
 
+model Partner {
+  id              String          @id @default(uuid())
+  name            String
+  type            String          @default("OTHER")
+  types           String[]        @default([])
+  logo_url        String?
+  website         String?
+  contact_person  String?
+  email           String?
+  phone           String?
+  notes           String?
+  show_on_website Boolean         @default(false)
+  is_active       Boolean         @default(true)
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+  invoices        ManualInvoice[]
+
+  @@index([is_active])
+  @@map("partners")
+}
+
+model ManualInvoice {
+  id                String                 @id @default(uuid())
+  invoice_number    String                 @unique
+  status            String                 @default("DRAFT")
+  issue_date        DateTime               @default(now())
+  due_date          DateTime
+  customer_id       String?
+  customer_name     String
+  customer_email    String?
+  customer_phone    String?
+  customer_address  String?
+  partner_id        String?
+  partner           Partner?               @relation(fields: [partner_id], references: [id], onDelete: SetNull)
+  partner_name      String?
+  booking_reference String?
+  ticket_numbers    String[]               @default([])
+  currency          String                 @default("GHS")
+  subtotal          Decimal                @default(0) @db.Decimal(12, 2)
+  discount_amount   Decimal                @default(0) @db.Decimal(12, 2)
+  tax_lines         Json                   @default("[]")
+  tax_total         Decimal                @default(0) @db.Decimal(12, 2)
+  total             Decimal                @default(0) @db.Decimal(12, 2)
+  amount_paid       Decimal                @default(0) @db.Decimal(12, 2)
+  balance_due       Decimal                @default(0) @db.Decimal(12, 2)
+  notes             String?
+  void_reason       String?
+  sent_at           DateTime?
+  voided_at         DateTime?
+  created_by        String?
+  created_at        DateTime               @default(now())
+  updated_at        DateTime               @updatedAt
+  items             ManualInvoiceItem[]
+  payments          ManualInvoicePayment[]
+
+  @@index([status])
+  @@index([partner_id])
+  @@index([created_at(sort: Desc)])
+  @@map("manual_invoices")
+}
+
+model ManualInvoiceItem {
+  id             String        @id @default(uuid())
+  invoice_id     String
+  invoice        ManualInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  item_type      String        @default("FLIGHT")
+  description    String
+  passenger_name String?
+  quantity       Int           @default(1)
+  unit_price     Decimal       @default(0) @db.Decimal(12, 2)
+  line_total     Decimal       @default(0) @db.Decimal(12, 2)
+  airline        String?
+  route          String?
+  travel_date    String?
+  ticket_number  String?
+  sort_order     Int           @default(0)
+
+  @@index([invoice_id])
+  @@map("manual_invoice_items")
+}
+
+model ManualInvoicePayment {
+  id          String        @id @default(uuid())
+  invoice_id  String
+  invoice     ManualInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  paid_at     DateTime      @default(now())
+  amount      Decimal       @db.Decimal(12, 2)
+  method      String        @default("BANK_TRANSFER")
+  reference   String?
+  notes       String?
+  recorded_by String?
+  created_at  DateTime      @default(now())
+
+  @@index([invoice_id])
+  @@map("manual_invoice_payments")
+}
+
 
 
 

@@ -25,6 +25,8 @@ import { HotelDumpModule } from './hotel-dump/hotel-dump.module';
 import { ConsultationsModule } from './consultations/consultations.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { EventsModule } from './events/events.module';
+import { PartnersModule } from './partners/partners.module';
+import { InvoicesModule } from './invoices/invoices.module';
 
 @Module({
   imports: [
@@ -53,6 +55,8 @@ import { EventsModule } from './events/events.module';
     ConsultationsModule,
     CatalogModule,
     EventsModule,
+    PartnersModule,
+    InvoicesModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

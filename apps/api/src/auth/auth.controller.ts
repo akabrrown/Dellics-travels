@@ -8,6 +8,7 @@ import {
   HttpException,
   HttpStatus,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -24,6 +25,7 @@ import {
   verifyPassword,
   hashToken,
 } from '../common/utils/password.util';
+import { getAdminPortalUrl, sendResendEmail } from '../common/utils/resend.util';
 import {
   AdminLoginInitDto,
   AdminLoginDto,
@@ -39,6 +41,7 @@ const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
   private readonly loginAttempts = new Map<
     string,
     { count: number; lockedUntil: number | null }
@@ -139,26 +142,15 @@ export class AuthController {
       },
     });
 
-    const apiKey = process.env.RESEND_API_KEY || process.env.NEXT_PUBLIC_RESEND_API_KEY;
-    if (apiKey) {
-      const html = buildAdminOtpHtml({ name: user.name, otpCode: otp });
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from:
-            process.env.RESEND_FROM_EMAIL ||
-            'Dellics Travels <support@dellicstravels.com>',
-          to: [user.email],
-          subject: 'Your Dellics Admin Login Code',
-          html,
-        }),
-      }).catch((err) => console.error('Failed to send OTP email', err));
-    } else {
-      console.log(`[DEV OTP] Code for ${user.email} is ${otp}`);
+    const html = buildAdminOtpHtml({ name: user.name, otpCode: otp });
+    const emailRes = await sendResendEmail({
+      to: user.email,
+      subject: 'Your Dellics Admin Login Code',
+      html,
+      logger: this.logger,
+    });
+    if (!emailRes.sent && !process.env.RESEND_API_KEY) {
+      this.logger.log(`[DEV OTP] Code for ${user.email} is ${otp}`);
     }
 
     return { status: 'success', requireOtp: true };
@@ -570,29 +562,17 @@ export class AuthController {
       },
     });
 
-    const apiKey = process.env.RESEND_API_KEY || process.env.NEXT_PUBLIC_RESEND_API_KEY;
-    const adminUrl =
-      process.env.NEXT_PUBLIC_ADMIN_URL || 'https://dellics-travels-admin.vercel.app';
+    const adminUrl = getAdminPortalUrl();
     const resetLink = `${adminUrl}/reset-password?email=${encodeURIComponent(user.email)}&token=${resetToken}`;
 
-    if (apiKey) {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from:
-            process.env.RESEND_FROM_EMAIL ||
-            'Dellics Operations <support@dellicstravels.com>',
-          to: [user.email],
-          subject: 'Dellics Admin Password Reset Link',
-          html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><h2>Password Reset Request</h2><p>Hello ${user.name},</p><p>Click the button below to reset your Dellics Admin password. This single-use link expires in 48 hours.</p><a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#0A0060;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Reset Password</a><p style="margin-top:24px;font-size:12px;color:#666;">If you did not request this, ignore this email.</p></div>`,
-        }),
-      }).catch((err) => console.error('Failed to send forgot password email:', err));
-    } else {
-      console.log(`[DEV RESET] Link for ${user.email}: ${resetLink}`);
+    const emailRes = await sendResendEmail({
+      to: user.email,
+      subject: 'Dellics Admin Password Reset Link',
+      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><h2>Password Reset Request</h2><p>Hello ${user.name},</p><p>Click the button below to reset your Dellics Admin password. This single-use link expires in 48 hours.</p><a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#0A0060;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Reset Password</a><p style="margin-top:24px;font-size:12px;color:#666;">If you did not request this, ignore this email.</p></div>`,
+      logger: this.logger,
+    });
+    if (!emailRes.sent && !process.env.RESEND_API_KEY) {
+      this.logger.log(`[DEV RESET] Link for ${user.email}: ${resetLink}`);
     }
 
     return genericResponse;
