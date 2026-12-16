@@ -4,12 +4,14 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Prisma } from '@prisma/client';
 import { DELLICS_SHARED } from '@dellics/config';
 import { SimpleA4Pdf } from './pdf-builder.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
-import { sendResendEmail } from '../common/utils/resend.util';
+import { getAdminPortalUrl, sendResendEmail } from '../common/utils/resend.util';
 import {
   CreateInvoiceDto,
   InvoiceItemDto,
@@ -44,11 +46,46 @@ function formatMoney(currency: string, val: number | string | Prisma.Decimal): s
 @Injectable()
 export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
+  private cachedLogoBuffer: Buffer | null | undefined = undefined;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly rolesService: RolesService,
   ) {}
+
+  private getLogoBuffer(): Buffer | null {
+    if (this.cachedLogoBuffer !== undefined) return this.cachedLogoBuffer;
+    const candidates = [
+      path.join(__dirname, 'assets', 'logo.jpeg'),
+      path.resolve(process.cwd(), 'src', 'invoices', 'assets', 'logo.jpeg'),
+      path.resolve(process.cwd(), 'apps', 'api', 'src', 'invoices', 'assets', 'logo.jpeg'),
+      path.resolve(process.cwd(), '..', 'admin', 'public', 'logo.jpeg'),
+      path.resolve(process.cwd(), 'apps', 'admin', 'public', 'logo.jpeg'),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        try {
+          this.cachedLogoBuffer = fs.readFileSync(p);
+          return this.cachedLogoBuffer;
+        } catch {
+          // try next path
+        }
+      }
+    }
+    this.cachedLogoBuffer = null;
+    return null;
+  }
+
+  private getPdfStatusStamp(inv: {
+    status: string;
+    amountPaid: number;
+    balanceDue: number;
+  }): 'UNPAID' | 'PART-PAID' | 'PAID' | 'VOID' {
+    if (inv.status === 'VOID') return 'VOID';
+    if (toCents(inv.balanceDue) <= 0) return 'PAID';
+    if (toCents(inv.amountPaid) > 0) return 'PART-PAID';
+    return 'UNPAID';
+  }
 
   private computeTotals(
     items: InvoiceItemDto[],
@@ -139,11 +176,43 @@ export class InvoicesService {
       balanceDueCents,
     });
 
+    const totalCents = toCents(inv.total);
+    const percentPaid =
+      totalCents > 0
+        ? Math.min(100, Math.round((amountPaidCents / totalCents) * 100))
+        : 0;
+
+    // Compute running balanceAfter chronologically in exact integer cents
+    const chronoPayments = [...(inv.payments || [])].sort((a: any, b: any) => {
+      const da = new Date(a.paid_at).getTime();
+      const db = new Date(b.paid_at).getTime();
+      if (da !== db) return da - db;
+      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    });
+    let runningPaidCents = 0;
+    const chronoWithBalance = chronoPayments.map((p: any) => {
+      const payCents = toCents(p.amount);
+      runningPaidCents += payCents;
+      const balanceAfterCents = Math.max(0, totalCents - runningPaidCents);
+      return {
+        id: p.id,
+        paidAt: p.paid_at,
+        amount: Number(p.amount.toString()),
+        method: p.method,
+        reference: p.reference || '',
+        notes: p.notes || '',
+        recordedBy: p.recorded_by || '',
+        balanceAfter: Number(centsToDecimal(balanceAfterCents).toString()),
+      };
+    });
+    const paymentsNewestFirst = [...chronoWithBalance].reverse();
+
     return {
       id: inv.id,
       invoiceNumber: inv.invoice_number,
       status: effectiveStatus,
       storedStatus: inv.status,
+      percentPaid,
       issueDate: inv.issue_date,
       dueDate: inv.due_date,
       customerId: inv.customer_id || null,
@@ -183,15 +252,7 @@ export class InvoicesService {
         travelDate: it.travel_date || '',
         ticketNumber: it.ticket_number || '',
       })),
-      payments: (inv.payments || []).map((p: any) => ({
-        id: p.id,
-        paidAt: p.paid_at,
-        amount: Number(p.amount.toString()),
-        method: p.method,
-        reference: p.reference || '',
-        notes: p.notes || '',
-        recordedBy: p.recorded_by || '',
-      })),
+      payments: paymentsNewestFirst,
     };
   }
 
@@ -238,12 +299,63 @@ export class InvoicesService {
       orderBy: { created_at: 'desc' },
     });
 
-    let formatted = rows.map((r) => this.formatInvoice(r));
-    if (status && status !== 'ALL') {
-      formatted = formatted.filter((inv) => inv.status === status);
+    const allFormatted = rows.map((r) => this.formatInvoice(r));
+
+    const currencyMap = new Map<
+      string,
+      { invoicedCents: number; receivedCents: number; outstandingCents: number; overdueCount: number }
+    >();
+    let totalOverdueCount = 0;
+    for (const inv of allFormatted) {
+      if (inv.status === 'VOID') continue;
+      const cur = inv.currency || 'GHS';
+      const entry = currencyMap.get(cur) || {
+        invoicedCents: 0,
+        receivedCents: 0,
+        outstandingCents: 0,
+        overdueCount: 0,
+      };
+      entry.invoicedCents += toCents(inv.total);
+      entry.receivedCents += toCents(inv.amountPaid);
+      entry.outstandingCents += toCents(inv.balanceDue);
+      if (inv.status === 'OVERDUE') {
+        entry.overdueCount += 1;
+        totalOverdueCount += 1;
+      }
+      currencyMap.set(cur, entry);
     }
 
-    return { status: 'success', data: formatted };
+    const byCurrency = Array.from(currencyMap.entries()).map(([cur, v]) => ({
+      currency: cur,
+      totalInvoiced: Number(centsToDecimal(v.invoicedCents).toString()),
+      totalReceived: Number(centsToDecimal(v.receivedCents).toString()),
+      totalOutstanding: Number(centsToDecimal(v.outstandingCents).toString()),
+      overdueCount: v.overdueCount,
+    }));
+
+    let formatted = allFormatted;
+    if (status && status !== 'ALL') {
+      if (status === 'UNPAID') {
+        formatted = formatted.filter(
+          (inv) =>
+            inv.status !== 'DRAFT' &&
+            inv.status !== 'VOID' &&
+            toCents(inv.amountPaid) === 0 &&
+            toCents(inv.balanceDue) > 0,
+        );
+      } else {
+        formatted = formatted.filter((inv) => inv.status === status);
+      }
+    }
+
+    return {
+      status: 'success',
+      data: formatted,
+      summary: {
+        byCurrency,
+        overdueCount: totalOverdueCount,
+      },
+    };
   }
 
   async findOne(id: string) {
@@ -265,6 +377,8 @@ export class InvoicesService {
             'INVOICE_UPDATED',
             'INVOICE_PAYMENT_RECORDED',
             'INVOICE_SENT',
+            'INVOICE_REMINDER_SENT',
+            'INVOICE_RECEIPT_DOWNLOADED',
             'INVOICE_VOIDED',
           ],
         },
@@ -544,7 +658,7 @@ export class InvoicesService {
           payments: { orderBy: { paid_at: 'desc' } },
         },
       });
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     await this.rolesService.logAudit({
       actorId: actor.id,
@@ -619,7 +733,7 @@ export class InvoicesService {
           payments: { orderBy: { paid_at: 'desc' } },
         },
       });
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     await this.rolesService.logAudit({
       actorId: actor.id,
@@ -713,43 +827,60 @@ export class InvoicesService {
     const slate = '#334155';
     const muted = '#64748B';
 
-    // Header Banner
-    pdf.rect(0, 0, 595.28, 98, navy);
-    pdf.text('DELLICS TRAVELS', 45, 26, { bold: true, size: 20, color: '#FFFFFF' });
-    pdf.text('CORPORATE & LEISURE TRAVEL MANAGEMENT', 45, 50, {
+    // Header Banner with embedded Dellics logo at top-left
+    pdf.rect(0, 0, 595.28, 102, navy);
+    const logoBuf = this.getLogoBuffer();
+    if (logoBuf) {
+      pdf.box(45, 21, 58, 58, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
+      pdf.jpegImage(logoBuf, 47, 23, 54, 54);
+    }
+    const brandX = logoBuf ? 114 : 45;
+    pdf.text('DELLICS TRAVELS', brandX, 24, { bold: true, size: 19, color: '#FFFFFF' });
+    pdf.text('CORPORATE & LEISURE TRAVEL MANAGEMENT', brandX, 46, {
       bold: true,
-      size: 9,
+      size: 8.5,
       color: orange,
     });
 
     const iataNumber = (DELLICS_SHARED as any).iataNumber?.trim();
     if (iataNumber) {
-      pdf.text(`IATA Accreditation No. ${iataNumber}`, 45, 65, {
-        size: 8.5,
+      pdf.text(`IATA Accreditation No. ${iataNumber}`, brandX, 60, {
+        size: 8,
         color: '#E2E8F0',
       });
     }
 
-    pdf.text('INVOICE', 380, 26, {
+    const pdfStamp = this.getPdfStatusStamp(inv);
+    const stampBg =
+      pdfStamp === 'PAID'
+        ? '#059669'
+        : pdfStamp === 'PART-PAID'
+        ? '#D97706'
+        : pdfStamp === 'VOID'
+        ? '#475569'
+        : '#DC2626';
+
+    pdf.text('INVOICE', 380, 22, {
       bold: true,
       size: 18,
       color: '#FFFFFF',
       alignRightWidth: 170,
     });
-    pdf.text(inv.invoiceNumber, 380, 48, {
+    pdf.text(inv.invoiceNumber, 380, 44, {
       size: 10,
       color: '#CBD5E1',
       alignRightWidth: 170,
     });
-    pdf.text(`STATUS: ${inv.status}`, 380, 65, {
+    pdf.box(455, 62, 95, 22, { fillHex: stampBg, strokeHex: '#FFFFFF', lineWidth: 1 });
+    pdf.text(pdfStamp, 455, 68, {
       bold: true,
-      size: 9,
-      color: orange,
-      alignRightWidth: 170,
+      size: 9.5,
+      color: '#FFFFFF',
+      alignRightWidth: 88,
     });
 
     // Company & Customer Blocks
-    let y = 116;
+    let y = 120;
     pdf.text('FROM:', 45, y, { bold: true, size: 9, color: slate });
     const fromEndY = pdf.wrapText(DELLICS_SHARED.hq.address, 45, y + 14, 45, 11, {
       size: 8.5,
@@ -870,26 +1001,135 @@ export class InvoicesService {
     pdf.line(330, y, 550, y, '#CBD5E1', 1);
     y += 6;
     drawSummaryRow('Total', formatMoney(inv.currency, inv.total), true, navy);
-    drawSummaryRow('Amount Paid', formatMoney(inv.currency, inv.amountPaid), false, '#059669');
-    drawSummaryRow(
-      'Balance Due',
-      formatMoney(inv.currency, inv.balanceDue),
-      true,
-      inv.balanceDue > 0 ? orange : '#059669',
+
+    // Boxed PAYMENT SUMMARY section
+    if (y > 600) {
+      pdf.addPage();
+      y = 50;
+    }
+    y += 10;
+    const statementDateStr = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const dueDateStr = new Date(inv.dueDate).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const hasBalance = toCents(inv.balanceDue) > 0 && inv.status !== 'VOID';
+    const boxHeight = hasBalance ? 116 : 96;
+    pdf.box(45, y, 505, boxHeight, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 1 });
+
+    pdf.text('PAYMENT SUMMARY', 58, y + 10, { bold: true, size: 10, color: navy });
+    pdf.text(`Statement as of ${statementDateStr}`, 340, y + 11, {
+      size: 8,
+      color: muted,
+      alignRightWidth: 196,
+    });
+
+    const col1X = 58;
+    const col2X = 225;
+    const col3X = 390;
+    pdf.text('Total amount due', col1X, y + 32, { size: 8, color: muted });
+    pdf.text(formatMoney(inv.currency, inv.total), col1X, y + 44, {
+      bold: true,
+      size: 10.5,
+      color: '#0F172A',
+    });
+
+    pdf.text('Amount paid so far', col2X, y + 32, { size: 8, color: muted });
+    pdf.text(formatMoney(inv.currency, inv.amountPaid), col2X, y + 44, {
+      bold: true,
+      size: 10.5,
+      color: '#059669',
+    });
+
+    pdf.text('Balance remaining', col3X, y + 32, { size: 8, color: muted });
+    const isPaidFull = toCents(inv.balanceDue) <= 0 && inv.status !== 'VOID';
+    const balColor = isPaidFull
+      ? '#059669'
+      : inv.status === 'OVERDUE'
+      ? '#DC2626'
+      : orange;
+    pdf.text(
+      isPaidFull ? 'Fully paid' : formatMoney(inv.currency, inv.balanceDue),
+      col3X,
+      y + 43,
+      { bold: true, size: 12, color: balColor },
     );
 
+    // Progress bar (% paid)
+    const barW = 400;
+    const pct = Math.max(0, Math.min(100, inv.percentPaid || 0));
+    const fillW = Math.round((barW * pct) / 100);
+    pdf.box(58, y + 68, barW, 8, { fillHex: '#E2E8F0', strokeHex: '#CBD5E1', lineWidth: 0.4 });
+    if (fillW > 0) {
+      pdf.rect(58, y + 68, fillW, 8, isPaidFull ? '#059669' : navy);
+    }
+    pdf.text(`${pct}% paid`, 468, y + 67, {
+      bold: true,
+      size: 8.5,
+      color: isPaidFull ? '#059669' : navy,
+      alignRightWidth: 68,
+    });
+
+    if (hasBalance) {
+      pdf.text(
+        `Due date: ${dueDateStr} - Please pay the balance of ${formatMoney(inv.currency, inv.balanceDue)} by ${dueDateStr}.`,
+        58,
+        y + 88,
+        { bold: true, size: 8.5, color: inv.status === 'OVERDUE' ? '#DC2626' : slate },
+      );
+    }
+
+    y += boxHeight + 14;
+
     if (inv.payments && inv.payments.length > 0) {
-      y += 10;
-      pdf.text('PAYMENT HISTORY:', 45, y, { bold: true, size: 8.5, color: slate });
-      y += 13;
-      for (const p of inv.payments) {
-        pdf.text(
-          `${new Date(p.paidAt).toLocaleDateString('en-GB')} - ${p.method}${p.reference ? ` (${p.reference})` : ''}: ${formatMoney(inv.currency, p.amount)}`,
-          45,
-          y,
-          { size: 8, color: muted },
-        );
-        y += 11;
+      if (y > 680) {
+        pdf.addPage();
+        y = 50;
+      }
+      pdf.text('PAYMENT HISTORY', 45, y, { bold: true, size: 9, color: navy });
+      y += 14;
+      pdf.rect(45, y, 505, 20, '#F1F5F9');
+      pdf.text('DATE', 52, y + 6, { bold: true, size: 7.5, color: slate });
+      pdf.text('AMOUNT', 135, y + 6, { bold: true, size: 7.5, color: slate, alignRightWidth: 75 });
+      pdf.text('METHOD', 225, y + 6, { bold: true, size: 7.5, color: slate });
+      pdf.text('REFERENCE', 325, y + 6, { bold: true, size: 7.5, color: slate });
+      pdf.text('BALANCE AFTER', 450, y + 6, {
+        bold: true,
+        size: 7.5,
+        color: slate,
+        alignRightWidth: 92,
+      });
+      y += 24;
+
+      // Chronological order for payment table so Balance After reads cleanly top-to-bottom
+      const chronoRows = [...inv.payments].reverse();
+      for (const p of chronoRows) {
+        if (y > 740) {
+          pdf.addPage();
+          y = 50;
+        }
+        pdf.text(new Date(p.paidAt).toLocaleDateString('en-GB'), 52, y, { size: 8 });
+        pdf.text(formatMoney(inv.currency, p.amount), 135, y, {
+          bold: true,
+          size: 8,
+          color: '#059669',
+          alignRightWidth: 75,
+        });
+        pdf.text(p.method.replace('_', ' '), 225, y, { size: 8 });
+        pdf.text(p.reference || '-', 325, y, { size: 8, color: muted });
+        pdf.text(formatMoney(inv.currency, p.balanceAfter ?? 0), 450, y, {
+          bold: true,
+          size: 8,
+          alignRightWidth: 92,
+        });
+        y += 15;
+        pdf.line(45, y, 550, y, '#F1F5F9', 0.5);
+        y += 4;
       }
     }
 
@@ -910,6 +1150,94 @@ export class InvoicesService {
     };
   }
 
+  private buildInvoiceEmailHtml(inv: any, isReminder = false): string {
+    const adminUrl = getAdminPortalUrl();
+    const logoUrl = `${adminUrl}/logo.jpeg`;
+    const statementDate = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const dueDate = new Date(inv.dueDate).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const isPaid = toCents(inv.balanceDue) <= 0;
+    const pct = inv.percentPaid || 0;
+    const chronoPayments = [...(inv.payments || [])].reverse();
+    const paymentRowsHtml =
+      chronoPayments.length > 0
+        ? `
+          <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;color:#475569;">
+                <th style="padding:6px 8px;">Date</th>
+                <th style="padding:6px 8px;">Amount</th>
+                <th style="padding:6px 8px;">Method</th>
+                <th style="padding:6px 8px;">Reference</th>
+                <th style="padding:6px 8px;text-align:right;">Balance After</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${chronoPayments
+                .map(
+                  (p: any) => `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                  <td style="padding:6px 8px;">${new Date(p.paidAt).toLocaleDateString('en-GB')}</td>
+                  <td style="padding:6px 8px;color:#059669;font-weight:bold;">${formatMoney(inv.currency, p.amount)}</td>
+                  <td style="padding:6px 8px;">${p.method.replace('_', ' ')}</td>
+                  <td style="padding:6px 8px;color:#64748b;">${p.reference || '-'}</td>
+                  <td style="padding:6px 8px;text-align:right;font-weight:bold;">${formatMoney(inv.currency, p.balanceAfter ?? 0)}</td>
+                </tr>`,
+                )
+                .join('')}
+            </tbody>
+          </table>`
+        : '';
+
+    return `
+      <div style="font-family:sans-serif;max-width:640px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="background:#0A0060;color:#fff;padding:18px 24px;display:flex;align-items:center;gap:14px;">
+          <img src="${logoUrl}" alt="Dellics Travels" style="width:48px;height:48px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;" />
+          <div>
+            <div style="font-size:18px;font-weight:bold;">DELLICS TRAVELS</div>
+            <div style="font-size:11px;color:#F4740D;font-weight:bold;">${isReminder ? 'BALANCE REMINDER' : 'INVOICE'} · ${inv.invoiceNumber}</div>
+          </div>
+        </div>
+        <div style="padding:24px;">
+          <p>Hello ${inv.customerName},</p>
+          <p>${
+            isReminder
+              ? `This is a friendly reminder regarding the outstanding balance on your invoice <strong>${inv.invoiceNumber}</strong>.`
+              : `Please find attached your invoice <strong>${inv.invoiceNumber}</strong>.`
+          }</p>
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:16px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="color:#0A0060;font-size:13px;">PAYMENT SUMMARY</strong>
+              <span style="font-size:11px;color:#64748b;">Statement as of ${statementDate}</span>
+            </div>
+            <p style="margin:4px 0;font-size:13px;"><strong>Total amount due:</strong> ${formatMoney(inv.currency, inv.total)}</p>
+            <p style="margin:4px 0;font-size:13px;color:#059669;"><strong>Amount paid so far:</strong> ${formatMoney(inv.currency, inv.amountPaid)} (${pct}% paid)</p>
+            <p style="margin:6px 0;font-size:15px;color:${isPaid ? '#059669' : inv.status === 'OVERDUE' ? '#dc2626' : '#F4740D'};">
+              <strong>Balance remaining: ${isPaid ? 'Fully paid' : formatMoney(inv.currency, inv.balanceDue)}</strong>
+            </p>
+            ${
+              !isPaid
+                ? `<p style="margin:8px 0 0;font-size:12px;color:#334155;"><strong>Due date:</strong> ${dueDate} — Please pay the balance of <strong>${formatMoney(inv.currency, inv.balanceDue)}</strong> by ${dueDate}.</p>`
+                : ''
+            }
+            ${paymentRowsHtml}
+          </div>
+          <p style="font-size:12px;color:#64748b;margin-top:20px;">
+            ${DELLICS_SHARED.hq.address} | ${DELLICS_SHARED.hq.postalAddress}<br/>
+            ${DELLICS_SHARED.phones.primary} | ${DELLICS_SHARED.emails.travelsInfo}
+          </p>
+        </div>
+      </div>
+    `;
+  }
+
   async sendInvoiceEmail(id: string, actor: { id: string; email: string }) {
     const { data: inv } = await this.findOne(id);
     if (inv.status === 'VOID') {
@@ -922,22 +1250,7 @@ export class InvoicesService {
     }
 
     const { filename, buffer } = await this.generatePdfBuffer(id);
-    const html = `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
-        <h2 style="color: #0A0060;">Invoice ${inv.invoiceNumber} from Dellics Travels</h2>
-        <p>Hello ${inv.customerName},</p>
-        <p>Please find attached your invoice <strong>${inv.invoiceNumber}</strong>.</p>
-        <p>
-          <strong>Total:</strong> ${formatMoney(inv.currency, inv.total)}<br/>
-          <strong>Balance Due:</strong> ${formatMoney(inv.currency, inv.balanceDue)}<br/>
-          <strong>Due Date:</strong> ${new Date(inv.dueDate).toLocaleDateString('en-GB')}
-        </p>
-        <p style="font-size: 12px; color: #64748b; margin-top: 24px;">
-          ${DELLICS_SHARED.hq.address} | ${DELLICS_SHARED.hq.postalAddress}<br/>
-          ${DELLICS_SHARED.phones.primary} | ${DELLICS_SHARED.emails.travelsInfo}
-        </p>
-      </div>
-    `;
+    const html = this.buildInvoiceEmailHtml(inv, false);
 
     if (!process.env.RESEND_API_KEY) {
       this.logger.log(
@@ -1007,6 +1320,196 @@ export class InvoicesService {
       status: 'success',
       sent: true,
       message: `Invoice ${inv.invoiceNumber} emailed to ${inv.customerEmail}.`,
+    };
+  }
+
+  async sendBalanceReminder(id: string, actor: { id: string; email: string }) {
+    const { data: inv } = await this.findOne(id);
+    if (inv.status === 'VOID') {
+      throw new BadRequestException('Cannot send a reminder for a voided invoice.');
+    }
+    if (toCents(inv.balanceDue) <= 0) {
+      throw new BadRequestException('This invoice is already fully paid.');
+    }
+    if (!inv.customerEmail) {
+      throw new BadRequestException(
+        'Customer email is empty on this invoice. Add an email address before sending a reminder.',
+      );
+    }
+
+    const { filename, buffer } = await this.generatePdfBuffer(id);
+    const html = this.buildInvoiceEmailHtml(inv, true);
+
+    if (!process.env.RESEND_API_KEY) {
+      this.logger.log(
+        `[DEV] Balance reminder email would be sent to ${inv.customerEmail} (${inv.invoiceNumber}, balance ${formatMoney(inv.currency, inv.balanceDue)})`,
+      );
+      return {
+        status: 'failed',
+        sent: false,
+        message:
+          "We couldn't send the email. Download the PDF and send it manually, or try again later.",
+      };
+    }
+
+    const emailRes = await sendResendEmail({
+      to: inv.customerEmail,
+      subject: `Balance Reminder: Dellics Travels Invoice ${inv.invoiceNumber}`,
+      html,
+      attachments: [
+        {
+          filename,
+          content: buffer.toString('base64'),
+        },
+      ],
+      logger: this.logger,
+    });
+
+    if (!emailRes.sent) {
+      return {
+        status: 'failed',
+        sent: false,
+        message:
+          "We couldn't send the email. Download the PDF and send it manually, or try again later.",
+      };
+    }
+
+    await this.rolesService.logAudit({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'INVOICE_REMINDER_SENT',
+      targetEmail: inv.customerEmail,
+      details: {
+        invoiceId: id,
+        invoiceNumber: inv.invoiceNumber,
+        balanceDue: inv.balanceDue,
+        resendId: emailRes.id,
+      },
+    });
+
+    return {
+      status: 'success',
+      sent: true,
+      message: `Balance reminder emailed to ${inv.customerEmail}.`,
+    };
+  }
+
+  async generatePaymentReceiptPdf(
+    invoiceId: string,
+    paymentId: string,
+    actor: { id: string; email: string },
+  ): Promise<{ filename: string; buffer: Buffer }> {
+    const { data: inv } = await this.findOne(invoiceId);
+    const payment = inv.payments.find((p: any) => p.id === paymentId);
+    if (!payment) {
+      throw new NotFoundException('Payment record not found on this invoice.');
+    }
+
+    const pdf = new SimpleA4Pdf();
+    const navy = '#0A0060';
+    const orange = '#F4740D';
+    const slate = '#334155';
+    const muted = '#64748B';
+
+    pdf.rect(0, 0, 595.28, 96, navy);
+    const logoBuf = this.getLogoBuffer();
+    if (logoBuf) {
+      pdf.box(45, 20, 54, 54, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
+      pdf.jpegImage(logoBuf, 47, 22, 50, 50);
+    }
+    const brandX = logoBuf ? 110 : 45;
+    pdf.text('DELLICS TRAVELS', brandX, 24, { bold: true, size: 18, color: '#FFFFFF' });
+    pdf.text('OFFICIAL PAYMENT RECEIPT', brandX, 46, {
+      bold: true,
+      size: 9,
+      color: orange,
+    });
+    pdf.text(
+      `${DELLICS_SHARED.hq.postalAddress} | ${DELLICS_SHARED.phones.primary}`,
+      brandX,
+      62,
+      { size: 8, color: '#E2E8F0' },
+    );
+
+    const receiptCode = `REC-${inv.invoiceNumber}-${payment.id.slice(0, 6).toUpperCase()}`;
+    pdf.text('RECEIPT', 380, 24, { bold: true, size: 16, color: '#FFFFFF', alignRightWidth: 170 });
+    pdf.text(receiptCode, 380, 44, { size: 9, color: '#CBD5E1', alignRightWidth: 170 });
+
+    let y = 118;
+    pdf.text('RECEIVED FROM:', 45, y, { bold: true, size: 9, color: slate });
+    pdf.text(inv.customerName, 45, y + 14, { bold: true, size: 11, color: '#0F172A' });
+    if (inv.customerEmail) pdf.text(inv.customerEmail, 45, y + 29, { size: 8.5, color: muted });
+    if (inv.customerPhone) pdf.text(inv.customerPhone, 45, y + 41, { size: 8.5, color: muted });
+
+    pdf.text('INVOICE REFERENCE:', 340, y, { bold: true, size: 9, color: slate });
+    pdf.text(inv.invoiceNumber, 340, y + 14, { bold: true, size: 10.5, color: navy });
+    pdf.text(
+      `Payment Date: ${new Date(payment.paidAt).toLocaleDateString('en-GB')}`,
+      340,
+      y + 29,
+      { size: 8.5, color: muted },
+    );
+    pdf.text(`Method: ${payment.method.replace('_', ' ')}`, 340, y + 41, {
+      size: 8.5,
+      color: muted,
+    });
+    if (payment.reference) {
+      pdf.text(`Reference: ${payment.reference}`, 340, y + 53, { size: 8.5, color: muted });
+    }
+
+    y += 78;
+    pdf.box(45, y, 505, 118, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 1 });
+    pdf.text('PAYMENT RECEIVED', 60, y + 14, { bold: true, size: 9, color: muted });
+    pdf.text(formatMoney(inv.currency, payment.amount), 60, y + 28, {
+      bold: true,
+      size: 18,
+      color: '#059669',
+    });
+
+    pdf.line(60, y + 58, 535, y + 58, '#E2E8F0', 0.75);
+
+    pdf.text('Invoice Total', 60, y + 70, { size: 8.5, color: muted });
+    pdf.text(formatMoney(inv.currency, inv.total), 60, y + 83, { bold: true, size: 10 });
+
+    pdf.text('Total Paid So Far', 225, y + 70, { size: 8.5, color: muted });
+    pdf.text(formatMoney(inv.currency, inv.amountPaid), 225, y + 83, {
+      bold: true,
+      size: 10,
+      color: '#059669',
+    });
+
+    const isFullyPaid = toCents(inv.balanceDue) <= 0;
+    pdf.text('Balance Remaining', 390, y + 70, { size: 8.5, color: muted });
+    pdf.text(
+      isFullyPaid ? 'Fully paid' : formatMoney(inv.currency, inv.balanceDue),
+      390,
+      y + 83,
+      { bold: true, size: 10.5, color: isFullyPaid ? '#059669' : orange },
+    );
+
+    y += 138;
+    pdf.text(
+      `Thank you for your payment. Issued on ${new Date().toLocaleDateString('en-GB')} (${DELLICS_SHARED.hq.address}).`,
+      45,
+      y,
+      { size: 8.5, color: muted },
+    );
+
+    await this.rolesService.logAudit({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'INVOICE_RECEIPT_DOWNLOADED',
+      details: {
+        invoiceId,
+        invoiceNumber: inv.invoiceNumber,
+        paymentId,
+        amount: payment.amount,
+      },
+    });
+
+    return {
+      filename: `${receiptCode}.pdf`,
+      buffer: pdf.toBuffer(),
     };
   }
 }

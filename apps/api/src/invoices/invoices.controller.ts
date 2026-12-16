@@ -52,6 +52,24 @@ export class InvoicesController {
     res.send(buffer);
   }
 
+  @Get(':id/payments/:paymentId/receipt')
+  @RequirePermissions('invoices.view')
+  async downloadPaymentReceipt(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Req() req: any,
+    @Res() res: Response,
+  ) {
+    const { filename, buffer } = await this.invoicesService.generatePaymentReceiptPdf(
+      id,
+      paymentId,
+      req.user,
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
   @Post()
   @RequirePermissions('invoices.manage')
   async create(@Body() dto: CreateInvoiceDto, @Req() req: any) {
@@ -82,6 +100,12 @@ export class InvoicesController {
   @RequirePermissions('invoices.email')
   async sendEmail(@Param('id') id: string, @Req() req: any) {
     return this.invoicesService.sendInvoiceEmail(id, req.user);
+  }
+
+  @Post(':id/reminder')
+  @RequirePermissions('invoices.email')
+  async sendReminder(@Param('id') id: string, @Req() req: any) {
+    return this.invoicesService.sendBalanceReminder(id, req.user);
   }
 
   @Post(':id/void')

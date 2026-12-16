@@ -54,6 +54,15 @@ interface InvoicePayment {
   reference: string;
   notes: string;
   recordedBy: string;
+  balanceAfter?: number;
+}
+
+interface CurrencySummary {
+  currency: string;
+  totalInvoiced: number;
+  totalReceived: number;
+  totalOutstanding: number;
+  overdueCount: number;
 }
 
 interface InvoiceActivity {
@@ -70,6 +79,7 @@ interface ManualInvoice {
   invoiceNumber: string;
   status: string;
   storedStatus: string;
+  percentPaid?: number;
   issueDate: string;
   dueDate: string;
   customerId: string | null;
@@ -179,6 +189,10 @@ function formatActivityLabel(act: InvoiceActivity): string {
       return `Recorded payment of ${act.details?.paymentAmount ?? ""} via ${act.details?.method || ""}`;
     case "INVOICE_SENT":
       return `Emailed to ${act.targetEmail || "customer"}`;
+    case "INVOICE_REMINDER_SENT":
+      return `Sent balance reminder to ${act.targetEmail || "customer"}`;
+    case "INVOICE_RECEIPT_DOWNLOADED":
+      return `Downloaded payment receipt (${act.details?.amount ?? ""})`;
     case "INVOICE_VOIDED":
       return `Voided (${act.details?.reason || "No reason"})`;
     default:
@@ -197,6 +211,8 @@ export default function InvoicesPage() {
   const canManagePartners = checkPermission("partners.manage");
 
   const [invoices, setInvoices] = useState<ManualInvoice[]>([]);
+  const [summaryByCurrency, setSummaryByCurrency] = useState<CurrencySummary[]>([]);
+  const [overdueCount, setOverdueCount] = useState(0);
   const [partners, setPartners] = useState<PartnerOption[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -278,7 +294,10 @@ export default function InvoicesPage() {
     try {
       setLoading(true);
       const [invRes, partnerRes, custRes] = await Promise.allSettled([
-        adminApi.get<{ data: ManualInvoice[] }>(
+        adminApi.get<{
+          data: ManualInvoice[];
+          summary?: { byCurrency: CurrencySummary[]; overdueCount: number };
+        }>(
           `/invoices?status=${encodeURIComponent(statusFilter)}${
             search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""
           }`
@@ -286,7 +305,11 @@ export default function InvoicesPage() {
         adminApi.get<{ data: PartnerOption[] }>("/partners?activeOnly=true"),
         adminApi.get<{ data: CustomerOption[] }>("/crm/customers"),
       ]);
-      if (invRes.status === "fulfilled") setInvoices(invRes.value?.data || []);
+      if (invRes.status === "fulfilled") {
+        setInvoices(invRes.value?.data || []);
+        setSummaryByCurrency(invRes.value?.summary?.byCurrency || []);
+        setOverdueCount(invRes.value?.summary?.overdueCount || 0);
+      }
       if (partnerRes.status === "fulfilled") setPartners(partnerRes.value?.data || []);
       if (custRes.status === "fulfilled") setCustomers(custRes.value?.data || []);
     } finally {
@@ -578,6 +601,68 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleDownloadReceipt = async (inv: ManualInvoice, paymentId: string) => {
+    try {
+      const token = getAdminSession()?.token;
+      const res = await fetch(
+        `${ADMIN_CONFIG.apiUrl}/invoices/${inv.id}/payments/${paymentId}/receipt`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+      if (!res.ok) throw new Error("Failed to download payment receipt.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `REC-${inv.invoiceNumber}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      if (viewTarget?.id === inv.id) await openView(inv);
+    } catch (err: any) {
+      showToast(err?.message || "Could not download receipt.", "error");
+    }
+  };
+
+  const handleSendReminder = async (inv: ManualInvoice) => {
+    if (!inv.customerEmail) {
+      const msg = "This invoice has no customer email address.";
+      if (viewTarget?.id === inv.id) setViewEmailError(msg);
+      else setPageBannerError(msg);
+      return;
+    }
+    try {
+      setSendingEmailId(inv.id);
+      setViewEmailError("");
+      setPageBannerError("");
+      const res = await adminApi.post<{ sent?: boolean; status?: string; message?: string }>(
+        `/invoices/${inv.id}/reminder`,
+        {}
+      );
+      if (res?.sent === false || res?.status === "failed") {
+        const friendly =
+          res?.message ||
+          "We couldn't send the email. Download the PDF and send it manually, or try again later.";
+        if (viewTarget?.id === inv.id) setViewEmailError(friendly);
+        else setPageBannerError(friendly);
+        showToast(friendly, "error");
+        return;
+      }
+      showToast(res?.message || `Balance reminder sent for ${inv.invoiceNumber}.`);
+      await fetchAll();
+      if (viewTarget?.id === inv.id) await openView(inv);
+    } catch (err: any) {
+      const friendly =
+        err?.message ||
+        "We couldn't send the email. Download the PDF and send it manually, or try again later.";
+      if (viewTarget?.id === inv.id) setViewEmailError(friendly);
+      else setPageBannerError(friendly);
+      showToast(friendly, "error");
+    } finally {
+      setSendingEmailId(null);
+    }
+  };
+
   const handleSendEmail = async (inv: ManualInvoice) => {
     if (!inv.customerEmail) {
       const msg = "This invoice has no customer email address.";
@@ -756,6 +841,56 @@ export default function InvoicesPage() {
           </div>
         )}
 
+        {/* SUMMARY BAR */}
+        {(summaryByCurrency.length > 0 || overdueCount > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {summaryByCurrency.map((s) => (
+              <div
+                key={s.currency}
+                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5 shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    {s.currency} Summary
+                  </span>
+                  {s.overdueCount > 0 && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                      {s.overdueCount} overdue
+                    </span>
+                  )}
+                </div>
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-500">Total Invoiced</span>
+                  <span className="font-bold text-slate-900">
+                    {fmtMoney(s.currency, s.totalInvoiced)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-500">Total Received</span>
+                  <span className="font-bold text-emerald-700">
+                    {fmtMoney(s.currency, s.totalReceived)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-xs pt-1 border-t border-slate-100">
+                  <span className="text-slate-600 font-semibold">Outstanding</span>
+                  <span className="font-bold text-[#F4740D]">
+                    {fmtMoney(s.currency, s.totalOutstanding)}
+                  </span>
+                </div>
+              </div>
+            ))}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between shadow-xs">
+              <span className="text-[11px] font-bold uppercase text-slate-400">
+                Overdue Invoices
+              </span>
+              <div className="text-2xl font-bold text-rose-600 mt-1">{overdueCount}</div>
+              <span className="text-[11px] text-slate-500">
+                Past due date with remaining balance
+              </span>
+            </div>
+          </div>
+        )}
+
         <div className="bg-white rounded-3xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
@@ -773,11 +908,12 @@ export default function InvoicesPage() {
             className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
             <option value="ALL">All Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="SENT">Sent</option>
+            <option value="UNPAID">Unpaid</option>
             <option value="PART_PAID">Part-paid</option>
             <option value="PAID">Paid</option>
             <option value="OVERDUE">Overdue</option>
+            <option value="DRAFT">Draft</option>
+            <option value="SENT">Sent</option>
             <option value="VOID">Void</option>
           </select>
         </div>
@@ -792,12 +928,12 @@ export default function InvoicesPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                    <th className="py-3 px-4">Invoice #</th>
+                    <th className="py-3 px-4">Invoice no.</th>
                     <th className="py-3 px-4">Customer</th>
-                    <th className="py-3 px-4">Partner / PNR</th>
-                    <th className="py-3 px-4">Due Date</th>
                     <th className="py-3 px-4">Total</th>
-                    <th className="py-3 px-4">Balance Due</th>
+                    <th className="py-3 px-4">Paid</th>
+                    <th className="py-3 px-4">Balance</th>
+                    <th className="py-3 px-4">Due date</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -805,29 +941,41 @@ export default function InvoicesPage() {
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {invoices.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-bold text-[#0A0060]">{inv.invoiceNumber}</td>
+                      <td className="py-3 px-4 font-bold text-[#0A0060]">
+                        <div>{inv.invoiceNumber}</div>
+                        {inv.partnerName && (
+                          <div className="text-[10px] font-normal text-slate-400">
+                            {inv.partnerName}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 px-4">
                         <div className="font-semibold text-slate-900">{inv.customerName}</div>
                         <div className="text-[11px] text-slate-400">
                           {inv.customerEmail || "No email"}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600">
-                        <div>{inv.partnerName || "—"}</div>
-                        {inv.bookingReference && (
-                          <div className="text-[11px] font-mono text-slate-400">
-                            PNR: {inv.bookingReference}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-slate-600">
-                        {new Date(inv.dueDate).toLocaleDateString("en-GB")}
-                      </td>
                       <td className="py-3 px-4 font-bold text-slate-900">
                         {fmtMoney(inv.currency, inv.total)}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-700">
-                        {fmtMoney(inv.currency, inv.balanceDue)}
+                      <td className="py-3 px-4 font-semibold text-emerald-700">
+                        {fmtMoney(inv.currency, inv.amountPaid)}
+                      </td>
+                      <td
+                        className={`py-3 px-4 font-bold ${
+                          inv.balanceDue <= 0
+                            ? "text-emerald-700"
+                            : inv.status === "OVERDUE"
+                            ? "text-rose-600"
+                            : "text-[#F4740D]"
+                        }`}
+                      >
+                        {inv.balanceDue <= 0 && inv.status !== "VOID"
+                          ? "Fully paid"
+                          : fmtMoney(inv.currency, inv.balanceDue)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600">
+                        {new Date(inv.dueDate).toLocaleDateString("en-GB")}
                       </td>
                       <td className="py-3 px-4">
                         <span
@@ -1601,9 +1749,9 @@ export default function InvoicesPage() {
               <div className="bg-[#0A0060] text-white p-5 sm:p-6 rounded-t-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <img
-                    src="/icon.png"
+                    src="/logo.jpeg"
                     alt="Dellics Travels"
-                    className="size-11 rounded-xl bg-white p-1 object-contain shrink-0"
+                    className="size-12 rounded-xl bg-white p-1 object-contain shrink-0"
                   />
                   <div>
                     <h3 className="text-lg font-bold tracking-tight">DELLICS TRAVELS</h3>
@@ -1755,30 +1903,9 @@ export default function InvoicesPage() {
                   </table>
                 </div>
 
-                {/* Totals + Payment History */}
+                {/* Totals */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-3">
-                    {viewTarget.payments.length > 0 && (
-                      <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-3.5 space-y-2">
-                        <h4 className="font-bold text-emerald-900">Payment History</h4>
-                        {viewTarget.payments.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex justify-between text-[11px] text-emerald-800 border-b border-emerald-100 pb-1 last:border-0"
-                          >
-                            <span>
-                              {new Date(p.paidAt).toLocaleDateString("en-GB")} · {p.method}
-                              {p.reference ? ` (${p.reference})` : ""}
-                              {p.recordedBy ? ` · by ${p.recordedBy}` : ""}
-                            </span>
-                            <span className="font-bold">
-                              {fmtMoney(viewTarget.currency, p.amount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
                     {viewTarget.notes && (
                       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
                         <span className="font-bold text-slate-700 block mb-1">Notes</span>
@@ -1819,18 +1946,164 @@ export default function InvoicesPage() {
                       <span>Total</span>
                       <span>{fmtMoney(viewTarget.currency, viewTarget.total)}</span>
                     </div>
-                    <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>Amount Paid</span>
-                      <span>{fmtMoney(viewTarget.currency, viewTarget.amountPaid)}</span>
-                    </div>
-                    <div className="flex justify-between bg-[#F4740D]/10 border border-[#F4740D]/30 rounded-xl px-3 py-2 text-sm font-bold text-[#0A0060]">
-                      <span>Balance Due</span>
-                      <span className="text-[#F4740D]">
-                        {fmtMoney(viewTarget.currency, viewTarget.balanceDue)}
-                      </span>
-                    </div>
                   </div>
                 </div>
+
+                {/* Boxed PAYMENT SUMMARY section */}
+                {(() => {
+                  const pct =
+                    viewTarget.percentPaid ??
+                    (viewTarget.total > 0
+                      ? Math.min(
+                          100,
+                          Math.round((viewTarget.amountPaid / viewTarget.total) * 100)
+                        )
+                      : 0);
+                  const isPaidFull =
+                    viewTarget.balanceDue <= 0 && viewTarget.status !== "VOID";
+                  const isOverdue = viewTarget.status === "OVERDUE";
+                  const dueDateStr = new Date(viewTarget.dueDate).toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  });
+                  const statementDateStr = new Date().toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  });
+
+                  return (
+                    <div className="bg-slate-50 border border-slate-300 rounded-2xl p-4 space-y-3.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                        <h4 className="font-bold text-[#0A0060] text-sm">Payment Summary</h4>
+                        <span className="text-[11px] text-slate-500">
+                          Statement as of {statementDateStr}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="bg-white rounded-xl p-3 border border-slate-200">
+                          <span className="text-[11px] text-slate-500 block">Total amount due</span>
+                          <span className="text-sm font-bold text-slate-900">
+                            {fmtMoney(viewTarget.currency, viewTarget.total)}
+                          </span>
+                        </div>
+                        <div className="bg-white rounded-xl p-3 border border-slate-200">
+                          <span className="text-[11px] text-slate-500 block">
+                            Amount paid so far
+                          </span>
+                          <span className="text-sm font-bold text-emerald-700">
+                            {fmtMoney(viewTarget.currency, viewTarget.amountPaid)}
+                          </span>
+                        </div>
+                        <div
+                          className={`bg-white rounded-xl p-3 border ${
+                            isPaidFull
+                              ? "border-emerald-300 bg-emerald-50/40"
+                              : isOverdue
+                              ? "border-rose-300 bg-rose-50/40"
+                              : "border-[#F4740D]/40 bg-[#F4740D]/5"
+                          }`}
+                        >
+                          <span className="text-[11px] text-slate-500 block">
+                            Balance remaining
+                          </span>
+                          <span
+                            className={`text-base font-bold ${
+                              isPaidFull
+                                ? "text-emerald-700"
+                                : isOverdue
+                                ? "text-rose-600"
+                                : "text-[#F4740D]"
+                            }`}
+                          >
+                            {isPaidFull
+                              ? "Fully paid"
+                              : fmtMoney(viewTarget.currency, viewTarget.balanceDue)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[11px] font-semibold">
+                          <span className="text-slate-600">Payment progress</span>
+                          <span className={isPaidFull ? "text-emerald-700" : "text-[#0A0060]"}>
+                            {pct}% paid
+                          </span>
+                        </div>
+                        <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full transition-all ${
+                              isPaidFull ? "bg-emerald-600" : "bg-[#0A0060]"
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {viewTarget.balanceDue > 0 && viewTarget.status !== "VOID" && (
+                        <div
+                          className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
+                            isOverdue
+                              ? "bg-rose-50 border-rose-200 text-rose-700"
+                              : "bg-amber-50 border-amber-200 text-amber-800"
+                          }`}
+                        >
+                          Due date: {dueDateStr} — Please pay the balance of{" "}
+                          {fmtMoney(viewTarget.currency, viewTarget.balanceDue)} by {dueDateStr}.
+                        </div>
+                      )}
+
+                      {viewTarget.payments.length > 0 && (
+                        <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
+                          <table className="w-full text-left border-collapse text-[11px]">
+                            <thead>
+                              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                                <th className="py-2 px-3">Date</th>
+                                <th className="py-2 px-3 text-right">Amount</th>
+                                <th className="py-2 px-3">Method</th>
+                                <th className="py-2 px-3">Reference</th>
+                                <th className="py-2 px-3 text-right">Balance After</th>
+                                <th className="py-2 px-3 text-right">Receipt</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {[...viewTarget.payments].reverse().map((p) => (
+                                <tr key={p.id}>
+                                  <td className="py-2 px-3">
+                                    {new Date(p.paidAt).toLocaleDateString("en-GB")}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-bold text-emerald-700">
+                                    {fmtMoney(viewTarget.currency, p.amount)}
+                                  </td>
+                                  <td className="py-2 px-3">{p.method.replace("_", " ")}</td>
+                                  <td className="py-2 px-3 text-slate-500">
+                                    {p.reference || "—"}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-bold text-slate-900">
+                                    {fmtMoney(viewTarget.currency, p.balanceAfter ?? 0)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadReceipt(viewTarget, p.id)}
+                                      className="inline-flex items-center gap-1 text-[#0A0060] font-bold hover:underline"
+                                    >
+                                      <Download className="size-3" />
+                                      <span>Download receipt</span>
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Activity History */}
                 {viewTarget.activity && viewTarget.activity.length > 0 && (
@@ -1882,17 +2155,30 @@ export default function InvoicesPage() {
                     </button>
                   )}
                   {canEmail && viewTarget.status !== "VOID" && (
-                    <button
-                      type="button"
-                      disabled={!viewTarget.customerEmail || sendingEmailId === viewTarget.id}
-                      onClick={() => handleSendEmail(viewTarget)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white font-bold disabled:opacity-40"
-                    >
-                      <Mail className="size-3.5" />
-                      <span>
-                        {sendingEmailId === viewTarget.id ? "Sending..." : "Email Invoice"}
-                      </span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={!viewTarget.customerEmail || sendingEmailId === viewTarget.id}
+                        onClick={() => handleSendEmail(viewTarget)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white font-bold disabled:opacity-40"
+                      >
+                        <Mail className="size-3.5" />
+                        <span>
+                          {sendingEmailId === viewTarget.id ? "Sending..." : "Email Invoice"}
+                        </span>
+                      </button>
+                      {viewTarget.balanceDue > 0 && (
+                        <button
+                          type="button"
+                          disabled={!viewTarget.customerEmail || sendingEmailId === viewTarget.id}
+                          onClick={() => handleSendReminder(viewTarget)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F4740D] hover:bg-[#d96208] text-white font-bold disabled:opacity-40"
+                        >
+                          <Mail className="size-3.5" />
+                          <span>Send balance reminder</span>
+                        </button>
+                      )}
+                    </>
                   )}
                   {canRecordPayment &&
                     viewTarget.status !== "VOID" &&
