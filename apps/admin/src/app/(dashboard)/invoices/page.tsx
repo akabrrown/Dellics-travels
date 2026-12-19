@@ -24,6 +24,7 @@ import { ADMIN_CONFIG } from "@/lib/config";
 import { getAdminSession } from "@/lib/auth";
 import { useRole } from "@/lib/roles";
 import { RoleGuard } from "@/components/role-guard";
+import { StandaloneReceiptsPanel } from "@/components/standalone-receipts-panel";
 
 interface InvoiceItem {
   id?: string;
@@ -209,6 +210,9 @@ export default function InvoicesPage() {
   const canVoid = checkPermission("invoices.void");
   const canDeleteDraft = checkPermission("invoices.delete_draft");
   const canManagePartners = checkPermission("partners.manage");
+
+  const [activeTab, setActiveTab] = useState<"INVOICES" | "RECEIPTS">("INVOICES");
+  const [receiptCreateSignal, setReceiptCreateSignal] = useState(0);
 
   const [invoices, setInvoices] = useState<ManualInvoice[]>([]);
   const [summaryByCurrency, setSummaryByCurrency] = useState<CurrencySummary[]>([]);
@@ -813,17 +817,66 @@ export default function InvoicesPage() {
               Create travel partner invoices (Amadeus, airlines, hotels, visas), record payments, download PDFs, and email customers.
             </p>
           </div>
-          {canManage && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold shadow-sm transition-colors"
-            >
-              <Plus className="size-4" />
-              <span>Create Invoice</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {(canRecordPayment || canManage) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("RECEIPTS");
+                  setReceiptCreateSignal((n) => n + 1);
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                <Plus className="size-4" />
+                <span>New receipt</span>
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("INVOICES");
+                  openCreate();
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                <Plus className="size-4" />
+                <span>Create Invoice</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Mode Switch: Invoices vs Standalone Receipts */}
+        <div className="inline-flex rounded-full bg-slate-100 p-1 border border-slate-200">
+          <button
+            type="button"
+            onClick={() => setActiveTab("INVOICES")}
+            className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+              activeTab === "INVOICES"
+                ? "bg-[#0A0060] text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Invoices
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("RECEIPTS")}
+            className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+              activeTab === "RECEIPTS"
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Standalone Receipts
+          </button>
+        </div>
+
+        {activeTab === "RECEIPTS" ? (
+          <StandaloneReceiptsPanel createSignal={receiptCreateSignal} />
+        ) : (
+          <>
 
         {pageBannerError && (
           <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 flex items-center justify-between gap-3">
@@ -2352,6 +2405,8 @@ export default function InvoicesPage() {
               </div>
             </form>
           </div>
+        )}
+          </>
         )}
       </div>
     </RoleGuard>

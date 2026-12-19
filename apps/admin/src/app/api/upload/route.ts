@@ -39,9 +39,20 @@ export async function POST(req: NextRequest) {
     const perms = (me?.user?.permissions || {}) as Record<string, boolean>;
     const scope = req.nextUrl.searchParams.get("scope") || "";
 
+const FINANCE_ALLOWED_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "application/pdf",
+]);
+
     const allowed =
       scope === "partners"
         ? Boolean(perms["partners.manage"])
+        : scope === "finance"
+        ? Boolean(perms["finance.manage"])
+        : scope === "receipts"
+        ? Boolean(perms["invoices.manage"] || perms["invoices.record_payment"])
         : Boolean(
             perms["partners.manage"] ||
               perms["content.create"] ||
@@ -72,6 +83,19 @@ export async function POST(req: NextRequest) {
       if (file.size > 2 * 1024 * 1024) {
         return NextResponse.json(
           { error: "Logo file size must be 2 MB or less." },
+          { status: 400 }
+        );
+      }
+    } else if (scope === "finance" || scope === "receipts") {
+      if (!FINANCE_ALLOWED_TYPES.has(file.type)) {
+        return NextResponse.json(
+          { error: "Attachment must be PDF, PNG, JPG, or WEBP." },
+          { status: 400 }
+        );
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: "Attachment file size must be 5 MB or less." },
           { status: 400 }
         );
       }

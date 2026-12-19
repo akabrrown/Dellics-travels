@@ -115,6 +115,7 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'dashboard.view': true,
       'bookings.view': true,
       'finance.view': true,
+      'finance.manage': true,
       'finance.export': true,
       'refunds.view': true,
       'refunds.approve': true,

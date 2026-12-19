@@ -918,8 +918,9 @@ model Partner {
   show_on_website Boolean         @default(false)
   is_active       Boolean         @default(true)
   created_at      DateTime        @default(now())
-  updated_at      DateTime        @updatedAt
+  updated_at      DateTime            @updatedAt
   invoices        ManualInvoice[]
+  receipts        StandaloneReceipt[]
 
   @@index([is_active])
   @@map("partners")
@@ -999,6 +1000,92 @@ model ManualInvoicePayment {
 
   @@index([invoice_id])
   @@map("manual_invoice_payments")
+}
+
+model StandaloneReceipt {
+  id                String                  @id @default(uuid())
+  receipt_number    String                  @unique
+  status            String                  @default("PAID")
+  receipt_date      DateTime                @default(now())
+  customer_id       String?
+  customer_name     String
+  customer_email    String?
+  customer_phone    String?
+  customer_address  String?
+  partner_id        String?
+  partner           Partner?                @relation(fields: [partner_id], references: [id], onDelete: SetNull)
+  partner_name      String?
+  booking_reference String?
+  ticket_numbers    String[]                @default([])
+  currency          String                  @default("GHS")
+  subtotal          Decimal                 @default(0) @db.Decimal(12, 2)
+  discount_amount   Decimal                 @default(0) @db.Decimal(12, 2)
+  tax_lines         Json                    @default("[]")
+  tax_total         Decimal                 @default(0) @db.Decimal(12, 2)
+  amount_paid       Decimal                 @default(0) @db.Decimal(12, 2)
+  payment_method    String                  @default("BANK_TRANSFER")
+  payment_reference String?
+  notes             String?
+  attachments       Json                    @default("[]")
+  source            String                  @default("MANUAL")
+  created_by        String?
+  void_reason       String?
+  voided_at         DateTime?
+  sent_at           DateTime?
+  created_at        DateTime                @default(now())
+  updated_at        DateTime                @updatedAt
+  items             StandaloneReceiptItem[]
+
+  @@index([status])
+  @@index([receipt_date(sort: Desc)])
+  @@map("standalone_receipts")
+}
+
+model StandaloneReceiptItem {
+  id             String            @id @default(uuid())
+  receipt_id     String
+  receipt        StandaloneReceipt @relation(fields: [receipt_id], references: [id], onDelete: Cascade)
+  item_type      String            @default("FLIGHT")
+  description    String
+  passenger_name String?
+  quantity       Int               @default(1)
+  unit_price     Decimal           @default(0) @db.Decimal(12, 2)
+  line_total     Decimal           @default(0) @db.Decimal(12, 2)
+  airline        String?
+  route          String?
+  travel_date    String?
+  ticket_number  String?
+  sort_order     Int               @default(0)
+
+  @@index([receipt_id])
+  @@map("standalone_receipt_items")
+}
+
+model FinanceEntry {
+  id              String    @id @default(uuid())
+  entry_type      String
+  category        String
+  description     String
+  vendor_or_payer String?
+  amount          Decimal   @db.Decimal(12, 2)
+  currency        String    @default("GHS")
+  method          String    @default("BANK_TRANSFER")
+  reference       String?
+  entry_date      DateTime  @default(now())
+  notes           String?
+  attachments     Json      @default("[]")
+  status          String    @default("ACTIVE")
+  void_reason     String?
+  voided_at       DateTime?
+  source          String    @default("MANUAL")
+  created_by      String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  @@index([entry_type])
+  @@index([entry_date(sort: Desc)])
+  @@index([status])
+  @@map("finance_entries")
 }
 
 

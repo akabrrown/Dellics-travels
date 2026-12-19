@@ -17,8 +17,9 @@
   { "key": "support.reply", "label": "Respond to Inquiries", "category": "Operations & Support", "description": "Send official customer responses and quotes." },
   { "key": "reviews.manage", "label": "Moderate Reviews", "category": "Operations & Support", "description": "Approve, feature, or reject client testimonials." },
 
-  { "key": "finance.view", "label": "View Finance & Reconciliation", "category": "Finance & System", "description": "Inspect Paystack transactions, settlement ledger, and gross revenue." },
-  { "key": "finance.export", "label": "Export Financial Reports", "category": "Finance & System", "description": "Download CSV audit reports and tax statements." },
+  { "key": "finance.view", "label": "View Finance & Reconciliation", "category": "Finance & System", "description": "Inspect Paystack transactions, settlement ledger, and monthly financial reports." },
+  { "key": "finance.manage", "label": "Manage Finance & Expenses", "category": "Finance & System", "description": "Add, edit, and void manual income and expense entries with receipts." },
+  { "key": "finance.export", "label": "Export Financial Reports", "category": "Finance & System", "description": "Download CSV audit reports and monthly accounting exports." },
   { "key": "refunds.view", "label": "View Refund Queue", "category": "Finance & System", "description": "Read pending refund requests." },
   { "key": "refunds.approve", "label": "Approve Refunds", "category": "Finance & System", "description": "Trigger Paystack merchant refund settlements." },
   { "key": "health.view", "label": "View Supplier Health", "category": "Finance & System", "description": "Monitor live latency of GDS, RateHawk, Airalo, and Paystack." },
