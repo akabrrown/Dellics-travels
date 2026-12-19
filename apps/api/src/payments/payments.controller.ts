@@ -8,14 +8,20 @@ import {
   Req,
   Headers,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
+import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import type { Request } from 'express';
 
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('finance.view')
   @Get('admin/transactions')
   async getAdminTransactions(
     @Query('status') status?: string,
@@ -27,6 +33,8 @@ export class PaymentsController {
     });
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('finance.view')
   @Get('stats')
   async getPaymentStats() {
     return this.paymentsService.getPaymentStats();
