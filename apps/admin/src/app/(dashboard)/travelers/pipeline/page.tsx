@@ -14,13 +14,30 @@ import {
   Calendar,
   User,
   CheckCircle2,
+  Plus,
+  UserPlus,
+  Ban,
+  X,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
 
 interface PipelineLead {
   id: string;
   stage: string;
   source: string;
+  source_channel?: string | null;
+  source_type?: string | null;
+  created_by_name?: string | null;
+  contact_name?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  interest?: string | null;
+  attachments?: PrivateAttachmentMeta[];
   estimated_value: number | null;
   currency: string;
   notes: string | null;
@@ -81,10 +98,45 @@ function daysInStage(createdAt: string) {
 }
 
 export default function LeadPipelineBoardPage() {
+  const { checkPermission } = useRole();
+  const canManage = checkPermission("travelers.manage");
   const [pipeline, setPipeline] = useState<Record<string, PipelineLead[]>>(EMPTY_PIPELINE);
   const [loading, setLoading] = useState(false);
   const [sourceFilter, setSourceFilter] = useState("ALL");
   const [agentFilter, setAgentFilter] = useState("ALL");
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [leadName, setLeadName] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadInterest, setLeadInterest] = useState("flight");
+  const [leadSource, setLeadSource] = useState("WALK_IN");
+  const [leadChannel, setLeadChannel] = useState("Walk-in");
+  const [leadValue, setLeadValue] = useState("");
+  const [leadCurrency, setLeadCurrency] = useState("GHS");
+  const [leadFollowup, setLeadFollowup] = useState("");
+  const [leadAgent, setLeadAgent] = useState("");
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadAttachments, setLeadAttachments] = useState<PrivateAttachmentMeta[]>([]);
+  const [leadSaving, setLeadSaving] = useState(false);
+
+  const [convertTarget, setConvertTarget] = useState<PipelineLead | null>(null);
+  const [convertEmail, setConvertEmail] = useState("");
+  const [converting, setConverting] = useState(false);
+
+  const [voidTarget, setVoidTarget] = useState<PipelineLead | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidSaving, setVoidSaving] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("addLead") === "1") {
+      setLeadName(sp.get("name") || "");
+      setLeadPhone(sp.get("phone") || "");
+      setAddOpen(true);
+    }
+  }, []);
 
   const fetchPipeline = async () => {
     try {
@@ -144,7 +196,17 @@ export default function LeadPipelineBoardPage() {
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900">Lead Pipeline</h1>
           <p className="text-xs text-slate-500 mt-0.5">Manage inquiries from search to conversion</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#0A0060] rounded-xl hover:bg-[#120088] transition-colors"
+            >
+              <Plus className="size-3.5" />
+              Add lead
+            </button>
+          )}
           <select
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
@@ -212,6 +274,10 @@ export default function LeadPipelineBoardPage() {
                 <div className="space-y-2">
                   {leads.map((lead) => {
                     const days = daysInStage(lead.created_at);
+                    const isManual = lead.source_type === "MANUAL";
+                    const sourceLabel = isManual
+                      ? `Manual — added by ${lead.created_by_name || "Staff"}`
+                      : "Website";
                     return (
                       <div key={lead.id} className="bg-white rounded-lg p-3 border border-slate-100/80 shadow-xs hover:shadow-sm transition-all">
                         <div className="flex items-start justify-between mb-1.5">
@@ -219,17 +285,24 @@ export default function LeadPipelineBoardPage() {
                             href={lead.user ? `/travelers/${lead.user.id}` : "#"}
                             className="text-[11px] font-bold text-slate-800 hover:text-slate-900 transition-colors truncate"
                           >
-                            {lead.user?.name || lead.inquiry?.name || "-"}
+                            {lead.contact_name || lead.user?.name || lead.inquiry?.name || "-"}
                           </Link>
                         </div>
                         <p className="text-[10px] text-slate-500 line-clamp-2 mb-2">{lead.notes || "No notes"}</p>
 
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
                           <span className="text-[9px] font-semibold text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded">
-                            {SOURCE_LABELS[lead.source] || lead.source}
+                            {SOURCE_LABELS[lead.source] || lead.source_channel || lead.source}
+                          </span>
+                          <span
+                            className={`text-[9px] font-medium px-1.5 py-0.5 rounded ${
+                              isManual ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-blue-700"
+                            }`}
+                          >
+                            {sourceLabel}
                           </span>
                           {lead.estimated_value && (
-                            <span className="text-[10px] font-bold text-emerald-600">₵{Number(lead.estimated_value).toLocaleString()}</span>
+                            <span className="text-[10px] font-bold text-emerald-600">{lead.currency} {Number(lead.estimated_value).toLocaleString()}</span>
                           )}
                         </div>
 
@@ -278,6 +351,35 @@ export default function LeadPipelineBoardPage() {
                             </button>
                           </div>
                         )}
+                        {canManage && (
+                          <div className="flex items-center gap-1 mt-2 pt-2 border-t border-slate-50">
+                            {!lead.user?.id && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const existingEmail = lead.contact_email || lead.inquiry?.email || "";
+                                  setConvertTarget(lead);
+                                  setConvertEmail(existingEmail);
+                                }}
+                                className="flex-1 inline-flex items-center justify-center gap-1 text-[9px] font-bold text-[#0A0060] bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded"
+                              >
+                                <UserPlus className="size-2.5" />
+                                Convert to customer
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoidTarget(lead);
+                                setVoidReason("");
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                              title="Void lead"
+                            >
+                              <Ban className="size-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -290,6 +392,213 @@ export default function LeadPipelineBoardPage() {
           })}
         </div>
       </div>
+
+      {/* Add Lead Modal */}
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold text-[#0A0060]">Add Lead Manually</h2>
+              <button type="button" onClick={() => setAddOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-5 text-slate-500" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!leadName.trim()) return;
+                try {
+                  setLeadSaving(true);
+                  await adminApi.post("/crm/pipeline", {
+                    contactName: leadName.trim(),
+                    contactPhone: leadPhone.trim() || undefined,
+                    contactEmail: leadEmail.trim() || undefined,
+                    interest: leadInterest,
+                    source: leadSource,
+                    sourceChannel: leadChannel.trim() || undefined,
+                    estimatedValue: leadValue ? Number(leadValue) : undefined,
+                    currency: leadCurrency,
+                    nextFollowup: leadFollowup || undefined,
+                    assignedAgent: leadAgent.trim() || undefined,
+                    notes: leadNotes.trim() || undefined,
+                    attachments: leadAttachments,
+                  });
+                  setAddOpen(false);
+                  setLeadName("");
+                  setLeadPhone("");
+                  setLeadEmail("");
+                  setLeadValue("");
+                  setLeadNotes("");
+                  setLeadAttachments([]);
+                  await fetchPipeline();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to add lead.");
+                } finally {
+                  setLeadSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Lead Name *</label>
+                  <input type="text" required value={leadName} onChange={(e) => setLeadName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input type="text" value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email (Optional)</label>
+                  <input type="email" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Interest</label>
+                  <select value={leadInterest} onChange={(e) => setLeadInterest(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="flight">Flight</option>
+                    <option value="hotel">Hotel</option>
+                    <option value="tour">Tour</option>
+                    <option value="visa">Visa</option>
+                    <option value="study abroad">Study Abroad</option>
+                    <option value="eSIM">eSIM</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Source Channel</label>
+                  <select
+                    value={leadSource}
+                    onChange={(e) => {
+                      setLeadSource(e.target.value);
+                      setLeadChannel(e.target.options[e.target.selectedIndex].text);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white"
+                  >
+                    <option value="WALK_IN">Walk-in</option>
+                    <option value="PHONE_CALL">Phone Call</option>
+                    <option value="WHATSAPP">WhatsApp</option>
+                    <option value="SOCIAL_MEDIA">Social Media</option>
+                    <option value="REFERRAL">Referral</option>
+                    <option value="MANUAL_ADMIN">Other Manual</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Estimated Value ({leadCurrency})</label>
+                  <div className="flex gap-1.5">
+                    <select value={leadCurrency} onChange={(e) => setLeadCurrency(e.target.value)} className="rounded-xl border border-slate-200 px-2 py-2 bg-white">
+                      {["GHS", "USD", "GBP", "EUR"].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <input type="number" min="0" step="0.01" value={leadValue} onChange={(e) => setLeadValue(e.target.value)} className="flex-1 rounded-xl border border-slate-200 px-3 py-2" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Follow-up Date</label>
+                  <input type="date" value={leadFollowup} onChange={(e) => setLeadFollowup(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Assigned Staff</label>
+                  <input type="text" value={leadAgent} onChange={(e) => setLeadAgent(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
+                <textarea rows={2} value={leadNotes} onChange={(e) => setLeadNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <PrivateAttachmentsField entityType="LEAD" value={leadAttachments} onChange={setLeadAttachments} />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={leadSaving} className="rounded-xl bg-[#0A0060] px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {leadSaving ? "Saving..." : "Save Lead"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Convert to Customer Modal */}
+      {convertTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-[#0A0060]">
+              Convert Lead to CRM Customer
+            </h3>
+            <p className="text-slate-600">
+              An email address is required to create or link a customer record in CRM for{" "}
+              <strong>{convertTarget.contact_name || convertTarget.inquiry?.name}</strong>.
+            </p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!convertEmail.trim()) return;
+                try {
+                  setConverting(true);
+                  await adminApi.post(`/crm/pipeline/${convertTarget.id}/convert`, {
+                    email: convertEmail.trim(),
+                  });
+                  setConvertTarget(null);
+                  await fetchPipeline();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to convert lead.");
+                } finally {
+                  setConverting(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="email"
+                required
+                value={convertEmail}
+                onChange={(e) => setConvertEmail(e.target.value)}
+                placeholder="customer@example.com *"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setConvertTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={converting} className="rounded-xl bg-[#0A0060] px-4 py-2 font-bold text-white">
+                  {converting ? "Converting..." : "Convert & Link Customer"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Void Lead Modal */}
+      {voidTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-slate-900">Void Lead</h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!voidReason.trim()) return;
+                try {
+                  setVoidSaving(true);
+                  await adminApi.post(`/crm/pipeline/${voidTarget.id}/void`, { reason: voidReason.trim() });
+                  setVoidTarget(null);
+                  setVoidReason("");
+                  await fetchPipeline();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to void lead.");
+                } finally {
+                  setVoidSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input type="text" required value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="Reason for voiding *" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setVoidTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={voidSaving} className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white">
+                  {voidSaving ? "Voiding..." : "Confirm Void"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

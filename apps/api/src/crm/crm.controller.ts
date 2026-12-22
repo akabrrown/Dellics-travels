@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { CrmService } from './crm.service';
@@ -19,30 +20,75 @@ export class CrmController {
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('travelers.view')
+  @Get('customers/check-duplicate')
+  async checkDuplicateCustomer(
+    @Query('email') email?: string,
+    @Query('phone') phone?: string,
+  ) {
+    return this.crmService.checkDuplicateCustomer(email, phone);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Post('customers')
+  async createManualCustomer(@Body() body: any, @Req() req: any) {
+    return this.crmService.createManualCustomer(body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Patch('customers/:id')
+  async updateManualCustomer(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: any,
+  ) {
+    return this.crmService.updateManualCustomer(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Post('customers/:id/void')
+  async voidCustomer(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Req() req: any,
+  ) {
+    return this.crmService.voidCustomer(id, body.reason, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.view')
   @Get('customers')
   async getCustomers(
     @Query('search') search?: string,
     @Query('segment') segment?: string,
     @Query('tier') tier?: string,
     @Query('source') source?: string,
+    @Query('includeVoid') includeVoid?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Req() req?: any,
   ) {
-    return this.crmService.getCustomers({
-      search,
-      segment,
-      tier,
-      source,
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 50,
-    });
+    return this.crmService.getCustomers(
+      {
+        search,
+        segment,
+        tier,
+        source,
+        includeVoid,
+        page: page ? parseInt(page, 10) : 1,
+        limit: limit ? parseInt(limit, 10) : 50,
+      },
+      req?.user,
+    );
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('travelers.view')
   @Get('customers/:id')
-  async getCustomerById(@Param('id') id: string) {
-    const customer = await this.crmService.getCustomerById(id);
+  async getCustomerById(@Param('id') id: string, @Req() req: any) {
+    const customer = await this.crmService.getCustomerById(id, req.user);
     if (!customer) {
       return { statusCode: 404, message: 'Customer not found' };
     }
@@ -87,8 +133,49 @@ export class CrmController {
     @Query('source') source?: string,
     @Query('agent') agent?: string,
     @Query('stage') stage?: string,
+    @Query('includeVoid') includeVoid?: string,
   ) {
-    return this.crmService.getPipeline({ source, agent, stage });
+    return this.crmService.getPipeline({ source, agent, stage, includeVoid });
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Post('pipeline')
+  async createManualLead(@Body() body: any, @Req() req: any) {
+    return this.crmService.createManualLead(body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Patch('pipeline/:id/details')
+  async updateManualLead(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: any,
+  ) {
+    return this.crmService.updateManualLead(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Post('pipeline/:id/void')
+  async voidLead(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Req() req: any,
+  ) {
+    return this.crmService.voidLead(id, body.reason, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.manage')
+  @Post('pipeline/:id/convert')
+  async convertLeadToCustomer(
+    @Param('id') id: string,
+    @Body() body: { email?: string; name?: string; phone?: string },
+    @Req() req: any,
+  ) {
+    return this.crmService.convertLeadToCustomer(id, body, req.user);
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)

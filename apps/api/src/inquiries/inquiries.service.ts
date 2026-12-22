@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { RolesService } from '../roles/roles.service';
 import { ZohoService } from '../zoho/zoho.service';
 import { CreateInquiryDto } from './dto/create-inquiry.dto';
 
@@ -14,6 +15,7 @@ export class InquiriesService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly zohoService: ZohoService,
+    private readonly rolesService: RolesService,
   ) {}
 
   async create(dto: CreateInquiryDto): Promise<{ received: true }> {
@@ -175,17 +177,128 @@ export class InquiriesService {
     }
   }
 
-  async findAll(kind?: string) {
+  async findAll(kind?: string, includeVoid?: string) {
     const where: any = {};
     if (kind) {
       where.kind = kind.toUpperCase();
     }
+    if (includeVoid !== 'true') {
+      where.inquiry_status = { not: 'VOID' };
+    }
     const items = await this.prisma.inquiry.findMany({
       where,
       orderBy: { created_at: 'desc' },
-      take: 100,
+      take: 200,
     });
-    return { status: 'success', count: items.length, data: items };
+    const mapped = items.map((item) => ({
+      ...item,
+      sourceLabel:
+        item.source === 'MANUAL'
+          ? `Manual — added by ${item.created_by_name || 'Staff'}`
+          : 'Website',
+    }));
+    return { status: 'success', count: mapped.length, data: mapped };
+  }
+
+  async createManual(dto: any, adminUser: any) {
+    if (!dto.name?.trim() || !dto.message?.trim()) {
+      throw new BadRequestException('Customer name and inquiry message are required.');
+    }
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+    const created = await this.prisma.inquiry.create({
+      data: {
+        kind: dto.kind === 'CONTACT' ? 'CONTACT' : 'INQUIRY',
+        user_id: dto.userId || null,
+        name: dto.name.trim(),
+        email: dto.email?.trim().toLowerCase() || '',
+        phone: dto.phone?.trim() || null,
+        channel: dto.channel || 'PHONE',
+        subject: dto.subject?.trim() || null,
+        message: dto.message.trim(),
+        priority: dto.priority || 'NORMAL',
+        assigned_staff: dto.assignedStaff?.trim() || null,
+        inquiry_status: dto.status || 'OPEN',
+        notes: dto.notes?.trim() || null,
+        attachments: Array.isArray(dto.attachments) ? dto.attachments : [],
+        source: 'MANUAL',
+        created_by_name: adminName,
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'INQUIRY_LOGGED_MANUAL',
+      details: {
+        inquiryId: created.id,
+        channel: created.channel,
+        name: created.name,
+      },
+    });
+
+    return {
+      status: 'success',
+      data: {
+        ...created,
+        sourceLabel: `Manual — added by ${adminName}`,
+      },
+    };
+  }
+
+  async updateManual(id: string, dto: any, adminUser: any) {
+    const existing = await this.prisma.inquiry.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException(`Inquiry ${id} not found`);
+    if (existing.inquiry_status === 'VOID') {
+      throw new BadRequestException('Cannot edit a voided inquiry.');
+    }
+
+    const updated = await this.prisma.inquiry.update({
+      where: { id },
+      data: {
+        ...(dto.subject !== undefined ? { subject: dto.subject?.trim() || null } : {}),
+        ...(dto.message !== undefined ? { message: dto.message.trim() } : {}),
+        ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
+        ...(dto.assignedStaff !== undefined
+          ? { assigned_staff: dto.assignedStaff?.trim() || null }
+          : {}),
+        ...(dto.status !== undefined ? { inquiry_status: dto.status } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        ...(dto.attachments !== undefined ? { attachments: dto.attachments } : {}),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'INQUIRY_UPDATED',
+      details: { inquiryId: id, status: updated.inquiry_status },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async voidInquiry(id: string, reason: string, adminUser: any) {
+    if (!reason?.trim()) throw new BadRequestException('Void reason is required.');
+    const existing = await this.prisma.inquiry.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException(`Inquiry ${id} not found`);
+
+    const updated = await this.prisma.inquiry.update({
+      where: { id },
+      data: {
+        inquiry_status: 'VOID',
+        void_reason: reason.trim(),
+        voided_at: new Date(),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'INQUIRY_VOIDED',
+      details: { inquiryId: id, reason: reason.trim() },
+    });
+
+    return { status: 'success', data: updated };
   }
 
   async getStats() {

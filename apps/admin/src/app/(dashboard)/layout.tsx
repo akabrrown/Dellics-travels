@@ -236,6 +236,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         },
         { label: "Customer CRM", href: "/travelers", icon: Users, permission: "travelers.view" },
         { label: "Lead Pipeline", href: "/travelers/pipeline", icon: Target, permission: "travelers.view" },
+        { label: "Visa Pipeline", href: "/travelers/visa-pipeline", icon: FileText, permission: "visa.view" },
       ],
     },
     {

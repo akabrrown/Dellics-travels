@@ -6,16 +6,22 @@ import Link from "next/link";
 import {
   Search,
   Headphones,
-  RefreshCw,
   Clock,
+  RefreshCw,
   Mail,
   Phone,
   MessageSquare,
   Eye,
-  CheckCircle2,
-  Trash2,
+  Plus,
+  Ban,
+  X,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
 
 interface InquiryItem {
   id: string;
@@ -23,6 +29,15 @@ interface InquiryItem {
   name: string;
   email: string;
   phone?: string | null;
+  channel?: string;
+  subject?: string | null;
+  priority?: string;
+  assigned_staff?: string | null;
+  inquiry_status?: string;
+  notes?: string | null;
+  attachments?: PrivateAttachmentMeta[];
+  source?: string;
+  sourceLabel?: string;
   message: string;
   payload?: any;
   created_at: string;
@@ -35,11 +50,30 @@ interface InquiryStats {
 }
 
 export default function SupportQueue() {
+  const { checkPermission } = useRole();
+  const canReply = checkPermission("support.reply");
   const [kindFilter, setKindFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [stats, setStats] = useState<InquiryStats | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const [logOpen, setLogOpen] = useState(false);
+  const [logName, setLogName] = useState("");
+  const [logEmail, setLogEmail] = useState("");
+  const [logPhone, setLogPhone] = useState("");
+  const [logChannel, setLogChannel] = useState("PHONE");
+  const [logSubject, setLogSubject] = useState("");
+  const [logMessage, setLogMessage] = useState("");
+  const [logPriority, setLogPriority] = useState("NORMAL");
+  const [logAssigned, setLogAssigned] = useState("");
+  const [logNotes, setLogNotes] = useState("");
+  const [logAttachments, setLogAttachments] = useState<PrivateAttachmentMeta[]>([]);
+  const [logSaving, setLogSaving] = useState(false);
+
+  const [voidTarget, setVoidTarget] = useState<InquiryItem | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidSaving, setVoidSaving] = useState(false);
 
   const fetchInquiries = async () => {
     try {
@@ -110,6 +144,16 @@ export default function SupportQueue() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {canReply && (
+            <button
+              type="button"
+              onClick={() => setLogOpen(true)}
+              className="px-4 py-2 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Plus className="size-3.5" />
+              <span>Log inquiry</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={fetchInquiries}
@@ -240,17 +284,31 @@ export default function SupportQueue() {
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
-                          item.kind === "INQUIRY"
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-purple-100 text-purple-800"
-                        }`}
-                      >
-                        {item.kind}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
+                            item.kind === "INQUIRY"
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-purple-100 text-purple-800"
+                          }`}
+                        >
+                          {item.channel || item.kind}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-medium text-[10px] ${
+                            item.source === "MANUAL"
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-blue-50 text-blue-700"
+                          }`}
+                        >
+                          {item.sourceLabel || (item.source === "MANUAL" ? "Manual" : "Website")}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 max-w-md">
+                      {item.subject && (
+                        <p className="font-semibold text-slate-900 text-xs mb-0.5">{item.subject}</p>
+                      )}
                       <p className="text-slate-700 font-normal line-clamp-2 leading-relaxed">
                         {item.message}
                       </p>
@@ -267,13 +325,19 @@ export default function SupportQueue() {
                           <Eye className="size-3" />
                           <span>Open Thread</span>
                         </Link>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="p-1.5 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                          title="Delete Ticket"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                        {canReply && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVoidTarget(item);
+                              setVoidReason("");
+                            }}
+                            className="p-1.5 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            title="Void Inquiry"
+                          >
+                            <Ban className="size-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -283,6 +347,145 @@ export default function SupportQueue() {
           </table>
         </div>
       </div>
+
+      {logOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold text-[#0A0060]">Log Manual Inquiry</h2>
+              <button type="button" onClick={() => setLogOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-5 text-slate-500" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!logName.trim() || !logMessage.trim()) return;
+                try {
+                  setLogSaving(true);
+                  await adminApi.post("/inquiries/manual", {
+                    name: logName.trim(),
+                    email: logEmail.trim() || undefined,
+                    phone: logPhone.trim() || undefined,
+                    channel: logChannel,
+                    subject: logSubject.trim() || undefined,
+                    message: logMessage.trim(),
+                    priority: logPriority,
+                    assignedStaff: logAssigned.trim() || undefined,
+                    notes: logNotes.trim() || undefined,
+                    attachments: logAttachments,
+                  });
+                  setLogOpen(false);
+                  setLogName("");
+                  setLogEmail("");
+                  setLogPhone("");
+                  setLogSubject("");
+                  setLogMessage("");
+                  setLogNotes("");
+                  setLogAttachments([]);
+                  await fetchInquiries();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to log inquiry.");
+                } finally {
+                  setLogSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Customer Name *</label>
+                  <input type="text" required value={logName} onChange={(e) => setLogName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Channel</label>
+                  <select value={logChannel} onChange={(e) => setLogChannel(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="PHONE">Phone</option>
+                    <option value="WHATSAPP">WhatsApp</option>
+                    <option value="WALK_IN">Walk-in</option>
+                    <option value="EMAIL">Email</option>
+                    <option value="SOCIAL_MEDIA">Social Media</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email (Optional)</label>
+                  <input type="email" value={logEmail} onChange={(e) => setLogEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input type="text" value={logPhone} onChange={(e) => setLogPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Priority</label>
+                  <select value={logPriority} onChange={(e) => setLogPriority(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="LOW">Low</option>
+                    <option value="NORMAL">Normal</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Assigned Staff</label>
+                  <input type="text" value={logAssigned} onChange={(e) => setLogAssigned(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Subject</label>
+                <input type="text" value={logSubject} onChange={(e) => setLogSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Message / Question *</label>
+                <textarea rows={3} required value={logMessage} onChange={(e) => setLogMessage(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Internal Notes</label>
+                <textarea rows={2} value={logNotes} onChange={(e) => setLogNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <PrivateAttachmentsField entityType="INQUIRY" value={logAttachments} onChange={setLogAttachments} />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setLogOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={logSaving} className="rounded-xl bg-[#0A0060] px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {logSaving ? "Saving..." : "Log Inquiry"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {voidTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-slate-900">Void Inquiry from {voidTarget.name}</h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!voidReason.trim()) return;
+                try {
+                  setVoidSaving(true);
+                  await adminApi.post(`/inquiries/${voidTarget.id}/void`, { reason: voidReason.trim() });
+                  setVoidTarget(null);
+                  setVoidReason("");
+                  await fetchInquiries();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to void inquiry.");
+                } finally {
+                  setVoidSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input type="text" required value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="Reason for voiding *" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setVoidTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={voidSaving} className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white">
+                  {voidSaving ? "Voiding..." : "Confirm Void"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
     </RoleGuard>
   );

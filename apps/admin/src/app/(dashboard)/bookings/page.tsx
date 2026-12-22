@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { RoleGuard } from "@/components/role-guard";
 import React, { useEffect, useState } from "react";
@@ -22,12 +22,22 @@ import {
   Eye,
   Trash2 } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
 
 interface BookingRecord {
   id: string;
   travelerName: string;
   travelerEmail: string;
   type: string;
+  source?: string;
+  sourceLabel?: string;
+  notes?: string;
+  attachments?: PrivateAttachmentMeta[];
+  linkedInvoiceId?: string | null;
+  linkedReceiptId?: string | null;
   tripTitle?: string;
   supplierRef?: string;
   amount: number;
@@ -61,6 +71,14 @@ export default function BookingsManagement() {
   const [offlineTitle, setOfflineTitle] = useState("");
   const [offlineAmount, setOfflineAmount] = useState("");
   const [offlinePayment, setOfflinePayment] = useState("CASH_OFFICE");
+  const [offlineNotes, setOfflineNotes] = useState("");
+  const [offlineAttachments, setOfflineAttachments] = useState<PrivateAttachmentMeta[]>([]);
+  const [offlineLinkedInvoiceId, setOfflineLinkedInvoiceId] = useState("");
+  const [offlineLinkedReceiptId, setOfflineLinkedReceiptId] = useState("");
+  const [invoicesList, setInvoicesList] = useState<{ id: string; invoiceNumber: string; customerName: string }[]>([]);
+  const [receiptsList, setReceiptsList] = useState<{ id: string; receiptNumber: string; customerName: string }[]>([]);
+  const [voidTarget, setVoidTarget] = useState<BookingRecord | null>(null);
+  const [voidReason, setVoidReason] = useState("");
   const [offlineSuccess, setOfflineSuccess] = useState(false);
 
   const fetchBookings = async () => {
@@ -107,17 +125,24 @@ export default function BookingsManagement() {
 
   const handleCreateOffline = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!offlineTraveler || !offlineAmount) return;
+    if (!offlineTraveler || !offlineEmail.trim() || !offlineAmount) {
+      alert("Traveler name, traveler email, and amount are required.");
+      return;
+    }
 
     try {
       const res = await adminApi.post<{ data: any }>("/booking/admin/create-offline", {
         travelerName: offlineTraveler.trim(),
-        travelerEmail: offlineEmail?.trim() || `walkin.${Date.now()}@dellicstravels.com`,
+        travelerEmail: offlineEmail.trim().toLowerCase(),
         type: offlineType,
         tripTitle: offlineTitle || `${offlineType} Reservation`,
         amount: Number(offlineAmount) || 0,
         currency: "GHS",
         paymentMethod: offlinePayment,
+        notes: offlineNotes.trim() || undefined,
+        attachments: offlineAttachments,
+        linkedInvoiceId: offlineLinkedInvoiceId || undefined,
+        linkedReceiptId: offlineLinkedReceiptId || undefined,
       });
 
       if (res && res.data) {
@@ -131,6 +156,10 @@ export default function BookingsManagement() {
         setOfflineEmail("");
         setOfflineAmount("");
         setOfflineTitle("");
+        setOfflineNotes("");
+        setOfflineAttachments([]);
+        setOfflineLinkedInvoiceId("");
+        setOfflineLinkedReceiptId("");
       }, 1200);
     } catch (err: any) {
       alert(`Offline booking creation failed: ${err.message}`);
@@ -138,12 +167,10 @@ export default function BookingsManagement() {
   };
 
   const handleDeleteOffline = async (bookingId: string) => {
-    if (!window.confirm("Are you sure you want to delete this offline booking record? This action cannot be undone.")) return;
-    try {
-      await adminApi.delete(`/booking/admin/offline/${bookingId}`);
-      fetchBookings();
-    } catch (err: any) {
-      alert(`Failed to delete booking: ${err.message}`);
+    const target = bookings.find((b) => b.id === bookingId) || null;
+    if (target) {
+      setVoidTarget(target);
+      setVoidReason("");
     }
   };
 
@@ -303,8 +330,17 @@ export default function BookingsManagement() {
                         {booking.id.slice(0, 8).toUpperCase()}
                       </Link>
                       {booking.supplierRef && (
-                        <span className="text-[10px] text-slate-400">Ref: {booking.supplierRef}</span>
+                        <span className="text-[10px] text-slate-400 block">Ref: {booking.supplierRef}</span>
                       )}
+                      <span
+                        className={`inline-flex mt-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          booking.source === "MANUAL"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-blue-50 text-blue-700"
+                        }`}
+                      >
+                        {booking.sourceLabel || (booking.source === "MANUAL" ? "Manual" : "Website")}
+                      </span>
                     </td>
                     <td className="px-6 py-4">
                       <p className="font-bold text-slate-900">{booking.travelerName}</p>
@@ -473,6 +509,73 @@ export default function BookingsManagement() {
                   </select>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Linked Invoice (Optional)
+                  </label>
+                  <select
+                    value={offlineLinkedInvoiceId}
+                    onFocus={async () => {
+                      if (invoicesList.length === 0) {
+                        const r = await adminApi.get<{ data: any[] }>("/invoices").catch(() => ({ data: [] }));
+                        setInvoicesList(r.data || []);
+                      }
+                    }}
+                    onChange={(e) => setOfflineLinkedInvoiceId(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  >
+                    <option value="">-- None --</option>
+                    {invoicesList.map((inv) => (
+                      <option key={inv.id} value={inv.id}>
+                        {inv.invoiceNumber} — {inv.customerName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Linked Receipt (Optional)
+                  </label>
+                  <select
+                    value={offlineLinkedReceiptId}
+                    onFocus={async () => {
+                      if (receiptsList.length === 0) {
+                        const r = await adminApi.get<{ data: any[] }>("/receipts").catch(() => ({ data: [] }));
+                        setReceiptsList(r.data || []);
+                      }
+                    }}
+                    onChange={(e) => setOfflineLinkedReceiptId(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  >
+                    <option value="">-- None --</option>
+                    {receiptsList.map((rct) => (
+                      <option key={rct.id} value={rct.id}>
+                        {rct.receiptNumber} — {rct.customerName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={offlineNotes}
+                  onChange={(e) => setOfflineNotes(e.target.value)}
+                  placeholder="Optional ticket / voucher notes"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                />
+              </div>
+
+              <PrivateAttachmentsField
+                entityType="BOOKING"
+                value={offlineAttachments}
+                onChange={setOfflineAttachments}
+                label="Tickets, Vouchers & Confirmations (Private Bucket)"
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -491,6 +594,57 @@ export default function BookingsManagement() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {voidTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-slate-900">
+              Void Offline Booking ({voidTarget.travelerName})
+            </h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!voidReason.trim()) return;
+                try {
+                  await adminApi.post(`/booking/admin/offline/${voidTarget.id}/void`, {
+                    reason: voidReason.trim(),
+                  });
+                  setVoidTarget(null);
+                  setVoidReason("");
+                  fetchBookings();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to void booking.");
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="text"
+                required
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Reason for voiding *"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVoidTarget(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white"
+                >
+                  Confirm Void
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

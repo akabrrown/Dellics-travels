@@ -1,8 +1,9 @@
-import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, Logger, HttpException, HttpStatus, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient } from '@supabase/supabase-js';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { RolesService } from '../roles/roles.service';
 
 @Injectable()
 export class BookingService {
@@ -12,6 +13,7 @@ export class BookingService {
   constructor(
     private configService: ConfigService,
     private prisma: PrismaService,
+    private rolesService: RolesService,
   ) {
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
     const supabaseKey = this.configService.get<string>(
@@ -274,6 +276,16 @@ export class BookingService {
           createdAt: b.created_at,
           amount: b.payments?.[0]?.amount ? Number(b.payments[0].amount) : 0,
           currency: b.payments?.[0]?.currency || 'USD',
+          source: b.source || 'WEBSITE',
+          sourceLabel:
+            b.source === 'MANUAL'
+              ? `Manual — added by ${b.created_by_name || 'Staff'}`
+              : 'Website',
+          notes: b.notes || '',
+          attachments: Array.isArray(b.attachments) ? b.attachments : [],
+          linkedInvoiceId: b.linked_invoice_id || null,
+          linkedReceiptId: b.linked_receipt_id || null,
+          voidReason: b.void_reason || null,
         })),
         ...tours.map(t => ({
           id: t.id,
@@ -365,6 +377,16 @@ export class BookingService {
           paymentReference: b.payments?.[0]?.paystack_reference || null,
           amount: b.payments?.[0]?.amount ? Number(b.payments[0].amount) : 0,
           currency: b.payments?.[0]?.currency || 'USD',
+          source: b.source || 'WEBSITE',
+          sourceLabel:
+            b.source === 'MANUAL'
+              ? `Manual — added by ${b.created_by_name || 'Staff'}`
+              : 'Website',
+          notes: b.notes || '',
+          attachments: Array.isArray(b.attachments) ? b.attachments : [],
+          linkedInvoiceId: b.linked_invoice_id || null,
+          linkedReceiptId: b.linked_receipt_id || null,
+          voidReason: b.void_reason || null,
         })),
         ...tours.map(t => ({
           id: t.id,
@@ -715,24 +737,34 @@ export class BookingService {
     }
   }
 
-  async createOfflineBooking(dto: {
-    travelerName: string;
-    travelerEmail: string;
-    travelerPhone?: string;
-    type?: string;
-    tripTitle?: string;
-    amount: number | string;
-    currency?: string;
-    paymentMethod?: string;
-    notes?: string;
-  }) {
+  async createOfflineBooking(
+    dto: {
+      travelerName: string;
+      travelerEmail: string;
+      travelerPhone?: string;
+      type?: string;
+      tripTitle?: string;
+      amount: number | string;
+      currency?: string;
+      paymentMethod?: string;
+      notes?: string;
+      attachments?: any[];
+      linkedInvoiceId?: string;
+      linkedReceiptId?: string;
+    },
+    adminUser?: any,
+  ) {
     try {
       if (!dto.travelerName || !dto.amount) {
-        throw new Error('Traveler name and booking amount are required');
+        throw new BadRequestException('Traveler name and booking amount are required');
       }
-
-      const email =
-        dto.travelerEmail?.trim() || `walkin.${Date.now()}@dellicstravels.com`;
+      const email = dto.travelerEmail?.trim().toLowerCase();
+      if (!email) {
+        throw new BadRequestException(
+          'Traveler email is required (no placeholder emails).',
+        );
+      }
+      const adminName = adminUser?.name || adminUser?.email || 'Staff';
       const numericAmount = Number(dto.amount);
       const currency = dto.currency || 'GHS';
       const bookingType = (dto.type || 'FLIGHT').toUpperCase();
@@ -748,6 +780,10 @@ export class BookingService {
             name: dto.travelerName.trim(),
             email,
             phone: dto.travelerPhone || null,
+            password_hash: null,
+            has_portal_login: false,
+            crm_source: 'MANUAL',
+            crm_created_by: adminName,
             membership_tier: 'EXPLORER',
             points_balance: 200,
           },
@@ -780,6 +816,12 @@ export class BookingService {
               : 'FLIGHT',
           status: 'CONFIRMED',
           supplier_ref: supplierRef,
+          source: 'MANUAL',
+          created_by_name: adminName,
+          notes: dto.notes?.trim() || null,
+          attachments: Array.isArray(dto.attachments) ? dto.attachments : [],
+          linked_invoice_id: dto.linkedInvoiceId || null,
+          linked_receipt_id: dto.linkedReceiptId || null,
         },
       });
 
@@ -794,6 +836,19 @@ export class BookingService {
         },
       });
 
+      await this.rolesService.logAudit({
+        actorId: adminUser?.id || 'system',
+        actorEmail: adminUser?.email || 'admin',
+        action: 'BOOKING_CREATED_OFFLINE',
+        details: {
+          bookingId: booking.id,
+          travelerEmail: user.email,
+          amount: numericAmount,
+          currency,
+          supplierRef,
+        },
+      });
+
       return {
         status: 'success',
         message: 'Offline booking created and settled successfully.',
@@ -805,6 +860,12 @@ export class BookingService {
           type: booking.type,
           status: booking.status,
           supplierRef: booking.supplier_ref,
+          source: booking.source,
+          sourceLabel: `Manual — added by ${adminName}`,
+          notes: booking.notes,
+          attachments: booking.attachments,
+          linkedInvoiceId: booking.linked_invoice_id,
+          linkedReceiptId: booking.linked_receipt_id,
           amount: Number(payment.amount),
           currency: payment.currency,
           paymentStatus: payment.status,
@@ -816,32 +877,63 @@ export class BookingService {
       throw err;
     }
   }
-  async deleteOfflineBooking(id: string) {
-    try {
-      const booking = await this.prisma.booking.findUnique({
-        where: { id },
-        include: { payments: true }
-      });
-      if (!booking) {
-        throw new Error('Booking not found');
-      }
-      
-      // Delete payments first due to foreign key constraints
-      if (booking.payments.length > 0) {
-        await this.prisma.payment.deleteMany({
-          where: { booking_id: id }
-        });
-      }
-      
-      await this.prisma.booking.delete({
-        where: { id }
-      });
-      
-      return { status: 'success', message: 'Offline booking deleted successfully' };
-    } catch (err: any) {
-      this.logger.error("deleteOfflineBooking failed: " + err.message);
-      throw err;
+
+  async updateOfflineBooking(id: string, dto: any, adminUser?: any) {
+    const existing = await this.prisma.booking.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Booking not found');
+    if (existing.status === ('VOID' as any)) {
+      throw new BadRequestException('Cannot edit a voided booking.');
     }
+
+    const updated = await this.prisma.booking.update({
+      where: { id },
+      data: {
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        ...(dto.attachments !== undefined ? { attachments: dto.attachments } : {}),
+        ...(dto.linkedInvoiceId !== undefined
+          ? { linked_invoice_id: dto.linkedInvoiceId || null }
+          : {}),
+        ...(dto.linkedReceiptId !== undefined
+          ? { linked_receipt_id: dto.linkedReceiptId || null }
+          : {}),
+        ...(dto.status !== undefined && dto.status !== 'VOID'
+          ? { status: dto.status }
+          : {}),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'BOOKING_UPDATED_OFFLINE',
+      details: { bookingId: id },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async voidOfflineBooking(id: string, reason: string, adminUser?: any) {
+    if (!reason?.trim()) throw new BadRequestException('Void reason is required.');
+    const existing = await this.prisma.booking.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Booking not found');
+
+    const updated = await this.prisma.booking.update({
+      where: { id },
+      data: {
+        status: 'VOID' as any,
+        void_reason: reason.trim(),
+        voided_at: new Date(),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'BOOKING_VOIDED',
+      details: { bookingId: id, reason: reason.trim() },
+    });
+
+    return { status: 'success', message: 'Booking voided successfully', data: updated };
   }
 }
 

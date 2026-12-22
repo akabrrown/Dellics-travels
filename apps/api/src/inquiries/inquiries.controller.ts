@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Delete, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Delete, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CreateInquiryDto } from './dto/create-inquiry.dto';
 import { InquiriesService } from './inquiries.service';
@@ -25,10 +25,31 @@ export class InquiriesController {
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('support.reply')
+  @Post('manual')
+  createManual(@Body() body: any, @Req() req: any) {
+    return this.inquiries.createManual(body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('support.reply')
+  @Patch(':id')
+  updateManual(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.inquiries.updateManual(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('support.reply')
+  @Post(':id/void')
+  voidInquiry(@Param('id') id: string, @Body() body: { reason: string }, @Req() req: any) {
+    return this.inquiries.voidInquiry(id, body.reason, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('support.view')
   @Get()
-  findAll(@Query('kind') kind?: string) {
-    return this.inquiries.findAll(kind);
+  findAll(@Query('kind') kind?: string, @Query('includeVoid') includeVoid?: string) {
+    return this.inquiries.findAll(kind, includeVoid);
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)

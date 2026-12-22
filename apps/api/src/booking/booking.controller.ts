@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Query,
   UseGuards,
@@ -62,15 +63,41 @@ export class BookingController {
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('bookings.manage')
   @Delete('admin/offline/:id')
-  async deleteOfflineBooking(@Param('id') id: string) {
-    return this.bookingService.deleteOfflineBooking(id);
+  async deleteOfflineBooking(@Param('id') id: string, @Req() req: any) {
+    return this.bookingService.voidOfflineBooking(
+      id,
+      'Voided via admin action',
+      req.user,
+    );
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.manage')
+  @Patch('admin/offline/:id')
+  async updateOfflineBooking(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: any,
+  ) {
+    return this.bookingService.updateOfflineBooking(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.manage')
+  @Post('admin/offline/:id/void')
+  async voidOfflineBooking(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Req() req: any,
+  ) {
+    return this.bookingService.voidOfflineBooking(id, body.reason, req.user);
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('bookings.manage')
   @Post('admin/create-offline')
-  async createOfflineBooking(@Body() body: any) {
-    return this.bookingService.createOfflineBooking(body);
+  async createOfflineBooking(@Body() body: any, @Req() req: any) {
+    return this.bookingService.createOfflineBooking(body, req.user);
   }
 
   @UseGuards(JwtAuthGuard)

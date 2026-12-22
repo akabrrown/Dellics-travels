@@ -337,6 +337,12 @@ export class StudyService {
     });
 
     if (existing) {
+      if (!existing.password_hash) {
+        await this.studentForgotPassword({ email: cleanEmail });
+        throw new BadRequestException(
+          "We already have your details. We've emailed you a link to set your password.",
+        );
+      }
       throw new BadRequestException(
         'You already have a Dellics account. Please log in with your Dellics email and password.',
       );

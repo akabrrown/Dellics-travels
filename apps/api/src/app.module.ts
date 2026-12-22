@@ -28,6 +28,8 @@ import { EventsModule } from './events/events.module';
 import { PartnersModule } from './partners/partners.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { FinanceModule } from './finance/finance.module';
+import { AttachmentsModule } from './attachments/attachments.module';
+import { VisaModule } from './visa/visa.module';
 
 @Module({
   imports: [
@@ -59,6 +61,8 @@ import { FinanceModule } from './finance/finance.module';
     PartnersModule,
     InvoicesModule,
     FinanceModule,
+    AttachmentsModule,
+    VisaModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

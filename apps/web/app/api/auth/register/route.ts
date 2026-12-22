@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, generateResetToken } from "@/lib/password";
+import { sendPasswordResetEmail } from "@/lib/email";
 import { getClientIp, rateLimiters } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,41 @@ export async function POST(req: Request) {
     });
 
     if (existing) {
+      if (!existing.password_hash) {
+        const { token, tokenHash, expiresAt } = generateResetToken();
+        await prisma.passwordResetToken.deleteMany({
+          where: { user_id: existing.id },
+        });
+        await prisma.passwordResetToken.create({
+          data: {
+            user_id: existing.id,
+            email: cleanEmail,
+            token_hash: tokenHash,
+            expires_at: expiresAt,
+          },
+        });
+        const origin =
+          req.headers.get("origin") ||
+          process.env.NEXTAUTH_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          (process.env.NODE_ENV === "production"
+            ? "https://dellicstravels.com"
+            : "http://localhost:3001");
+        const resetUrl = `${origin}/reset-password?token=${token}&email=${encodeURIComponent(cleanEmail)}`;
+        await sendPasswordResetEmail({
+          to: cleanEmail,
+          name: existing.name || cleanName,
+          resetUrl,
+        }).catch(() => {});
+
+        return NextResponse.json(
+          {
+            error: "We already have your details. We've emailed you a link to set your password.",
+            claimPending: true,
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         { error: "An account with this email address already exists. Please sign in." },
         { status: 409 },

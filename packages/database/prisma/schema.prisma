@@ -37,6 +37,7 @@ enum BookingStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  VOID
 }
 
 enum PaymentStatus {
@@ -95,6 +96,10 @@ enum LeadSource {
   DIRECT_SIGNUP
   REFERRAL
   WALK_IN
+  WHATSAPP
+  SOCIAL_MEDIA
+  PHONE_CALL
+  MANUAL_ADMIN
 }
 
 model User {
@@ -125,6 +130,19 @@ model User {
   admin_last_login_at  DateTime?
   admin_role           AdminRole?     @relation("UserAdminRole", fields: [admin_role_id], references: [id])
   student_profile      Json?
+  address              String?
+  date_of_birth        DateTime?      @db.Date
+  preferred_contact_method String?
+  referral_source      String?
+  marketing_opt_in     Boolean        @default(false)
+  has_portal_login     Boolean        @default(true)
+  crm_notes            String?
+  crm_attachments      Json           @default("[]")
+  crm_source           String         @default("WEBSITE")
+  crm_created_by       String?
+  crm_status           String         @default("ACTIVE")
+  crm_void_reason      String?
+  crm_voided_at        DateTime?
 
   trips                 Trip[]
   memberships           Membership[]
@@ -142,6 +160,8 @@ model User {
   tourBookings TourBooking[]
   ota_bookings OTABooking[]
   study_applications    StudyApplication[]
+  inquiries             Inquiry[]
+  visa_cases            VisaCase[]
 
 }
 
@@ -166,6 +186,14 @@ model Booking {
   type         BookingType
   status       BookingStatus @default(HELD)
   supplier_ref String?
+  source       String        @default("WEBSITE")
+  created_by_name String?
+  notes        String?
+  attachments  Json          @default("[]")
+  linked_invoice_id String?
+  linked_receipt_id String?
+  void_reason  String?
+  voided_at    DateTime?
 
   payments Payment[]
   rewards  RewardsLedger[]
@@ -309,13 +337,26 @@ enum InquiryKind {
 }
 
 model Inquiry {
-  id      String      @id @default(uuid())
-  kind    InquiryKind
-  name    String
-  email   String
-  phone   String?
-  message String
-  payload Json?
+  id             String      @id @default(uuid())
+  kind           InquiryKind
+  user_id        String?
+  user           User?       @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  name           String
+  email          String
+  phone          String?
+  channel        String      @default("WEBSITE")
+  subject        String?
+  message        String
+  priority       String      @default("NORMAL")
+  assigned_staff String?
+  inquiry_status String      @default("OPEN")
+  notes          String?
+  attachments    Json        @default("[]")
+  source         String      @default("WEBSITE")
+  created_by_name String?
+  void_reason    String?
+  voided_at      DateTime?
+  payload        Json?
 
   lead LeadPipeline?
 
@@ -391,6 +432,17 @@ model LeadPipeline {
   next_followup   DateTime?
   won_booking_id  String?
   lost_reason     String?
+  contact_name    String?
+  contact_email   String?
+  contact_phone   String?
+  interest        String?
+  source_channel  String?
+  attachments     Json       @default("[]")
+  source_type     String     @default("WEBSITE")
+  created_by_name String?
+  status          String     @default("ACTIVE")
+  void_reason     String?
+  voided_at       DateTime?
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -456,6 +508,7 @@ enum StudyApplicationStatus {
   ACTION_REQUIRED
   COMPLETED
   CANCELLED
+  VOID
 }
 
 enum StudyDocumentStatus {
@@ -489,6 +542,7 @@ model StudyApplication {
   documents        StudyDocument[]
   tests            StudyTest[]
   notes            StudyNote[]
+  visa_cases       VisaCase[]
 
   created_at       DateTime             @default(now())
   updated_at       DateTime             @updatedAt
@@ -759,6 +813,7 @@ enum ConsultationStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  VOID
 }
 
 model ConsultationRequest {
@@ -1086,6 +1141,87 @@ model FinanceEntry {
   @@index([entry_date(sort: Desc)])
   @@index([status])
   @@map("finance_entries")
+}
+
+model PrivateAttachment {
+  id               String   @id @default(uuid())
+  entity_type      String
+  entity_id        String
+  file_name        String
+  mime_type        String
+  size_bytes       Int
+  storage_bucket   String   @default("admin-private-attachments")
+  storage_path     String
+  uploaded_by_id   String?
+  uploaded_by_name String?
+  created_at       DateTime @default(now())
+
+  @@index([entity_type, entity_id])
+  @@map("private_attachments")
+}
+
+model VisaCase {
+  id                   String            @id @default(uuid())
+  case_number          String            @unique
+  client_type          String            @default("CUSTOMER")
+  user_id              String?
+  user                 User?             @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  study_application_id String?
+  study_application    StudyApplication? @relation(fields: [study_application_id], references: [id], onDelete: SetNull)
+  client_name          String
+  client_email         String?
+  client_phone         String?
+  destination_country  String
+  visa_type            String
+  purpose              String?
+  planned_travel_start DateTime?         @db.Date
+  planned_travel_end   DateTime?         @db.Date
+  application_ref      String?
+  appointment_date     DateTime?
+  appointment_location String?
+  embassy_or_centre    String?
+  fee_paid             Decimal           @default(0.00) @db.Decimal(12, 2)
+  fee_currency         String            @default("GHS")
+  linked_invoice_id    String?
+  linked_receipt_id    String?
+  assigned_staff_id    String?
+  assigned_staff_name  String?
+  stage                String            @default("ENQUIRY")
+  status               String            @default("ACTIVE")
+  void_reason          String?
+  voided_at            DateTime?
+  voided_by            String?
+  source               String            @default("MANUAL")
+  created_by_id        String?
+  created_by_name      String?
+  notes                String?
+  attachments          Json              @default("[]")
+  last_activity_at     DateTime          @default(now())
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @updatedAt
+
+  history VisaCaseHistory[]
+
+  @@index([stage])
+  @@index([destination_country])
+  @@index([appointment_date])
+  @@index([last_activity_at])
+  @@map("visa_cases")
+}
+
+model VisaCaseHistory {
+  id              String   @id @default(uuid())
+  visa_case_id    String
+  visa_case       VisaCase @relation(fields: [visa_case_id], references: [id], onDelete: Cascade)
+  from_stage      String?
+  to_stage        String
+  note            String?
+  changed_by_id   String?
+  changed_by_name String?
+  created_at      DateTime @default(now())
+
+  @@index([visa_case_id])
+  @@map("visa_case_history")
 }
 
 

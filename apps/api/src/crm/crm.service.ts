@@ -1,22 +1,47 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RolesService } from '../roles/roles.service';
+import { maskPassport } from '../visa/visa.service';
 
 @Injectable()
 export class CrmService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rolesService: RolesService,
+  ) {}
 
-  async getCustomers(params: {
-    search?: string;
-    segment?: string;
-    tier?: string;
-    source?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const { search, segment, tier, source, page = 1, limit = 50 } = params;
+  private async canViewFullPassport(adminUser?: any): Promise<boolean> {
+    if (!adminUser) return false;
+    if (
+      adminUser.roleId === 'master_admin' ||
+      adminUser.adminRoleId === 'master_admin'
+    ) {
+      return true;
+    }
+    const roleId = adminUser.roleId || adminUser.adminRoleId;
+    return this.rolesService.hasPermission(roleId, 'travelers.view_full_passport');
+  }
+
+  async getCustomers(
+    params: {
+      search?: string;
+      segment?: string;
+      tier?: string;
+      source?: string;
+      includeVoid?: string;
+      page?: number;
+      limit?: number;
+    },
+    adminUser?: any,
+  ) {
+    const showFullPassport = await this.canViewFullPassport(adminUser);
+    const { search, segment, tier, source, includeVoid, page = 1, limit = 50 } = params;
     const skip = (page - 1) * limit;
 
     const where: Record<string, any> = {};
+    if (includeVoid !== 'true') {
+      where.crm_status = 'ACTIVE';
+    }
 
     if (search) {
       where.OR = [
@@ -154,7 +179,24 @@ export class CrmService {
           u.interactions[0]?.subject || openLeads[0]?.notes || '-',
         lastActive: u.interactions[0]?.created_at || u.updated_at,
         passportVerified: !!u.passport_number,
+        passportNumber: maskPassport(u.passport_number, showFullPassport),
         passportExpiry: u.passport_expiry || '',
+        nationality: u.nationality || '',
+        address: u.address || '',
+        dateOfBirth: u.date_of_birth,
+        preferredContactMethod: u.preferred_contact_method || '',
+        referralSource: u.referral_source || '',
+        marketingOptIn: u.marketing_opt_in,
+        hasPortalLogin: u.has_portal_login,
+        crmNotes: u.crm_notes || '',
+        crmAttachments: Array.isArray(u.crm_attachments) ? u.crm_attachments : [],
+        source: u.crm_source || 'WEBSITE',
+        sourceLabel:
+          u.crm_source === 'MANUAL'
+            ? `Manual — added by ${u.crm_created_by || 'Staff'}`
+            : 'Website',
+        crmStatus: u.crm_status || 'ACTIVE',
+        crmVoidReason: u.crm_void_reason || '',
         hasOpenInquiry: openLeads.length > 0,
         inquirySummary: openLeads[0]?.notes || undefined,
         eSimActive: u.esim_orders.some((o) => o.status === 'ACTIVE'),
@@ -170,7 +212,8 @@ export class CrmService {
     return { data: customers, total, page, limit };
   }
 
-  async getCustomerById(id: string) {
+  async getCustomerById(id: string, adminUser?: any) {
+    const showFullPassport = await this.canViewFullPassport(adminUser);
     const user = await this.prisma.user.findUnique({
       where: { id },
       include: {
@@ -224,9 +267,7 @@ export class CrmService {
         mealPreference: user.meal_preference,
         emergencyContact: user.emergency_contact,
         emergencyPhone: user.emergency_phone,
-        passportNumber: user.passport_number
-          ? `***${user.passport_number.slice(-4)}`
-          : null,
+        passportNumber: maskPassport(user.passport_number, showFullPassport),
         passportExpiry: user.passport_expiry,
         passportCountry: user.passport_country,
         onboardingCompleted: user.onboarding_completed,
@@ -324,8 +365,10 @@ export class CrmService {
     source?: string;
     agent?: string;
     stage?: string;
+    includeVoid?: string;
   }) {
     const where: Record<string, any> = {};
+    if (params.includeVoid !== 'true') where.status = 'ACTIVE';
     if (params.source && params.source !== 'ALL') where.source = params.source;
     if (params.agent) where.assigned_agent = params.agent;
     if (params.stage && params.stage !== 'ALL') where.stage = params.stage;
@@ -489,5 +532,396 @@ export class CrmService {
       atRiskCount,
       wonLeads,
     };
+  }
+
+  async checkDuplicateCustomer(email?: string, phone?: string) {
+    const cleanEmail = email?.trim().toLowerCase() || '';
+    const cleanPhone = phone?.trim() || '';
+    if (!cleanEmail && !cleanPhone) {
+      return { matches: [] };
+    }
+    const orConds: any[] = [];
+    if (cleanEmail) {
+      orConds.push({ email: { equals: cleanEmail, mode: 'insensitive' } });
+    }
+    if (cleanPhone) {
+      orConds.push({ phone: cleanPhone });
+    }
+    const matches = await this.prisma.user.findMany({
+      where: { OR: orConds },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        crm_source: true,
+        crm_status: true,
+      },
+      take: 10,
+    });
+    return { matches };
+  }
+
+  async createManualCustomer(dto: any, adminUser: any) {
+    if (!dto.name?.trim()) {
+      throw new BadRequestException('Customer name is required.');
+    }
+    const cleanEmail = dto.email?.trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new BadRequestException(
+        'Email is required for CRM customers. Add phone-only walk-ins as a Lead instead.',
+      );
+    }
+
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+
+    if (dto.mergeExistingId) {
+      return this.updateManualCustomer(dto.mergeExistingId, dto, adminUser);
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { email: cleanEmail },
+      select: { id: true, name: true, email: true, phone: true },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        `A customer with email ${cleanEmail} already exists (${existing.name}). Open or merge their profile instead.`,
+      );
+    }
+
+    const created = await this.prisma.user.create({
+      data: {
+        name: dto.name.trim(),
+        email: cleanEmail,
+        phone: dto.phone?.trim() || null,
+        nationality: dto.nationality?.trim() || null,
+        address: dto.address?.trim() || null,
+        date_of_birth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : null,
+        passport_number: dto.passportNumber?.trim() || null,
+        passport_expiry: dto.passportExpiry?.trim() || null,
+        preferred_contact_method: dto.preferredContactMethod?.trim() || null,
+        referral_source: dto.referralSource?.trim() || null,
+        marketing_opt_in: Boolean(dto.marketingOptIn),
+        has_portal_login: false,
+        password_hash: null,
+        role: 'USER',
+        crm_notes: dto.notes?.trim() || null,
+        crm_attachments: Array.isArray(dto.attachments) ? dto.attachments : [],
+        crm_source: 'MANUAL',
+        crm_created_by: adminName,
+        crm_status: 'ACTIVE',
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CUSTOMER_CREATED_MANUAL',
+      details: {
+        customerId: created.id,
+        name: created.name,
+        email: created.email,
+      },
+    });
+
+    return { status: 'success', data: created };
+  }
+
+  async updateManualCustomer(id: string, dto: any, adminUser: any) {
+    const existing = await this.prisma.user.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Customer not found.');
+    if (existing.crm_status === 'VOID') {
+      throw new BadRequestException('Cannot edit a voided customer record.');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
+        ...(dto.nationality !== undefined
+          ? { nationality: dto.nationality?.trim() || null }
+          : {}),
+        ...(dto.address !== undefined
+          ? { address: dto.address?.trim() || null }
+          : {}),
+        ...(dto.dateOfBirth !== undefined
+          ? { date_of_birth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : null }
+          : {}),
+        ...(dto.passportNumber !== undefined
+          ? { passport_number: dto.passportNumber?.trim() || null }
+          : {}),
+        ...(dto.passportExpiry !== undefined
+          ? { passport_expiry: dto.passportExpiry?.trim() || null }
+          : {}),
+        ...(dto.preferredContactMethod !== undefined
+          ? { preferred_contact_method: dto.preferredContactMethod?.trim() || null }
+          : {}),
+        ...(dto.referralSource !== undefined
+          ? { referral_source: dto.referralSource?.trim() || null }
+          : {}),
+        ...(dto.marketingOptIn !== undefined
+          ? { marketing_opt_in: Boolean(dto.marketingOptIn) }
+          : {}),
+        ...(dto.notes !== undefined
+          ? { crm_notes: dto.notes?.trim() || null }
+          : {}),
+        ...(dto.attachments !== undefined ? { crm_attachments: dto.attachments } : {}),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CUSTOMER_UPDATED_MANUAL',
+      details: { customerId: id, email: updated.email },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async voidCustomer(id: string, reason: string, adminUser: any) {
+    if (!reason?.trim()) throw new BadRequestException('Void reason is required.');
+    const existing = await this.prisma.user.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Customer not found.');
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        crm_status: 'VOID',
+        crm_void_reason: reason.trim(),
+        crm_voided_at: new Date(),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CUSTOMER_VOIDED',
+      details: { customerId: id, email: existing.email, reason: reason.trim() },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async createManualLead(dto: any, adminUser: any) {
+    if (!dto.contactName?.trim()) {
+      throw new BadRequestException('Lead name is required.');
+    }
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+    const allowedSources = [
+      'FLIGHT_SEARCH',
+      'HOTEL_SEARCH',
+      'TOUR_INQUIRY',
+      'ESIM_ORDER',
+      'VISA_REQUEST',
+      'DIASPORA_PACKAGE',
+      'CORPORATE_INQUIRY',
+      'TRANSFER_REQUEST',
+      'CAR_HIRE',
+      'DIRECT_SIGNUP',
+      'REFERRAL',
+      'WALK_IN',
+      'WHATSAPP',
+      'SOCIAL_MEDIA',
+      'PHONE_CALL',
+      'MANUAL_ADMIN',
+    ];
+    const sourceEnum = allowedSources.includes(dto.source)
+      ? dto.source
+      : 'MANUAL_ADMIN';
+
+    const created = await this.prisma.leadPipeline.create({
+      data: {
+        user_id: dto.userId || null,
+        stage: dto.stage || 'NEW',
+        source: sourceEnum as any,
+        source_channel: dto.sourceChannel?.trim() || null,
+        contact_name: dto.contactName.trim(),
+        contact_email: dto.contactEmail?.trim().toLowerCase() || null,
+        contact_phone: dto.contactPhone?.trim() || null,
+        interest: dto.interest?.trim() || 'other',
+        estimated_value:
+          dto.estimatedValue !== undefined && dto.estimatedValue !== ''
+            ? Number(dto.estimatedValue)
+            : null,
+        currency: dto.currency || 'GHS',
+        next_followup: dto.nextFollowup ? new Date(dto.nextFollowup) : null,
+        assigned_agent: dto.assignedAgent?.trim() || null,
+        notes: dto.notes?.trim() || null,
+        attachments: Array.isArray(dto.attachments) ? dto.attachments : [],
+        source_type: 'MANUAL',
+        created_by_name: adminName,
+        status: 'ACTIVE',
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'LEAD_CREATED_MANUAL',
+      details: {
+        leadId: created.id,
+        contactName: created.contact_name,
+        interest: created.interest,
+      },
+    });
+
+    return { status: 'success', data: created };
+  }
+
+  async updateManualLead(id: string, dto: any, adminUser: any) {
+    const existing = await this.prisma.leadPipeline.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Lead not found.');
+    if (existing.status === 'VOID') {
+      throw new BadRequestException('Cannot edit a voided lead.');
+    }
+
+    const updated = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: {
+        ...(dto.contactName !== undefined
+          ? { contact_name: dto.contactName?.trim() || null }
+          : {}),
+        ...(dto.contactEmail !== undefined
+          ? { contact_email: dto.contactEmail?.trim().toLowerCase() || null }
+          : {}),
+        ...(dto.contactPhone !== undefined
+          ? { contact_phone: dto.contactPhone?.trim() || null }
+          : {}),
+        ...(dto.interest !== undefined
+          ? { interest: dto.interest?.trim() || null }
+          : {}),
+        ...(dto.sourceChannel !== undefined
+          ? { source_channel: dto.sourceChannel?.trim() || null }
+          : {}),
+        ...(dto.estimatedValue !== undefined
+          ? {
+              estimated_value:
+                dto.estimatedValue === '' || dto.estimatedValue === null
+                  ? null
+                  : Number(dto.estimatedValue),
+            }
+          : {}),
+        ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+        ...(dto.nextFollowup !== undefined
+          ? { next_followup: dto.nextFollowup ? new Date(dto.nextFollowup) : null }
+          : {}),
+        ...(dto.assignedAgent !== undefined
+          ? { assigned_agent: dto.assignedAgent?.trim() || null }
+          : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        ...(dto.attachments !== undefined ? { attachments: dto.attachments } : {}),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'LEAD_UPDATED_MANUAL',
+      details: { leadId: id },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async voidLead(id: string, reason: string, adminUser: any) {
+    if (!reason?.trim()) throw new BadRequestException('Void reason is required.');
+    const existing = await this.prisma.leadPipeline.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Lead not found.');
+
+    const updated = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: {
+        status: 'VOID',
+        void_reason: reason.trim(),
+        voided_at: new Date(),
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'LEAD_VOIDED',
+      details: { leadId: id, reason: reason.trim() },
+    });
+
+    return { status: 'success', data: updated };
+  }
+
+  async convertLeadToCustomer(
+    id: string,
+    dto: { email?: string; name?: string; phone?: string },
+    adminUser: any,
+  ) {
+    const lead = await this.prisma.leadPipeline.findUnique({
+      where: { id },
+      include: { user: true, inquiry: true },
+    });
+    if (!lead) throw new NotFoundException('Lead not found.');
+
+    if (lead.user_id && lead.user) {
+      return { status: 'success', data: { lead, customer: lead.user, alreadyLinked: true } };
+    }
+
+    const email = (
+      dto.email ||
+      lead.contact_email ||
+      lead.inquiry?.email ||
+      ''
+    )
+      .trim()
+      .toLowerCase();
+    if (!email) {
+      throw new BadRequestException(
+        'Customer email is required to convert this lead to a CRM customer.',
+      );
+    }
+
+    const name = (
+      dto.name ||
+      lead.contact_name ||
+      lead.inquiry?.name ||
+      email.split('@')[0]
+    ).trim();
+    const phone = (
+      dto.phone ||
+      lead.contact_phone ||
+      lead.inquiry?.phone ||
+      ''
+    ).trim() || null;
+
+    let customer = await this.prisma.user.findUnique({ where: { email } });
+    if (!customer) {
+      customer = await this.prisma.user.create({
+        data: {
+          name,
+          email,
+          phone,
+          role: 'USER',
+          password_hash: null,
+          has_portal_login: false,
+          marketing_opt_in: false,
+          crm_source: 'MANUAL',
+          crm_created_by: adminUser?.name || adminUser?.email || 'Staff',
+          crm_status: 'ACTIVE',
+          crm_notes: lead.notes || null,
+        },
+      });
+    }
+
+    const updatedLead = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: { user_id: customer.id },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'LEAD_CONVERTED_TO_CUSTOMER',
+      details: { leadId: id, customerId: customer.id, email: customer.email },
+    });
+
+    return { status: 'success', data: { lead: updatedLead, customer } };
   }
 }

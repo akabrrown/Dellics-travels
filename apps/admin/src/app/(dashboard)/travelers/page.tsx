@@ -41,8 +41,15 @@ import {
   Zap,
   BarChart3,
   Trash2,
+  Plus,
+  Ban,
   X } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
 
 /* ─── Types ─── */
 
@@ -455,6 +462,8 @@ type ViewMode = "TABLE" | "PIPELINE";
 /* ─── Component ─── */
 
 export default function CustomerCRMCommandCenter() {
+  const { checkPermission } = useRole();
+  const canManage = checkPermission("travelers.manage");
   const [travelers, setTravelers] = useState<CRMTravelerRecord[]>([]);
   const [pipeline, setPipeline] = useState<Record<string, PipelineLead[]>>(DEFAULT_PIPELINE);
   const [stats, setStats] = useState<CRMStats>(EMPTY_STATS);
@@ -467,6 +476,27 @@ export default function CustomerCRMCommandCenter() {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [toastNotice, setToastNotice] = useState<string | null>(null);
   const [travelerToDelete, setTravelerToDelete] = useState<CRMTravelerRecord | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+
+  // Add Customer Modal
+  const [addCustOpen, setAddCustOpen] = useState(false);
+  const [custName, setCustName] = useState("");
+  const [custEmail, setCustEmail] = useState("");
+  const [custPhone, setCustPhone] = useState("");
+  const [custNationality, setCustNationality] = useState("");
+  const [custAddress, setCustAddress] = useState("");
+  const [custDob, setCustDob] = useState("");
+  const [custPassport, setCustPassport] = useState("");
+  const [custPassportExpiry, setCustPassportExpiry] = useState("");
+  const [custPreferredContact, setCustPreferredContact] = useState("WhatsApp");
+  const [custReferral, setCustReferral] = useState("");
+  const [custMarketingOptIn, setCustMarketingOptIn] = useState(false);
+  const [custNotes, setCustNotes] = useState("");
+  const [custAttachments, setCustAttachments] = useState<PrivateAttachmentMeta[]>([]);
+  const [duplicateMatches, setDuplicateMatches] = useState<
+    { id: string; name: string; email: string; phone?: string | null }[]
+  >([]);
+  const [custSaving, setCustSaving] = useState(false);
 
   const calculateLiveStats = (list: CRMTravelerRecord[]): CRMStats => {
     const total = list.length;
@@ -493,26 +523,20 @@ export default function CustomerCRMCommandCenter() {
   };
 
   const confirmDeleteTraveler = async () => {
-    if (!travelerToDelete) return;
+    if (!travelerToDelete || !voidReason.trim()) return;
     const target = travelerToDelete;
-    setTravelerToDelete(null);
-
-    const updated = travelers.filter((t) => t.id !== target.id);
-    setTravelers(updated);
-    setStats(calculateLiveStats(updated));
-
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(CRM_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-    }
-
-    setToastNotice(`Customer "${target.name}" has been permanently removed from CRM records.`);
-    setTimeout(() => setToastNotice(null), 4000);
-
     try {
-      await adminApi.delete(`/users/${target.id}`);
-    } catch {}
+      await adminApi.post(`/crm/customers/${target.id}/void`, {
+        reason: voidReason.trim(),
+      });
+      setTravelerToDelete(null);
+      setVoidReason("");
+      setToastNotice(`Customer "${target.name}" has been voided with audit reason.`);
+      setTimeout(() => setToastNotice(null), 4000);
+      fetchCRMData();
+    } catch (err: any) {
+      alert(err?.message || "Failed to void customer.");
+    }
   };
 
   const fetchCRMData = async () => {
@@ -632,7 +656,21 @@ export default function CustomerCRMCommandCenter() {
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900">Customer CRM</h1>
           <p className="text-xs text-slate-500 mt-0.5">Unified customer lifecycle · Lead pipeline · Revenue attribution</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => {
+                setDuplicateMatches([]);
+                setCustMarketingOptIn(false);
+                setAddCustOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-bold text-white bg-[#0A0060] rounded-lg hover:bg-[#120088] transition-colors"
+            >
+              <Plus className="size-3.5" />
+              Add customer
+            </button>
+          )}
           <div className="flex items-center bg-slate-100 rounded-lg p-0.5">
             <button
               onClick={() => setViewMode("TABLE")}
@@ -844,6 +882,22 @@ export default function CustomerCRMCommandCenter() {
                             <p className="text-xs font-bold text-slate-800 truncate">{t.name}</p>
                             <p className="text-[10px] text-slate-400 truncate">{t.email}</p>
                             {t.phone && <p className="text-[10px] text-slate-400">{t.phone}</p>}
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              <span
+                                className={`text-[9px] font-medium px-1.5 py-0.5 rounded ${
+                                  (t as any).source === "MANUAL"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-blue-50 text-blue-700"
+                                }`}
+                              >
+                                {(t as any).sourceLabel || "Website"}
+                              </span>
+                              {(t as any).passportNumber && (
+                                <span className="text-[9px] font-mono text-slate-500">
+                                  Passport: {(t as any).passportNumber}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -958,36 +1012,26 @@ export default function CustomerCRMCommandCenter() {
                 <Trash2 className="size-6 text-rose-600" />
               </div>
               <div className="space-y-1">
-                <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Permanent Deletion</span>
+                <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Audit Void</span>
                 <h3 className="text-base font-bold font-display text-slate-900">
-                  Delete {travelerToDelete.name}?
+                  Void {travelerToDelete.name}?
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Are you sure you want to permanently delete <strong className="text-slate-800">{travelerToDelete.name}</strong> from the customer directory?
+                  Voiding hides this customer from active CRM lists while preserving bookings and audit history.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Email:</span>
-                <span className="font-semibold text-slate-800">{travelerToDelete.email}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Country:</span>
-                <span className="font-semibold text-slate-800">{travelerToDelete.country}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Tier:</span>
-                <span className="font-bold text-slate-800">{travelerToDelete.membershipTier} ({travelerToDelete.pointsBalance} pts)</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Lifetime Spend:</span>
-                <span className="font-bold text-emerald-700">GHS {travelerToDelete.lifetimeSpendGhs?.toLocaleString()}</span>
-              </div>
-              <div className="pt-2 text-[11px] text-rose-600 font-semibold border-t border-slate-200">
-                This action cannot be undone. All linked lead pipelines, inquiries, and booking records will be removed.
-              </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700">Reason for voiding *</label>
+              <input
+                type="text"
+                required
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="e.g. Duplicate profile / created in error"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -1000,13 +1044,223 @@ export default function CustomerCRMCommandCenter() {
               </button>
               <button
                 type="button"
+                disabled={!voidReason.trim()}
                 onClick={confirmDeleteTraveler}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Trash2 className="size-3.5" />
-                <span>Yes, Delete Traveler</span>
+                <Ban className="size-3.5" />
+                <span>Confirm Void</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Customer Modal */}
+      {addCustOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#0A0060]">Add Customer Manually</h2>
+                <p className="text-slate-500">
+                  Manual customers do not get a website login unless they sign up themselves.
+                </p>
+              </div>
+              <button type="button" onClick={() => setAddCustOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-5 text-slate-500" />
+              </button>
+            </div>
+
+            {duplicateMatches.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2">
+                <p className="font-bold text-amber-900">
+                  Possible duplicate customer found with this email or phone:
+                </p>
+                {duplicateMatches.map((m) => (
+                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-lg p-2 border border-amber-200">
+                    <div>
+                      <strong>{m.name}</strong> ({m.email} {m.phone ? `• ${m.phone}` : ""})
+                    </div>
+                    <div className="flex gap-1.5">
+                      <Link
+                        href={`/travelers/${m.id}`}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-800 hover:bg-slate-200"
+                      >
+                        Open existing
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            setCustSaving(true);
+                            await adminApi.post("/crm/customers", {
+                              mergeExistingId: m.id,
+                              name: custName.trim(),
+                              email: custEmail.trim(),
+                              phone: custPhone.trim() || undefined,
+                              nationality: custNationality.trim() || undefined,
+                              address: custAddress.trim() || undefined,
+                              dateOfBirth: custDob || undefined,
+                              passportNumber: custPassport.trim() || undefined,
+                              passportExpiry: custPassportExpiry.trim() || undefined,
+                              preferredContactMethod: custPreferredContact,
+                              referralSource: custReferral.trim() || undefined,
+                              marketingOptIn: custMarketingOptIn,
+                              notes: custNotes.trim() || undefined,
+                              attachments: custAttachments,
+                            });
+                            setAddCustOpen(false);
+                            setDuplicateMatches([]);
+                            await fetchCRMData();
+                          } catch (err: any) {
+                            alert(err?.message || "Merge failed.");
+                          } finally {
+                            setCustSaving(false);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#0A0060] font-bold text-white"
+                      >
+                        Merge &amp; update
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!custName.trim()) return;
+                if (!custEmail.trim()) {
+                  alert("Email is required for CRM customers. Use 'Add as lead instead' for phone-only walk-ins.");
+                  return;
+                }
+                try {
+                  setCustSaving(true);
+                  const dupRes = await adminApi.get<{ matches: any[] }>(
+                    `/crm/customers/check-duplicate?email=${encodeURIComponent(
+                      custEmail.trim(),
+                    )}&phone=${encodeURIComponent(custPhone.trim())}`,
+                  );
+                  if (dupRes.matches && dupRes.matches.length > 0 && duplicateMatches.length === 0) {
+                    setDuplicateMatches(dupRes.matches);
+                    setCustSaving(false);
+                    return;
+                  }
+                  await adminApi.post("/crm/customers", {
+                    name: custName.trim(),
+                    email: custEmail.trim(),
+                    phone: custPhone.trim() || undefined,
+                    nationality: custNationality.trim() || undefined,
+                    address: custAddress.trim() || undefined,
+                    dateOfBirth: custDob || undefined,
+                    passportNumber: custPassport.trim() || undefined,
+                    passportExpiry: custPassportExpiry.trim() || undefined,
+                    preferredContactMethod: custPreferredContact,
+                    referralSource: custReferral.trim() || undefined,
+                    marketingOptIn: custMarketingOptIn,
+                    notes: custNotes.trim() || undefined,
+                    attachments: custAttachments,
+                  });
+                  setAddCustOpen(false);
+                  setCustName("");
+                  setCustEmail("");
+                  setCustPhone("");
+                  setCustNotes("");
+                  setCustAttachments([]);
+                  setDuplicateMatches([]);
+                  await fetchCRMData();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to add customer.");
+                } finally {
+                  setCustSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
+                  <input type="text" required value={custName} onChange={(e) => setCustName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email Address *</label>
+                  <input type="email" value={custEmail} onChange={(e) => setCustEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                  {!custEmail.trim() && (
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-amber-700">
+                      <span>Phone-only walk-in without email?</span>
+                      <Link
+                        href={`/travelers/pipeline?addLead=1&name=${encodeURIComponent(custName)}&phone=${encodeURIComponent(custPhone)}`}
+                        className="font-bold text-[#0A0060] underline"
+                      >
+                        Add as lead instead →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input type="text" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nationality</label>
+                  <input type="text" value={custNationality} onChange={(e) => setCustNationality(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Address</label>
+                  <input type="text" value={custAddress} onChange={(e) => setCustAddress(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Date of Birth (Optional)</label>
+                  <input type="date" value={custDob} onChange={(e) => setCustDob(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Passport Number (Optional)</label>
+                  <input type="text" value={custPassport} onChange={(e) => setCustPassport(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Passport Expiry (Optional)</label>
+                  <input type="text" placeholder="YYYY-MM-DD" value={custPassportExpiry} onChange={(e) => setCustPassportExpiry(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Preferred Contact Method</label>
+                  <select value={custPreferredContact} onChange={(e) => setCustPreferredContact(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Phone">Phone</option>
+                    <option value="Email">Email</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">How they found us</label>
+                  <input type="text" placeholder="e.g. Walk-in, Instagram, Referral" value={custReferral} onChange={(e) => setCustReferral(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={custMarketingOptIn}
+                  onChange={(e) => setCustMarketingOptIn(e.target.checked)}
+                />
+                <span className="font-semibold text-slate-700">OK to receive marketing messages</span>
+              </label>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
+                <textarea rows={2} value={custNotes} onChange={(e) => setCustNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+
+              <PrivateAttachmentsField entityType="CUSTOMER" value={custAttachments} onChange={setCustAttachments} />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddCustOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={custSaving} className="rounded-xl bg-[#0A0060] px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {custSaving ? "Saving..." : "Save Customer"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
