@@ -55,7 +55,7 @@ export class EventsController {
   // ADMIN ONLY: Delete event (cascades registrations)
   @Delete(':id')
   @UseGuards(AdminAuthGuard, PermissionsGuard)
-  @RequirePermissions('consult.events.manage')
+  @RequirePermissions('consult.events.delete')
   async deleteEvent(@Param('id') id: string) {
     return this.eventsService.deleteEvent(id);
   }

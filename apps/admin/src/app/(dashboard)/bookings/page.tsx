@@ -22,6 +22,7 @@ import {
   Eye,
   Trash2 } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
 import {
   PrivateAttachmentsField,
   PrivateAttachmentMeta,
@@ -77,8 +78,13 @@ export default function BookingsManagement() {
   const [offlineLinkedReceiptId, setOfflineLinkedReceiptId] = useState("");
   const [invoicesList, setInvoicesList] = useState<{ id: string; invoiceNumber: string; customerName: string }[]>([]);
   const [receiptsList, setReceiptsList] = useState<{ id: string; receiptNumber: string; customerName: string }[]>([]);
+  const { checkPermission } = useRole();
+  const canManage = checkPermission("bookings.manage");
+  const canDelete = checkPermission("bookings.delete");
   const [voidTarget, setVoidTarget] = useState<BookingRecord | null>(null);
   const [voidReason, setVoidReason] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<BookingRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [offlineSuccess, setOfflineSuccess] = useState(false);
 
   const fetchBookings = async () => {
@@ -368,7 +374,7 @@ export default function BookingsManagement() {
                     <td className="px-6 py-4 text-slate-500 text-[11px]">
                       {new Date(booking.createdAt).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
                       <Link
                         href={`/bookings/${booking.id}`}
                         className="px-3 py-1 rounded-full bg-slate-100 hover:bg-[#0A0060] hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1"
@@ -376,13 +382,23 @@ export default function BookingsManagement() {
                         <Eye className="size-3" />
                         <span>Detail</span>
                       </Link>
-                      <button
-                        onClick={() => handleDeleteOffline(booking.id)}
-                        className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1"
-                      >
-                        <Trash2 className="size-3" />
-                        <span>Delete</span>
-                      </button>
+                      {canManage && booking.status !== "VOID" && (
+                        <button
+                          onClick={() => handleDeleteOffline(booking.id)}
+                          className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1"
+                        >
+                          <span>Void</span>
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          onClick={() => setDeleteTarget(booking)}
+                          className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1"
+                        >
+                          <Trash2 className="size-3" />
+                          <span>Delete</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -644,6 +660,47 @@ export default function BookingsManagement() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-rose-700">
+              Delete Booking Permanently?
+            </h3>
+            <p className="text-slate-600">
+              This permanently deletes the booking for <strong>{deleteTarget.travelerName}</strong> ({deleteTarget.tripTitle || deleteTarget.type}) and its private attached files. Bookings with a successful payment or linked paid invoice/receipt cannot be deleted — use <strong>Void</strong> instead so Finance totals remain accurate.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  try {
+                    setDeleting(true);
+                    await adminApi.delete(`/booking/admin/${deleteTarget.id}`);
+                    setDeleteTarget(null);
+                    fetchBookings();
+                  } catch (err: any) {
+                    alert(err?.message || "Failed to delete booking.");
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
           </div>
         </div>
       )}

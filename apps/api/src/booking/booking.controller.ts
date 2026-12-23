@@ -100,6 +100,13 @@ export class BookingController {
     return this.bookingService.createOfflineBooking(body, req.user);
   }
 
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('bookings.delete')
+  @Delete('admin/:id')
+  async deleteBookingPermanently(@Param('id') id: string, @Req() req: any) {
+    return this.bookingService.deleteBookingPermanently(id, req.user);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post('payment-intent')
   async createPaymentIntent(@Body() body: any) {

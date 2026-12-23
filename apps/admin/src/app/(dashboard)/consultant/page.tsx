@@ -1,13 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
 
 import { useSearchParams } from "next/navigation";
 import { RoleGuard } from "@/components/role-guard";
 import { useRole } from "@/lib/roles";
 import { adminApi } from "@/lib/api";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
 import {  
-  Users, 
+  Users,
+  Plus, 
   Target, 
   FolderOpen, 
   Plane,
@@ -73,7 +79,40 @@ type Student = {
 
 export default function ConsultantPage() {
   const { checkPermission } = useRole();
+  const canCreateStudent = checkPermission("consult.students.create");
+  const canCreateApp = checkPermission("consult.applications.create");
+  const canDeleteApp = checkPermission("consult.applications.delete");
+  const canDeleteDoc = checkPermission("consult.documents.delete");
   const searchParams = useSearchParams();
+
+  // Manual Student & Application Modals
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
+  const [stName, setStName] = useState("");
+  const [stEmail, setStEmail] = useState("");
+  const [stPhone, setStPhone] = useState("");
+  const [stDob, setStDob] = useState("");
+  const [stSchool, setStSchool] = useState("");
+  const [stLevel, setStLevel] = useState("Undergraduate");
+  const [stDest, setStDest] = useState("");
+  const [stCourse, setStCourse] = useState("");
+  const [stIntake, setStIntake] = useState("");
+  const [stUnder18, setStUnder18] = useState(false);
+  const [stGuardianName, setStGuardianName] = useState("");
+  const [stGuardianEmail, setStGuardianEmail] = useState("");
+  const [stGuardianPhone, setStGuardianPhone] = useState("");
+  const [stNotes, setStNotes] = useState("");
+  const [stAttachments, setStAttachments] = useState<PrivateAttachmentMeta[]>([]);
+  const [stSaving, setStSaving] = useState(false);
+
+  const [addAppOpen, setAddAppOpen] = useState(false);
+  const [appName, setAppName] = useState("");
+  const [appEmail, setAppEmail] = useState("");
+  const [appPhone, setAppPhone] = useState("");
+  const [appDest, setAppDest] = useState("");
+  const [appCourse, setAppCourse] = useState("");
+  const [appIntake, setAppIntake] = useState("");
+  const [appNotes, setAppNotes] = useState("");
+  const [appSaving, setAppSaving] = useState(false);
   const initialTab = (searchParams?.get("tab") as TabType) || "crm";
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -140,12 +179,12 @@ export default function ConsultantPage() {
   const confirmDeleteStudent = async () => {
     if (!studentToDelete) return;
     try {
-      await adminApi.delete(`/study/applications/${studentToDelete.id}`);
-    } catch {
-      // Mock / local graceful continuation
+      await adminApi.delete(`/study/admin/applications/${studentToDelete.id}`);
+      setStudents((prev) => prev.filter((item) => item.id !== studentToDelete.id));
+      setStudentToDelete(null);
+    } catch (err: any) {
+      alert(err?.message || "Failed to delete student application.");
     }
-    setStudents(prev => prev.filter((item) => item.id !== studentToDelete.id));
-    setStudentToDelete(null);
   };
 
   const fetchStudents = async () => {
@@ -532,7 +571,27 @@ export default function ConsultantPage() {
                     <h2 className="text-lg font-bold text-slate-900">Student Applicant Directory & Case Management</h2>
                     <p className="text-xs text-slate-500 mt-1">Click Manage to review dossier, verify documents, and update stages.</p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canCreateStudent && (
+                      <button
+                        type="button"
+                        onClick={() => setAddStudentOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A0060] hover:bg-[#120088] px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                      >
+                        <Plus className="size-3.5" />
+                        <span>Add student manually</span>
+                      </button>
+                    )}
+                    {canCreateApp && (
+                      <button
+                        type="button"
+                        onClick={() => setAddAppOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                      >
+                        <Plus className="size-3.5" />
+                        <span>Add application</span>
+                      </button>
+                    )}
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
                       <input 
@@ -606,13 +665,15 @@ export default function ConsultantPage() {
                             >
                               Manage <ArrowRight className="size-3" />
                             </button>
-                            <button
-                              onClick={() => setStudentToDelete(s)}
-                              className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              title="Delete Student"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                            {canDeleteApp && (
+                              <button
+                                onClick={() => setStudentToDelete(s)}
+                                className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                title="Delete Application"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -762,11 +823,20 @@ export default function ConsultantPage() {
             {/* TAB: VISA */}
             {activeTab === "visa" && (
               <div className="space-y-6 animate-in fade-in duration-300">
-                <div className="flex flex-col sm:flex-row justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-lg font-bold text-slate-900">Visa Guidance & CAS Pipeline</h2>
-                    <p className="text-xs text-slate-500 mt-1">Track holding funds compliance, CAS issuance, DS-160, and embassy interviews.</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Student visa tracking is unified in the main Visa Pipeline. View or manage appointments, documents, and embassy stages there.
+                    </p>
                   </div>
+                  <Link
+                    href="/travelers/visa-pipeline?source=CONSULT"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0060] hover:bg-[#120088] px-4 py-2 text-xs font-bold text-white shrink-0"
+                  >
+                    <span>Open Visa Pipeline</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
 
                 <div className="overflow-x-auto border border-slate-100 rounded-xl">
@@ -775,7 +845,7 @@ export default function ConsultantPage() {
                       <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                         <th className="px-4 py-3">Student</th>
                         <th className="px-4 py-3">Visa Route</th>
-                        <th className="px-4 py-3">Current Stage</th>
+                        <th className="px-4 py-3">Application Stage / Visa Status</th>
                         <th className="px-4 py-3 text-right">Action</th>
                       </tr>
                     </thead>
@@ -786,12 +856,27 @@ export default function ConsultantPage() {
                             No active visa cases. Students transitioning to the visa application stage will appear here for CAS and embassy guidance.
                           </td>
                         </tr>
-                      ) : students.map((s) => (
+                      ) : students.map((s) => {
+                        const stageDisplay =
+                          s.visa_status && s.visa_status !== 'Not Started'
+                            ? s.visa_status
+                            : s.stage === 'COMPLETED'
+                            ? '6. Completed'
+                            : s.stage === 'VISA_APPLICATION'
+                            ? '5. Visa Application'
+                            : s.stage?.replace(/_/g, ' ') || 'Not Started';
+                        return (
                         <tr key={s.id} className="hover:bg-slate-50/50 transition-colors">
                           <td className="px-4 py-4 font-semibold text-slate-900 text-sm">{s.applicant_name}</td>
                           <td className="px-4 py-4 text-xs text-slate-700 font-medium">{s.destination} Student Visa</td>
-                          <td className="px-4 py-4 text-xs font-bold text-slate-700">{s.visa_status || 'Not Started'}</td>
-                          <td className="px-4 py-4 text-right">
+                          <td className="px-4 py-4 text-xs font-bold text-slate-700">{stageDisplay}</td>
+                          <td className="px-4 py-4 text-right space-x-2">
+                             <Link
+                              href="/travelers/visa-pipeline?source=CONSULT"
+                              className="px-3 py-1.5 bg-indigo-50 text-[#0A0060] text-xs font-bold rounded-lg hover:bg-indigo-100 transition-colors inline-block"
+                             >
+                               Visa Pipeline
+                             </Link>
                              <button 
                               onClick={() => setSelectedStudent(s)}
                               className="px-3 py-1.5 border border-slate-200 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
@@ -800,7 +885,8 @@ export default function ConsultantPage() {
                              </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -850,7 +936,8 @@ export default function ConsultantPage() {
         {/* Student Drawer Overlay */}
         {selectedStudent && (
           <StudentDrawer 
-            student={selectedStudent} 
+            student={selectedStudent}
+            canDeleteDoc={canDeleteDoc} 
             onClose={() => {
               setSelectedStudent(null);
               refreshData();
@@ -916,11 +1003,217 @@ export default function ConsultantPage() {
         )}
 
       </div>
+
+      {/* Add Student Manually Modal */}
+      {addStudentOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold text-[#0A0060]">Add Student Manually</h2>
+              <button type="button" onClick={() => setAddStudentOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-5 text-slate-500" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!stName.trim() || !stEmail.trim()) return;
+                try {
+                  setStSaving(true);
+                  const dup = await adminApi.get<{ matches: any[] }>(
+                    `/crm/customers/check-duplicate?email=${encodeURIComponent(stEmail.trim())}`,
+                  );
+                  if (dup?.matches && dup.matches.length > 0) {
+                    alert(
+                      `A student/customer with email ${stEmail.trim()} already exists (${dup.matches[0].name}). Use "Add application" to create a new application for them instead.`,
+                    );
+                    setStSaving(false);
+                    return;
+                  }
+                  await adminApi.post("/study/admin/students", {
+                    name: stName.trim(),
+                    email: stEmail.trim(),
+                    phone: stPhone.trim() || undefined,
+                    dateOfBirth: stDob || undefined,
+                    school: stSchool.trim() || undefined,
+                    studyLevel: stLevel,
+                    destination: stDest.trim() || undefined,
+                    course: stCourse.trim() || undefined,
+                    intake: stIntake.trim() || undefined,
+                    isUnder18: stUnder18,
+                    guardianName: stUnder18 ? stGuardianName.trim() : undefined,
+                    guardianEmail: stUnder18 ? stGuardianEmail.trim() : undefined,
+                    guardianPhone: stUnder18 ? stGuardianPhone.trim() : undefined,
+                    notes: stNotes.trim() || undefined,
+                    attachments: stAttachments,
+                  });
+                  setAddStudentOpen(false);
+                  setStName("");
+                  setStEmail("");
+                  setStPhone("");
+                  setStDest("");
+                  setStCourse("");
+                  setStNotes("");
+                  setStAttachments([]);
+                  window.location.reload();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to add student.");
+                } finally {
+                  setStSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
+                  <input type="text" required value={stName} onChange={(e) => setStName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email *</label>
+                  <input type="email" required value={stEmail} onChange={(e) => setStEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input type="text" value={stPhone} onChange={(e) => setStPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Date of Birth</label>
+                  <input type="date" value={stDob} onChange={(e) => setStDob(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Current / Previous School</label>
+                  <input type="text" value={stSchool} onChange={(e) => setStSchool(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Study Level</label>
+                  <select value={stLevel} onChange={(e) => setStLevel(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="Foundation">Foundation</option>
+                    <option value="Undergraduate">Undergraduate</option>
+                    <option value="Postgraduate">Postgraduate</option>
+                    <option value="PhD">PhD / Research</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Destination Country</label>
+                  <input type="text" value={stDest} onChange={(e) => setStDest(e.target.value)} placeholder="e.g. United Kingdom, Canada" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Course</label>
+                  <input type="text" value={stCourse} onChange={(e) => setStCourse(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Intake</label>
+                  <input type="text" value={stIntake} onChange={(e) => setStIntake(e.target.value)} placeholder="e.g. September 2027" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
+                <input type="checkbox" checked={stUnder18} onChange={(e) => setStUnder18(e.target.checked)} />
+                <span className="font-semibold text-slate-700">Student is under 18 (require guardian details)</span>
+              </label>
+              {stUnder18 && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <input type="text" placeholder="Guardian Name" value={stGuardianName} onChange={(e) => setStGuardianName(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 bg-white" />
+                  <input type="email" placeholder="Guardian Email" value={stGuardianEmail} onChange={(e) => setStGuardianEmail(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 bg-white" />
+                  <input type="text" placeholder="Guardian Phone" value={stGuardianPhone} onChange={(e) => setStGuardianPhone(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 bg-white" />
+                </div>
+              )}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
+                <textarea rows={2} value={stNotes} onChange={(e) => setStNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <PrivateAttachmentsField entityType="CUSTOMER" value={stAttachments} onChange={setStAttachments} label="Student Documents (Private Bucket)" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddStudentOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={stSaving} className="rounded-xl bg-[#0A0060] px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {stSaving ? "Saving..." : "Save Student"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Application Manually Modal */}
+      {addAppOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold text-[#0A0060]">Add Application Manually</h2>
+              <button type="button" onClick={() => setAddAppOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-5 text-slate-500" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!appName.trim() || !appEmail.trim() || !appDest.trim()) return;
+                try {
+                  setAppSaving(true);
+                  await adminApi.post("/study/admin/applications", {
+                    applicantName: appName.trim(),
+                    applicantEmail: appEmail.trim(),
+                    applicantPhone: appPhone.trim() || undefined,
+                    destination: appDest.trim(),
+                    course: appCourse.trim() || undefined,
+                    intake: appIntake.trim() || undefined,
+                    notes: appNotes.trim() || undefined,
+                  });
+                  setAddAppOpen(false);
+                  window.location.reload();
+                } catch (err: any) {
+                  alert(err?.message || "Failed to create application.");
+                } finally {
+                  setAppSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Student Name *</label>
+                  <input type="text" required value={appName} onChange={(e) => setAppName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Student Email *</label>
+                  <input type="email" required value={appEmail} onChange={(e) => setAppEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input type="text" value={appPhone} onChange={(e) => setAppPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Destination Country *</label>
+                  <input type="text" required value={appDest} onChange={(e) => setAppDest(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Course</label>
+                  <input type="text" value={appCourse} onChange={(e) => setAppCourse(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Intake</label>
+                  <input type="text" value={appIntake} onChange={(e) => setAppIntake(e.target.value)} placeholder="e.g. September 2027" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
+                <textarea rows={2} value={appNotes} onChange={(e) => setAppNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddAppOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={appSaving} className="rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {appSaving ? "Saving..." : "Create Application"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </RoleGuard>
   );
 }
 
-function StudentDrawer({ student, onClose, onAdvanceStage, onUpdateDoc, onAddNote, onUpdateTest }: any) {
+function StudentDrawer({ student, canDeleteDoc, onClose, onAdvanceStage, onUpdateDoc, onAddNote, onUpdateTest }: any) {
   const [noteText, setNoteText] = useState("");
   const [selectedStage, setSelectedStage] = useState(student.stage);
 
@@ -1047,6 +1340,24 @@ function StudentDrawer({ student, onClose, onAdvanceStage, onUpdateDoc, onAddNot
                       }`}>
                         {d.status}
                       </span>
+                    )}
+                    {canDeleteDoc && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Permanently delete document "${d.name}"?`)) return;
+                          try {
+                            await adminApi.delete(`/study/admin/documents/${d.id}`);
+                            window.location.reload();
+                          } catch (err: any) {
+                            alert(err?.message || "Failed to delete document.");
+                          }
+                        }}
+                        className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
+                        title="Delete Document"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
                 </div>

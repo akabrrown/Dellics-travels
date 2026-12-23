@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
 import {
   Users,
   Search,
@@ -24,7 +25,9 @@ import {
   FileText,
   Sparkles,
   ArrowRight,
-  RefreshCw
+  RefreshCw,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export interface StudentConsultationRequest {
@@ -123,6 +126,22 @@ function mapDbToUi(item: any): StudentConsultationRequest {
 }
 
 export function ConsultationManager({ onNavigateToConsultants }: { onNavigateToConsultants?: () => void }) {
+  const { checkPermission } = useRole();
+  const canCreateConsult = checkPermission("consult.consultations.create");
+  const canDeleteConsult = checkPermission("consult.consultations.delete");
+  const [addConsultOpen, setAddConsultOpen] = useState(false);
+  const [cFirstName, setCFirstName] = useState("");
+  const [cLastName, setCLastName] = useState("");
+  const [cEmail, setCEmail] = useState("");
+  const [cPhone, setCPhone] = useState("");
+  const [cDest, setCDest] = useState("");
+  const [cCourse, setCCourse] = useState("");
+  const [cMode, setCMode] = useState("In-Person");
+  const [cDate, setCDate] = useState("");
+  const [cNotes, setCNotes] = useState("");
+  const [cSaving, setCSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<StudentConsultationRequest | null>(null);
+  const [deletingConsult, setDeletingConsult] = useState(false);
   const [requests, setRequests] = useState<StudentConsultationRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -378,6 +397,16 @@ export function ConsultationManager({ onNavigateToConsultants }: { onNavigateToC
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {canCreateConsult && (
+            <button
+              type="button"
+              onClick={() => setAddConsultOpen(true)}
+              className="px-3.5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#d6500a] text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="size-3.5" />
+              <span>Add consultation</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={loadRequests}
@@ -625,6 +654,16 @@ export function ConsultationManager({ onNavigateToConsultants }: { onNavigateToC
                         >
                           Dossier
                         </button>
+                        {canDeleteConsult && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(req)}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
+                            title="Delete consultation permanently"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -638,6 +677,138 @@ export function ConsultationManager({ onNavigateToConsultants }: { onNavigateToC
       {/* ========================================================================= */}
       {/* 1. ASSIGN CONSULTANT MODAL (Fully Responsive bottom sheet / centered) */}
       {/* ========================================================================= */}
+
+      {addConsultOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#0A0060]">Add Consultation Manually</h3>
+              <button type="button" onClick={() => setAddConsultOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="size-4 text-slate-500" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!cFirstName.trim() || !cEmail.trim() || !cPhone.trim()) return;
+                try {
+                  setCSaving(true);
+                  await adminApi.post("/consultations/admin/manual", {
+                    firstName: cFirstName.trim(),
+                    lastName: cLastName.trim() || undefined,
+                    email: cEmail.trim(),
+                    phone: cPhone.trim(),
+                    destination: cDest.trim() || undefined,
+                    course: cCourse.trim() || undefined,
+                    channel: cMode,
+                    preferredDate: cDate || undefined,
+                    notes: cNotes.trim() || undefined,
+                  });
+                  setAddConsultOpen(false);
+                  setCFirstName("");
+                  setCLastName("");
+                  setCEmail("");
+                  setCPhone("");
+                  setCDest("");
+                  setCCourse("");
+                  setCNotes("");
+                  showToast("Manual consultation logged.");
+                  await loadRequests();
+                } catch (err: any) {
+                  showToast(err?.message || "Failed to add consultation.");
+                } finally {
+                  setCSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">First Name *</label>
+                  <input type="text" required value={cFirstName} onChange={(e) => setCFirstName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Last Name</label>
+                  <input type="text" value={cLastName} onChange={(e) => setCLastName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email *</label>
+                  <input type="email" required value={cEmail} onChange={(e) => setCEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone *</label>
+                  <input type="text" required value={cPhone} onChange={(e) => setCPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Preferred Destination</label>
+                  <input type="text" value={cDest} onChange={(e) => setCDest(e.target.value)} placeholder="e.g. UK, Canada, Europe" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Course / Interest</label>
+                  <input type="text" value={cCourse} onChange={(e) => setCCourse(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mode / Channel</label>
+                  <select value={cMode} onChange={(e) => setCMode(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                    <option value="In-Person">In-Person (Walk-in)</option>
+                    <option value="Phone Call">Phone Call</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Virtual (Zoom/Meet)">Virtual (Zoom/Meet)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Preferred Date</label>
+                  <input type="date" value={cDate} onChange={(e) => setCDate(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
+                <textarea rows={2} value={cNotes} onChange={(e) => setCNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddConsultOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+                <button type="submit" disabled={cSaving} className="rounded-xl bg-[#0A0060] px-5 py-2 font-bold text-white disabled:opacity-50">
+                  {cSaving ? "Saving..." : "Log Consultation"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-rose-700">Delete Consultation Request?</h3>
+            <p className="text-slate-600">
+              This permanently deletes the consultation request for <strong>{deleteTarget.studentName}</strong> ({deleteTarget.referenceId}). This is recorded in the Audit Log.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleteTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={deletingConsult}
+                onClick={async () => {
+                  try {
+                    setDeletingConsult(true);
+                    await adminApi.delete(`/consultations/admin/${deleteTarget.id}`);
+                    setDeleteTarget(null);
+                    showToast("Consultation deleted.");
+                    await loadRequests();
+                  } catch (err: any) {
+                    showToast(err?.message || "Failed to delete consultation.");
+                  } finally {
+                    setDeletingConsult(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-50"
+              >
+                {deletingConsult ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {assigningRequest && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 text-slate-900 animate-in fade-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">

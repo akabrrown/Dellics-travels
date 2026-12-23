@@ -60,10 +60,10 @@ export class InquiriesController {
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
-  @RequirePermissions('support.reply')
+  @RequirePermissions('support.delete')
   @Delete(':id')
-  @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.inquiries.remove(id);
+  @HttpCode(200)
+  remove(@Param('id') id: string, @Req() req: any) {
+    return this.inquiries.remove(id, req.user);
   }
 }

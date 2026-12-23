@@ -1,4 +1,6 @@
 export interface DellicsSharedConfig {
+  readonly iataNumber?: string;
+  readonly accreditationLabel: string;
   readonly hq: {
     readonly address: string;
     readonly postalAddress: string;

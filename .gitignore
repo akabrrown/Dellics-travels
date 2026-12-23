@@ -85,3 +85,6 @@ scratch/test_*.js
 scratch/verify_*.js
 scratch/capture_*.js
 
+
+# Private local attachment uploads in dev
+apps/api/private-uploads/

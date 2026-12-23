@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Patch,
@@ -55,6 +56,13 @@ export class CrmController {
     @Req() req: any,
   ) {
     return this.crmService.voidCustomer(id, body.reason, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('travelers.delete')
+  @Delete('customers/:id')
+  async deleteCustomer(@Param('id') id: string, @Req() req: any) {
+    return this.crmService.deleteCustomer(id, req.user);
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
@@ -165,6 +173,13 @@ export class CrmController {
     @Req() req: any,
   ) {
     return this.crmService.voidLead(id, body.reason, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('leads.delete')
+  @Delete('pipeline/:id')
+  async deleteLead(@Param('id') id: string, @Req() req: any) {
+    return this.crmService.deleteLead(id, req.user);
   }
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)

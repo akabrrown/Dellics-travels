@@ -1,5 +1,6 @@
-import { Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RolesService } from '../roles/roles.service';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
 import { UpdateConsultationDto } from './dto/update-consultation.dto';
 import { CreateConsultantDto } from './dto/create-consultant.dto';
@@ -11,7 +12,10 @@ import { ConsultationStatus } from '@prisma/client';
 export class ConsultationsService {
   private readonly logger = new Logger(ConsultationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rolesService: RolesService,
+  ) {}
 
   private generateReference(): string {
     const randomDigits = Math.floor(100000 + Math.random() * 900000);
@@ -235,6 +239,68 @@ export class ConsultationsService {
       status: 'success',
       data: updated,
     };
+  }
+
+  async createManual(dto: any, adminUser: any) {
+    if (!dto.firstName?.trim() || !dto.email?.trim() || !dto.phone?.trim()) {
+      throw new BadRequestException('First name, email, and phone are required.');
+    }
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+    let reference = this.generateReference();
+    let exists = await this.prisma.consultationRequest.findUnique({ where: { reference } });
+    while (exists) {
+      reference = this.generateReference();
+      exists = await this.prisma.consultationRequest.findUnique({ where: { reference } });
+    }
+
+    const created = await this.prisma.consultationRequest.create({
+      data: {
+        reference,
+        first_name: dto.firstName.trim(),
+        last_name: dto.lastName?.trim() || '',
+        email: dto.email.trim().toLowerCase(),
+        phone: dto.phone.trim(),
+        preferred_destination: dto.destination?.trim() || 'General',
+        desired_program: dto.course?.trim() || 'General Study Advisory',
+        desired_degree: dto.studyLevel?.trim() || null,
+        consultation_mode: dto.channel?.trim() || 'In-Person',
+        preferred_date: dto.preferredDate?.trim() || null,
+        notes: dto.notes?.trim() || null,
+        internal_notes: `Manual — added by ${adminName}`,
+        status: 'PENDING',
+      },
+    });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULTATION_CREATED_MANUAL',
+      targetEmail: created.email,
+      details: { consultationId: created.id, reference: created.reference },
+    });
+
+    return { status: 'success', data: created };
+  }
+
+  async deleteConsultation(id: string, adminUser: any) {
+    const existing = await this.prisma.consultationRequest.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException(`Consultation ${id} not found`);
+
+    await this.prisma.consultationRequest.delete({ where: { id } });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULTATION_DELETED',
+      targetEmail: existing.email,
+      details: {
+        consultationId: id,
+        reference: existing.reference,
+        name: `${existing.first_name} ${existing.last_name}`.trim(),
+      },
+    });
+
+    return { status: 'success', message: 'Consultation deleted permanently.' };
   }
 }
 

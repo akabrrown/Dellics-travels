@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 
 @Injectable()
 export class BookingService {
@@ -14,6 +15,7 @@ export class BookingService {
     private configService: ConfigService,
     private prisma: PrismaService,
     private rolesService: RolesService,
+    private attachmentsService: AttachmentsService,
   ) {
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
     const supabaseKey = this.configService.get<string>(
@@ -934,6 +936,89 @@ export class BookingService {
     });
 
     return { status: 'success', message: 'Booking voided successfully', data: updated };
+  }
+
+  async deleteBookingPermanently(id: string, adminUser?: any) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: { trip: { include: { user: true } }, payments: true },
+    });
+    if (booking) {
+      const hasSucceededPayment = booking.payments.some((p) => p.status === 'SUCCEEDED');
+      let hasPaidInvoiceOrReceipt = false;
+      if (booking.linked_invoice_id) {
+        const inv = await this.prisma.manualInvoice.findUnique({
+          where: { id: booking.linked_invoice_id },
+          select: { amount_paid: true, status: true },
+        });
+        if (inv && (Number(inv.amount_paid) > 0 || inv.status !== 'DRAFT')) {
+          hasPaidInvoiceOrReceipt = true;
+        }
+      }
+      if (booking.linked_receipt_id) {
+        const rct = await this.prisma.standaloneReceipt.findUnique({
+          where: { id: booking.linked_receipt_id },
+          select: { status: true },
+        });
+        if (rct && rct.status === 'PAID') {
+          hasPaidInvoiceOrReceipt = true;
+        }
+      }
+      if (hasSucceededPayment || hasPaidInvoiceOrReceipt) {
+        throw new BadRequestException(
+          'Cannot delete a booking that has a successful payment or linked paid invoice/receipt. Use "Void/Cancel with reason" instead so Finance totals remain accurate.',
+        );
+      }
+      const attIds = Array.isArray(booking.attachments)
+        ? (booking.attachments as any[]).map((a) => a?.id).filter(Boolean)
+        : [];
+      await this.prisma.payment.deleteMany({ where: { booking_id: id } });
+      await this.prisma.rewardsLedger.deleteMany({ where: { booking_id: id } });
+      await this.prisma.review.deleteMany({ where: { booking_id: id } });
+      await this.prisma.booking.delete({ where: { id } });
+      if (attIds.length > 0) {
+        await this.attachmentsService.deleteAttachments(attIds);
+      }
+      await this.rolesService.logAudit({
+        actorId: adminUser?.id || 'system',
+        actorEmail: adminUser?.email || 'admin',
+        action: 'BOOKING_DELETED',
+        targetEmail: booking.trip?.user?.email || undefined,
+        details: {
+          bookingId: id,
+          type: booking.type,
+          supplierRef: booking.supplier_ref,
+          travelerName: booking.trip?.user?.name,
+        },
+      });
+      return { status: 'success', message: 'Booking deleted permanently.' };
+    }
+
+    const tourBooking = await this.prisma.tourBooking.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+    if (!tourBooking) {
+      throw new NotFoundException('Booking not found');
+    }
+    if (tourBooking.status === 'CONFIRMED' || tourBooking.status === 'COMPLETED') {
+      throw new BadRequestException(
+        'Cannot delete a tour booking that has a confirmed/completed payment. Use Void/Cancel with reason instead.',
+      );
+    }
+    await this.prisma.tourBooking.delete({ where: { id } });
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'BOOKING_DELETED',
+      targetEmail: tourBooking.user?.email || tourBooking.lead_pax_email || undefined,
+      details: {
+        bookingId: id,
+        type: 'PACKAGE',
+        paystackRef: tourBooking.paystack_reference,
+      },
+    });
+    return { status: 'success', message: 'Tour booking deleted permanently.' };
   }
 }
 

@@ -464,6 +464,7 @@ type ViewMode = "TABLE" | "PIPELINE";
 export default function CustomerCRMCommandCenter() {
   const { checkPermission } = useRole();
   const canManage = checkPermission("travelers.manage");
+  const canDeleteCust = checkPermission("travelers.delete");
   const [travelers, setTravelers] = useState<CRMTravelerRecord[]>([]);
   const [pipeline, setPipeline] = useState<Record<string, PipelineLead[]>>(DEFAULT_PIPELINE);
   const [stats, setStats] = useState<CRMStats>(EMPTY_STATS);
@@ -477,6 +478,9 @@ export default function CustomerCRMCommandCenter() {
   const [toastNotice, setToastNotice] = useState<string | null>(null);
   const [travelerToDelete, setTravelerToDelete] = useState<CRMTravelerRecord | null>(null);
   const [voidReason, setVoidReason] = useState("");
+  const [permDeleteTarget, setPermDeleteTarget] = useState<CRMTravelerRecord | null>(null);
+  const [permDeleteErr, setPermDeleteErr] = useState("");
+  const [permDeleting, setPermDeleting] = useState(false);
 
   // Add Customer Modal
   const [addCustOpen, setAddCustOpen] = useState(false);
@@ -955,12 +959,26 @@ export default function CustomerCRMCommandCenter() {
                       <button
                         type="button"
                         onClick={() => handleDelete(t)}
-                        className="px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1 cursor-pointer"
-                        title="Delete customer record"
+                        className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        title="Void customer record"
                       >
-                        <Trash2 className="size-3" />
-                        <span>Delete</span>
+                        <Ban className="size-3" />
+                        <span>Void</span>
                       </button>
+                      {canDeleteCust && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPermDeleteErr("");
+                            setPermDeleteTarget(t);
+                          }}
+                          className="ml-1 px-3 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Delete customer permanently"
+                        >
+                          <Trash2 className="size-3" />
+                          <span>Delete</span>
+                        </button>
+                      )}
                     </td>
                     </tr>
                   );
@@ -1261,6 +1279,55 @@ export default function CustomerCRMCommandCenter() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {permDeleteTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-rose-700">
+              Delete Customer {permDeleteTarget.name}?
+            </h3>
+            <p className="text-slate-600">
+              This permanently removes <strong>{permDeleteTarget.name}</strong> ({permDeleteTarget.email}), linked leads/interactions, and private attachments. Blocked automatically if bookings, invoices, receipts, or payments exist.
+            </p>
+            {permDeleteErr && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 font-semibold">
+                {permDeleteErr}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPermDeleteTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={permDeleting}
+                onClick={async () => {
+                  try {
+                    setPermDeleting(true);
+                    setPermDeleteErr("");
+                    await adminApi.delete(`/crm/customers/${permDeleteTarget.id}`);
+                    setPermDeleteTarget(null);
+                    setToastNotice(`Customer "${permDeleteTarget.name}" permanently deleted.`);
+                    setTimeout(() => setToastNotice(null), 4000);
+                    fetchCRMData();
+                  } catch (err: any) {
+                    setPermDeleteErr(err?.message || "Cannot delete customer.");
+                  } finally {
+                    setPermDeleting(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-50"
+              >
+                {permDeleting ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
           </div>
         </div>
       )}

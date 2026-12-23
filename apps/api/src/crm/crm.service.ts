@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 import { maskPassport } from '../visa/visa.service';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class CrmService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rolesService: RolesService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
   private async canViewFullPassport(adminUser?: any): Promise<boolean> {
@@ -923,5 +925,96 @@ export class CrmService {
     });
 
     return { status: 'success', data: { lead: updatedLead, customer } };
+  }
+
+  async deleteCustomer(id: string, adminUser: any) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      include: {
+        trips: { include: { bookings: { include: { payments: true } } } },
+        tourBookings: true,
+        ota_bookings: true,
+      },
+    });
+    if (!existing) throw new NotFoundException('Customer not found.');
+    if (existing.role === 'ADMIN') {
+      throw new BadRequestException('Admin accounts cannot be deleted here.');
+    }
+
+    const bookingCount =
+      existing.trips.reduce((s, t) => s + t.bookings.length, 0) +
+      existing.tourBookings.length +
+      existing.ota_bookings.length;
+    const paymentCount = existing.trips.reduce(
+      (s, t) => s + t.bookings.reduce((ps, b) => ps + b.payments.length, 0),
+      0,
+    );
+    const [invoiceCount, receiptCount] = await Promise.all([
+      this.prisma.manualInvoice.count({ where: { customer_id: id } }),
+      this.prisma.standaloneReceipt.count({ where: { customer_id: id } }),
+    ]);
+
+    if (bookingCount > 0 || paymentCount > 0 || invoiceCount > 0 || receiptCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete customer because they have linked records (${bookingCount} booking(s), ${invoiceCount} invoice(s), ${receiptCount} receipt(s), ${paymentCount} payment(s)). Delete or void those records first, or deactivate/void the customer instead.`,
+      );
+    }
+
+    const attIds = Array.isArray(existing.crm_attachments)
+      ? (existing.crm_attachments as any[]).map((a) => a?.id).filter(Boolean)
+      : [];
+
+    await this.prisma.passwordResetToken.deleteMany({ where: { user_id: id } });
+    await this.prisma.customerInteraction.deleteMany({ where: { user_id: id } });
+    await this.prisma.leadPipeline.deleteMany({ where: { user_id: id } });
+    await this.prisma.trip.deleteMany({ where: { user_id: id } });
+    await this.prisma.user.delete({ where: { id } });
+    if (attIds.length > 0) {
+      await this.attachmentsService.deleteAttachments(attIds);
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CUSTOMER_DELETED',
+      targetEmail: existing.email,
+      details: {
+        customerId: id,
+        name: existing.name,
+        email: existing.email,
+        phone: existing.phone,
+      },
+    });
+
+    return { status: 'success', message: 'Customer deleted permanently.' };
+  }
+
+  async deleteLead(id: string, adminUser: any) {
+    const existing = await this.prisma.leadPipeline.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Lead not found.');
+
+    const attIds = Array.isArray(existing.attachments)
+      ? (existing.attachments as any[]).map((a) => a?.id).filter(Boolean)
+      : [];
+
+    await this.prisma.leadPipeline.delete({ where: { id } });
+    if (attIds.length > 0) {
+      await this.attachmentsService.deleteAttachments(attIds);
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'LEAD_DELETED',
+      targetEmail: existing.contact_email || undefined,
+      details: {
+        leadId: id,
+        contactName: existing.contact_name,
+        interest: existing.interest,
+        stage: existing.stage,
+      },
+    });
+
+    return { status: 'success', message: 'Lead deleted permanently.' };
   }
 }

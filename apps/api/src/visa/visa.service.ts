@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 
 export const VISA_STAGES = [
   'ENQUIRY',
@@ -31,6 +32,7 @@ export class VisaService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rolesService: RolesService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
   private async canViewFullPassport(adminUser: any): Promise<boolean> {
@@ -532,5 +534,34 @@ export class VisaService {
     });
 
     return { status: 'success', data: updated };
+  }
+
+  async deleteCase(id: string, adminUser: any) {
+    const existing = await this.assertCaseAccess(id, adminUser);
+    const attIds = Array.isArray(existing.attachments)
+      ? (existing.attachments as any[]).map((a) => a?.id).filter(Boolean)
+      : [];
+
+    await this.prisma.visaCaseHistory.deleteMany({ where: { visa_case_id: id } });
+    await this.prisma.visaCase.delete({ where: { id } });
+    if (attIds.length > 0) {
+      await this.attachmentsService.deleteAttachments(attIds);
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'VISA_CASE_DELETED',
+      targetEmail: existing.client_email || undefined,
+      details: {
+        visaCaseId: id,
+        caseNumber: existing.case_number,
+        clientName: existing.client_name,
+        destinationCountry: existing.destination_country,
+        visaType: existing.visa_type,
+      },
+    });
+
+    return { status: 'success', message: 'Visa case deleted permanently.' };
   }
 }

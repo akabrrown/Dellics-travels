@@ -40,7 +40,7 @@ export class CatalogController {
 
   @Delete('schools/:id')
   @UseGuards(AdminAuthGuard, PermissionsGuard)
-  @RequirePermissions('consult.catalog.manage')
+  @RequirePermissions('consult.catalog.delete')
   async deleteSchool(@Param('id') id: string) {
     return this.catalogService.deleteSchool(id);
   }

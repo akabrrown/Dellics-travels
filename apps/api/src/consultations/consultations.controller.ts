@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -57,6 +58,20 @@ export class ConsultationsController {
     @Body() dto: UpdateConsultationDto,
   ) {
     return this.consultationsService.update(id, dto);
+  }
+
+  @Post('admin/manual')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.consultations.create')
+  async createManual(@Body() body: any, @Req() req: any) {
+    return this.consultationsService.createManual(body, req.user);
+  }
+
+  @Delete('admin/:id')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.consultations.delete')
+  async deleteConsultation(@Param('id') id: string, @Req() req: any) {
+    return this.consultationsService.deleteConsultation(id, req.user);
   }
 }
 

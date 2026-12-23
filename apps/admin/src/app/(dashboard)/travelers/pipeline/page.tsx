@@ -17,6 +17,7 @@ import {
   Plus,
   UserPlus,
   Ban,
+  Trash2,
   X,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
@@ -100,6 +101,7 @@ function daysInStage(createdAt: string) {
 export default function LeadPipelineBoardPage() {
   const { checkPermission } = useRole();
   const canManage = checkPermission("travelers.manage");
+  const canDeleteLead = checkPermission("leads.delete");
   const [pipeline, setPipeline] = useState<Record<string, PipelineLead[]>>(EMPTY_PIPELINE);
   const [loading, setLoading] = useState(false);
   const [sourceFilter, setSourceFilter] = useState("ALL");
@@ -127,6 +129,8 @@ export default function LeadPipelineBoardPage() {
   const [voidTarget, setVoidTarget] = useState<PipelineLead | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidSaving, setVoidSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PipelineLead | null>(null);
+  const [deletingLead, setDeletingLead] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -378,6 +382,16 @@ export default function LeadPipelineBoardPage() {
                             >
                               <Ban className="size-3" />
                             </button>
+                            {canDeleteLead && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(lead)}
+                                className="p-1 text-slate-400 hover:text-rose-700 rounded"
+                                title="Delete lead permanently"
+                              >
+                                <Trash2 className="size-3" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -596,6 +610,42 @@ export default function LeadPipelineBoardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Lead Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-rose-700">Delete Lead Permanently?</h3>
+            <p className="text-slate-600">
+              This will permanently delete the lead for{" "}
+              <strong>{deleteTarget.contact_name || deleteTarget.user?.name || deleteTarget.inquiry?.name || "this contact"}</strong>{" "}
+              and any attached private files. This is logged in the Audit Log and cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleteTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={deletingLead}
+                onClick={async () => {
+                  try {
+                    setDeletingLead(true);
+                    await adminApi.delete(`/crm/pipeline/${deleteTarget.id}`);
+                    setDeleteTarget(null);
+                    await fetchPipeline();
+                  } catch (err: any) {
+                    alert(err?.message || "Failed to delete lead.");
+                  } finally {
+                    setDeletingLead(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-50"
+              >
+                {deletingLead ? "Deleting..." : "Delete Permanently"}
+              </button>
+            </div>
           </div>
         </div>
       )}

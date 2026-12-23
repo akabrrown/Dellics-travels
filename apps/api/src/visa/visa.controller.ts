@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -55,5 +56,11 @@ export class VisaController {
     @Req() req: any,
   ) {
     return this.visaService.voidCase(id, body.reason, req.user);
+  }
+
+  @Delete(':id')
+  @RequirePermissions('visa.delete')
+  deleteCase(@Param('id') id: string, @Req() req: any) {
+    return this.visaService.deleteCase(id, req.user);
   }
 }

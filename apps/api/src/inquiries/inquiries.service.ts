@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 import { ZohoService } from '../zoho/zoho.service';
 import { CreateInquiryDto } from './dto/create-inquiry.dto';
 
@@ -16,6 +17,7 @@ export class InquiriesService {
     private readonly config: ConfigService,
     private readonly zohoService: ZohoService,
     private readonly rolesService: RolesService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
   async create(dto: CreateInquiryDto): Promise<{ received: true }> {
@@ -322,23 +324,40 @@ export class InquiriesService {
     return { status: 'success', data: item };
   }
 
-  async remove(id: string) {
+  async remove(id: string, adminUser?: any) {
     const item = await this.prisma.inquiry.findUnique({ where: { id } });
     if (!item) {
-      const { NotFoundException } = await import('@nestjs/common');
       throw new NotFoundException(`Inquiry ${id} not found`);
     }
 
-    // Delete related customer interactions and lead pipelines if they exist
+    const attIds = Array.isArray(item.attachments)
+      ? (item.attachments as any[]).map((a) => a?.id).filter(Boolean)
+      : [];
+
     await this.prisma.customerInteraction.deleteMany({
-      where: { inquiry_id: id }
+      where: { inquiry_id: id },
     });
-    
     await this.prisma.leadPipeline.deleteMany({
-      where: { inquiry_id: id }
+      where: { inquiry_id: id },
+    });
+    await this.prisma.inquiry.delete({ where: { id } });
+    if (attIds.length > 0) {
+      await this.attachmentsService.deleteAttachments(attIds);
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'INQUIRY_DELETED',
+      targetEmail: item.email || undefined,
+      details: {
+        inquiryId: id,
+        name: item.name,
+        channel: item.channel,
+        subject: item.subject,
+      },
     });
 
-    await this.prisma.inquiry.delete({ where: { id } });
     return { status: 'success', message: 'Inquiry deleted successfully' };
   }
 }

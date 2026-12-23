@@ -12,10 +12,21 @@ interface RoleGuardProps {
 }
 
 export function RoleGuard({ permission, moduleName, children }: RoleGuardProps) {
-  const { activeRole, checkPermission } = useRole();
+  const { activeRole, roleLoaded, checkPermission } = useRole();
   const permissionsList = Array.isArray(permission) ? permission : [permission];
   const allowed = permissionsList.some((p) => checkPermission(p));
   const permissionDisplay = permissionsList.join(" | ");
+
+  if (!roleLoaded) {
+    return (
+      <div className="max-w-md mx-auto my-20 p-8 text-center space-y-3">
+        <div className="mx-auto size-8 rounded-full border-2 border-[#0A0060]/20 border-t-[#0A0060] animate-spin" />
+        <p className="text-xs font-semibold text-slate-500">
+          Verifying permissions...
+        </p>
+      </div>
+    );
+  }
 
   if (allowed) {
     return <>{children}</>;

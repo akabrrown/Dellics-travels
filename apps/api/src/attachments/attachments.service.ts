@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as crypto from 'crypto';
@@ -141,6 +142,7 @@ export class AttachmentsService {
     const storagePath = `${cleanType.toLowerCase()}/${entityId || 'draft'}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeName}`;
 
     let bucket = PRIVATE_BUCKET;
+    const isProd = process.env.NODE_ENV === 'production';
 
     if (this.supabase) {
       await this.ensurePrivateBucket();
@@ -151,12 +153,20 @@ export class AttachmentsService {
           upsert: false,
         });
       if (error) {
+        if (isProd) {
+          this.logger.error(`Supabase private upload failed in production: ${error.message}`);
+          throw new ServiceUnavailableException('File uploads are not available right now');
+        }
         this.logger.warn(
           `Supabase private upload failed (${error.message}); using local private storage fallback.`,
         );
         bucket = 'local-private';
       }
     } else {
+      if (isProd) {
+        this.logger.error('Supabase env vars missing in production; blocking local disk upload.');
+        throw new ServiceUnavailableException('File uploads are not available right now');
+      }
       bucket = 'local-private';
     }
 
@@ -275,5 +285,29 @@ export class AttachmentsService {
       mimeType: att.mime_type,
       fileName: att.file_name,
     };
+  }
+
+  async deleteAttachments(ids: string[]) {
+    const cleanIds = (ids || []).filter(Boolean);
+    if (cleanIds.length === 0) return;
+    const records = await this.prisma.privateAttachment.findMany({
+      where: { id: { in: cleanIds } },
+    });
+    for (const att of records) {
+      if (att.storage_bucket !== 'local-private' && this.supabase) {
+        await this.supabase.storage
+          .from(att.storage_bucket)
+          .remove([att.storage_path])
+          .catch(() => {});
+      } else if (att.storage_bucket === 'local-private') {
+        const fullPath = path.join(this.localDir, att.storage_path);
+        if (fs.existsSync(fullPath)) {
+          fs.unlinkSync(fullPath);
+        }
+      }
+    }
+    await this.prisma.privateAttachment.deleteMany({
+      where: { id: { in: cleanIds } },
+    });
   }
 }

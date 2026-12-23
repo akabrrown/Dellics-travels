@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
   FileCheck2,
+  Trash2,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -96,6 +97,7 @@ export default function VisaPipelinePage() {
   const { checkPermission } = useRole();
   const canManage = checkPermission("visa.manage");
   const canVoid = checkPermission("visa.void");
+  const canDelete = checkPermission("visa.delete");
 
   const [cases, setCases] = useState<VisaCaseItem[]>([]);
   const [upcomingAppts, setUpcomingAppts] = useState<VisaCaseItem[]>([]);
@@ -147,6 +149,8 @@ export default function VisaPipelinePage() {
   const [voidTarget, setVoidTarget] = useState<VisaCaseItem | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidSaving, setVoidSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<VisaCaseItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const showToast = useCallback((msg: string, type: "success" | "error" = "success") => {
     setToast({ msg, type });
@@ -636,6 +640,16 @@ export default function VisaPipelinePage() {
                               <Ban className="size-4" />
                             </button>
                           )}
+                          {canDelete && !c.isConsultRecord && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(c)}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-700"
+                              title="Delete visa case permanently"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1083,6 +1097,49 @@ export default function VisaPipelinePage() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Modal */}
+        {deleteTarget && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
+              <h3 className="text-base font-bold text-rose-700">
+                Delete Visa Case {deleteTarget.caseNumber}?
+              </h3>
+              <p className="text-slate-600">
+                This will permanently delete <strong>{deleteTarget.clientName}</strong>&apos;s visa case ({deleteTarget.destinationCountry} · {deleteTarget.visaType}), its stage history, and any private attached files. This action is logged in the Audit Log and cannot be undone.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={async () => {
+                    try {
+                      setDeleting(true);
+                      await adminApi.delete(`/visa-cases/${deleteTarget.id}`);
+                      showToast(`Visa case ${deleteTarget.caseNumber} deleted.`);
+                      setDeleteTarget(null);
+                      await fetchAll();
+                    } catch (err: any) {
+                      showToast(err?.message || "Delete failed.", "error");
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                  className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-50"
+                >
+                  {deleting ? "Deleting..." : "Delete Permanently"}
+                </button>
+              </div>
             </div>
           </div>
         )}

@@ -253,9 +253,44 @@ export class StudyController {
 
   @Delete('past-questions/:id')
   @UseGuards(AdminAuthGuard, PermissionsGuard)
-  @RequirePermissions('consult.past_questions.manage')
-  async deletePastQuestion(@Param('id') id: string) {
-    return this.studyService.deletePastQuestion(id);
+  @RequirePermissions('consult.past_questions.delete')
+  async deletePastQuestion(@Param('id') id: string, @Req() req: any) {
+    return this.studyService.deletePastQuestion(id, req.user);
+  }
+
+  @Post('admin/students')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.students.create')
+  async createManualStudent(@Body() body: any, @Req() req: any) {
+    return this.studyService.createManualStudent(body, req.user);
+  }
+
+  @Post('admin/applications')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.applications.create')
+  async createManualApplication(@Body() body: any, @Req() req: any) {
+    return this.studyService.createManualApplication(body, req.user);
+  }
+
+  @Delete('admin/students/:userId')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.students.delete')
+  async deleteStudent(@Param('userId') userId: string, @Req() req: any) {
+    return this.studyService.deleteStudent(userId, req.user);
+  }
+
+  @Delete('admin/applications/:id')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.applications.delete')
+  async deleteApplication(@Param('id') id: string, @Req() req: any) {
+    return this.studyService.deleteApplication(id, req.user);
+  }
+
+  @Delete('admin/documents/:docId')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.documents.delete')
+  async adminDeleteDocument(@Param('docId') docId: string, @Req() req: any) {
+    return this.studyService.adminDeleteDocument(docId, req.user);
   }
 
   // ==========================================

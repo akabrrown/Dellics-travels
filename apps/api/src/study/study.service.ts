@@ -6,6 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RolesService } from '../roles/roles.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 import { DELLICS_SHARED } from '@dellics/config';
 import {
   StudyApplicationStage,
@@ -111,7 +113,11 @@ export class StudyService {
   private readonly logger = new Logger(StudyService.name);
   private supabase: any = null;
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rolesService: RolesService,
+    private readonly attachmentsService: AttachmentsService,
+  ) {
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
     if (supabaseUrl && supabaseKey) {
@@ -125,12 +131,16 @@ export class StudyService {
 
   async getStorageSignedUrl(storagePath: string, expiresIn: number = 3600): Promise<string> {
     if (!storagePath) return '';
-    if (storagePath.startsWith('http://') || storagePath.startsWith('https://')) {
+    if (
+      storagePath.startsWith('http://') ||
+      storagePath.startsWith('https://') ||
+      storagePath.startsWith('data:')
+    ) {
       return storagePath;
     }
     if (this.supabase) {
       try {
-        const { data, error } = await this.supabase.storage
+        const { data } = await this.supabase.storage
           .from('consult-documents')
           .createSignedUrl(storagePath, expiresIn);
         if (data?.signedUrl) return data.signedUrl;
@@ -138,8 +148,7 @@ export class StudyService {
         this.logger.warn(`Supabase createSignedUrl warning: ${e.message}`);
       }
     }
-    const supabaseUrl = process.env.SUPABASE_URL || 'https://gfypumkjomlvvpiiwdfq.supabase.co';
-    return `${supabaseUrl}/storage/v1/object/sign/consult-documents/${storagePath}?expires_in=${expiresIn}`;
+    return '';
   }
 
   async deleteStorageFile(storagePath: string): Promise<void> {
@@ -974,6 +983,9 @@ export class StudyService {
 
     // Generate signed URL (expires in 1 hour)
     const signedUrl = await this.getStorageSignedUrl(doc.file_url, 3600);
+    if (!signedUrl) {
+      throw new NotFoundException('Document file is not available in storage.');
+    }
     const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
 
     return {
@@ -1245,7 +1257,7 @@ export class StudyService {
     return { success: true, data: updated };
   }
 
-  async deletePastQuestion(id: string) {
+  async deletePastQuestion(id: string, adminUser?: any) {
     const existing = await this.prisma.pastQuestion.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Past question not found.');
 
@@ -1254,6 +1266,12 @@ export class StudyService {
     }
 
     await this.prisma.pastQuestion.delete({ where: { id } });
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'PAST_QUESTION_DELETED',
+      details: { id, title: existing.title, exam: existing.exam },
+    });
     return { success: true };
   }
 
@@ -1490,5 +1508,264 @@ export class StudyService {
 
     fs.writeFileSync(this.getPartnersFilePath(), JSON.stringify(filtered, null, 2), 'utf-8');
     return { success: true };
+  }
+
+  async createManualStudent(dto: any, adminUser: any) {
+    if (!dto.name?.trim()) {
+      throw new BadRequestException('Student name is required.');
+    }
+    const cleanEmail = dto.email?.trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new BadRequestException('Student email is required.');
+    }
+    const existing = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) {
+      throw new BadRequestException(
+        `A student/customer with email ${cleanEmail} already exists (${existing.name}).`,
+      );
+    }
+
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+    const parts = dto.name.trim().split(/\s+/);
+    const firstName = parts[0] || dto.name.trim();
+    const lastName = parts.slice(1).join(' ') || '';
+
+    const profileData = {
+      firstName,
+      lastName,
+      email: cleanEmail,
+      phone: dto.phone?.trim() || null,
+      dateOfBirth: dto.dateOfBirth || null,
+      school: dto.school?.trim() || null,
+      studyLevel: dto.studyLevel?.trim() || null,
+      destination: dto.destination?.trim() || null,
+      course: dto.course?.trim() || null,
+      intake: dto.intake?.trim() || null,
+      isUnder18: Boolean(dto.isUnder18),
+      parentName: dto.guardianName?.trim() || null,
+      parentEmail: dto.guardianEmail?.trim() || null,
+      parentPhone: dto.guardianPhone?.trim() || null,
+      notes: dto.notes?.trim() || null,
+      documents: Array.isArray(dto.attachments) ? dto.attachments : [],
+      source: 'MANUAL',
+      createdByName: adminName,
+      isVerified: true,
+      isCompleted: true,
+    };
+
+    const user = await this.prisma.user.create({
+      data: {
+        name: dto.name.trim(),
+        email: cleanEmail,
+        phone: dto.phone?.trim() || null,
+        date_of_birth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : null,
+        password_hash: null,
+        has_portal_login: false,
+        role: 'USER',
+        crm_source: 'MANUAL',
+        crm_created_by: adminName,
+        crm_notes: dto.notes?.trim() || null,
+        crm_attachments: Array.isArray(dto.attachments) ? dto.attachments : [],
+        student_profile: profileData as any,
+      },
+    });
+
+    let application: any = null;
+    if (dto.destination?.trim()) {
+      application = await this.prisma.studyApplication.create({
+        data: {
+          user_id: user.id,
+          applicant_name: user.name,
+          applicant_email: user.email,
+          applicant_phone: user.phone,
+          destination: dto.destination.trim(),
+          course: dto.course?.trim() || null,
+          intake: dto.intake?.trim() || 'Upcoming Intake',
+          stage: 'INITIAL_CONSULTATION',
+          status: 'IN_PROGRESS',
+        },
+      });
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULT_STUDENT_CREATED_MANUAL',
+      targetEmail: user.email,
+      details: { userId: user.id, applicationId: application?.id, destination: dto.destination },
+    });
+
+    return {
+      status: 'success',
+      data: {
+        user,
+        application,
+        sourceLabel: `Manual — added by ${adminName}`,
+      },
+    };
+  }
+
+  async createManualApplication(dto: any, adminUser: any) {
+    if (!dto.applicantName?.trim() || !dto.applicantEmail?.trim() || !dto.destination?.trim()) {
+      throw new BadRequestException('Student name, email, and destination are required.');
+    }
+    const cleanEmail = dto.applicantEmail.trim().toLowerCase();
+    const adminName = adminUser?.name || adminUser?.email || 'Staff';
+
+    let user = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: {
+          name: dto.applicantName.trim(),
+          email: cleanEmail,
+          phone: dto.applicantPhone?.trim() || null,
+          password_hash: null,
+          has_portal_login: false,
+          role: 'USER',
+          crm_source: 'MANUAL',
+          crm_created_by: adminName,
+        },
+      });
+    }
+
+    const app = await this.prisma.studyApplication.create({
+      data: {
+        user_id: user.id,
+        applicant_name: dto.applicantName.trim(),
+        applicant_email: cleanEmail,
+        applicant_phone: dto.applicantPhone?.trim() || user.phone,
+        destination: dto.destination.trim(),
+        course: dto.course?.trim() || null,
+        intake: dto.intake?.trim() || 'Upcoming Intake',
+        stage: dto.stage || 'INITIAL_CONSULTATION',
+        status: 'IN_PROGRESS',
+      },
+    });
+
+    if (dto.notes?.trim()) {
+      await this.prisma.studyNote.create({
+        data: {
+          study_application_id: app.id,
+          author_name: adminName,
+          text: `${dto.notes.trim()} [Manual — added by ${adminName}]`,
+        },
+      });
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULT_APPLICATION_CREATED_MANUAL',
+      targetEmail: cleanEmail,
+      details: { applicationId: app.id, destination: app.destination, course: app.course },
+    });
+
+    return {
+      status: 'success',
+      data: { ...app, sourceLabel: `Manual — added by ${adminName}` },
+    };
+  }
+
+  async deleteStudent(userId: string, adminUser: any) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        trips: { include: { bookings: { include: { payments: true } } } },
+        tourBookings: true,
+        ota_bookings: true,
+        study_applications: { include: { documents: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('Student not found.');
+    if (user.role === 'ADMIN') throw new BadRequestException('Cannot delete an admin user.');
+
+    const bookingCount =
+      user.trips.reduce((s, t) => s + t.bookings.length, 0) +
+      user.tourBookings.length +
+      user.ota_bookings.length;
+    const paymentCount = user.trips.reduce(
+      (s, t) => s + t.bookings.reduce((ps, b) => ps + b.payments.length, 0),
+      0,
+    );
+    const [invoiceCount, receiptCount] = await Promise.all([
+      this.prisma.manualInvoice.count({ where: { customer_id: userId } }),
+      this.prisma.standaloneReceipt.count({ where: { customer_id: userId } }),
+    ]);
+
+    if (bookingCount > 0 || paymentCount > 0 || invoiceCount > 0 || receiptCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete student because they have linked records (${bookingCount} booking(s), ${invoiceCount} invoice(s), ${receiptCount} receipt(s), ${paymentCount} payment(s)). Delete or void those first, or deactivate instead.`,
+      );
+    }
+
+    for (const app of user.study_applications) {
+      for (const doc of app.documents) {
+        await this.deleteStorageFile(doc.file_url);
+      }
+      await this.prisma.studyDocument.deleteMany({ where: { study_application_id: app.id } });
+      await this.prisma.studyTest.deleteMany({ where: { study_application_id: app.id } });
+      await this.prisma.studyNote.deleteMany({ where: { study_application_id: app.id } });
+    }
+    await this.prisma.studyApplication.deleteMany({ where: { user_id: userId } });
+    await this.prisma.passwordResetToken.deleteMany({ where: { user_id: userId } });
+    await this.prisma.customerInteraction.deleteMany({ where: { user_id: userId } });
+    await this.prisma.leadPipeline.deleteMany({ where: { user_id: userId } });
+    await this.prisma.user.delete({ where: { id: userId } });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULT_STUDENT_DELETED',
+      targetEmail: user.email,
+      details: { userId, name: user.name, applicationsDeleted: user.study_applications.length },
+    });
+
+    return { status: 'success', message: 'Student deleted permanently.' };
+  }
+
+  async deleteApplication(id: string, adminUser: any) {
+    const app = await this.prisma.studyApplication.findUnique({
+      where: { id },
+      include: { documents: true },
+    });
+    if (!app) throw new NotFoundException('Application not found.');
+
+    for (const doc of app.documents) {
+      await this.deleteStorageFile(doc.file_url);
+    }
+    await this.prisma.studyDocument.deleteMany({ where: { study_application_id: id } });
+    await this.prisma.studyTest.deleteMany({ where: { study_application_id: id } });
+    await this.prisma.studyNote.deleteMany({ where: { study_application_id: id } });
+    await this.prisma.studyApplication.delete({ where: { id } });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULT_APPLICATION_DELETED',
+      targetEmail: app.applicant_email,
+      details: { applicationId: id, applicantName: app.applicant_name, destination: app.destination },
+    });
+
+    return { status: 'success', message: 'Application deleted permanently.' };
+  }
+
+  async adminDeleteDocument(docId: string, adminUser: any) {
+    const doc = await this.prisma.studyDocument.findUnique({
+      where: { id: docId },
+      include: { study_application: true },
+    });
+    if (!doc) throw new NotFoundException('Document not found.');
+    await this.deleteStorageFile(doc.file_url);
+    await this.prisma.studyDocument.delete({ where: { id: docId } });
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'CONSULT_DOCUMENT_DELETED',
+      targetEmail: doc.study_application?.applicant_email,
+      details: { docId, docName: doc.name, applicationId: doc.study_application_id },
+    });
+
+    return { status: 'success', message: 'Document deleted permanently.' };
   }
 }

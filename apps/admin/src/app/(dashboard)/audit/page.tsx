@@ -129,6 +129,10 @@ export default function AuditLogPage() {
             <option value="ROLE_CREATED">Role Created</option>
             <option value="ROLE_PERMISSIONS_UPDATED">Role Permissions Edited</option>
             <option value="ROLE_DELETED">Role Deleted</option>
+            <option value="TEST_DATA_CLEARED">Test Data Cleared</option>
+            <option value="CUSTOMER_DELETED">Customer Deleted</option>
+            <option value="BOOKING_DELETED">Booking Deleted</option>
+            <option value="VISA_CASE_DELETED">Visa Case Deleted</option>
           </select>
 
           <button
@@ -169,6 +173,11 @@ export default function AuditLogPage() {
                     </td>
                     <td className="px-5 py-3.5 text-slate-700">
                       {entry.targetEmail || "—"}
+                      {entry.action.includes("DELETED") && (
+                        <span className="ml-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                          This record no longer exists
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-[11px] text-slate-500 max-w-xs truncate">
                       {entry.details ? JSON.stringify(entry.details) : "—"}

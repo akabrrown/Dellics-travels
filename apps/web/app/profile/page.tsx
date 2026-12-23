@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, SavedTraveler, UserBooking } from "@/context/auth-context";
 import { SITE } from "@/lib/site";
+import { DELLICS_SHARED } from "@dellics/config";
 import {
   User,
   Mail,
@@ -592,7 +593,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-600">
                   <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                  <span>GTA Licensed &amp; TOUGHA Member</span>
+                  <span>{DELLICS_SHARED.accreditationLabel} &amp; TOUGHA Member</span>
                 </div>
               </div>
             </div>
@@ -1278,7 +1279,7 @@ export default function ProfilePage() {
               <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Agency Identification</h4>
                 <p className="text-xs text-slate-600">
-                  Dellics Travels · GTA Licensed Agency
+                  Dellics Travels · {DELLICS_SHARED.accreditationLabel}
                 </p>
                 <p className="text-xs text-slate-500">
                   {SITE.address}

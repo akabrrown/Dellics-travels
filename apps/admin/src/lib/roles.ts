@@ -32,6 +32,12 @@ const EMPTY_ROLE: AdminRole = {
   permissions: {},
 };
 
+// Module-level cache so navigating between sidebar pages does not reset to EMPTY_ROLE
+let cachedToken: string | null = null;
+let cachedActiveRole: AdminRole | null = null;
+let cachedAllRoles: AdminRole[] = [];
+let inflightPromise: Promise<void> | null = null;
+
 export function hasPermission(role: AdminRole, permissionKey: string): boolean {
   if (role.id === "master_admin") return true;
   return Boolean(role.permissions?.[permissionKey]);
@@ -39,72 +45,126 @@ export function hasPermission(role: AdminRole, permissionKey: string): boolean {
 
 /**
  * Authoritative server-backed role & permissions hook.
- * Never trusts localStorage for roles or permission overrides.
+ * Caches loaded role per session token, retries once on transient failure,
+ * and never trusts localStorage for permission overrides.
  */
 export function useRole() {
-  const [activeRole, setActiveRoleState] = useState<AdminRole>(EMPTY_ROLE);
-  const [allRoles, setAllRolesState] = useState<AdminRole[]>([]);
-  const [roleLoaded, setRoleLoaded] = useState(false);
+  const initialToken =
+    typeof window !== "undefined" ? localStorage.getItem("dellics_admin_token") : null;
+  const hasWarmCache = Boolean(initialToken && initialToken === cachedToken && cachedActiveRole);
 
-  const syncFromServer = useCallback(async () => {
+  const [activeRole, setActiveRoleState] = useState<AdminRole>(
+    hasWarmCache && cachedActiveRole ? cachedActiveRole : EMPTY_ROLE
+  );
+  const [allRoles, setAllRolesState] = useState<AdminRole[]>(
+    hasWarmCache ? cachedAllRoles : []
+  );
+  const [roleLoaded, setRoleLoaded] = useState<boolean>(hasWarmCache);
+
+  const syncFromServer = useCallback(async (force = false) => {
     if (typeof window === "undefined") return;
     const token = localStorage.getItem("dellics_admin_token");
     if (!token) {
+      cachedToken = null;
+      cachedActiveRole = null;
+      cachedAllRoles = [];
       setActiveRoleState(EMPTY_ROLE);
       setAllRolesState([]);
       setRoleLoaded(true);
       return;
     }
 
-    try {
-      const meRes = await adminApi.get<{
-        status: string;
-        user: {
-          id: string;
-          name: string;
-          email: string;
-          roleId: string;
-          roleTitle: string;
-          permissions: Record<string, boolean>;
-        };
-      }>("/auth/admin/me");
+    if (!force && token === cachedToken && cachedActiveRole) {
+      setActiveRoleState(cachedActiveRole);
+      setAllRolesState(cachedAllRoles);
+      setRoleLoaded(true);
+      return;
+    }
 
-      if (meRes?.user) {
-        const serverRole: AdminRole = {
-          id: meRes.user.roleId,
-          title: meRes.user.roleTitle || meRes.user.roleId,
-          description: "",
-          badgeColor:
-            meRes.user.roleId === "master_admin"
-              ? "bg-purple-100 text-purple-800 border-purple-300"
-              : "bg-slate-100 text-slate-800 border-slate-300",
-          isCustom: false,
-          permissions: meRes.user.permissions || {},
-        };
-        setActiveRoleState(serverRole);
+    if (inflightPromise && !force) {
+      await inflightPromise;
+      if (cachedActiveRole && token === cachedToken) {
+        setActiveRoleState(cachedActiveRole);
+        setAllRolesState(cachedAllRoles);
+      }
+      setRoleLoaded(true);
+      return;
+    }
 
-        if (serverRole.id === "master_admin" || serverRole.permissions["team.view"]) {
-          const rolesRes = await adminApi
-            .get<{ status: string; data: AdminRole[] }>("/roles")
-            .catch(() => null);
-          if (rolesRes?.data && Array.isArray(rolesRes.data)) {
-            setAllRolesState(rolesRes.data);
-            const matched = rolesRes.data.find((r) => r.id === serverRole.id);
-            if (matched) setActiveRoleState(matched);
+    const fetchWithRetry = async () => {
+      let lastErr: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const meRes = await adminApi.get<{
+            status: string;
+            user: {
+              id: string;
+              name: string;
+              email: string;
+              roleId: string;
+              roleTitle: string;
+              permissions: Record<string, boolean>;
+            };
+          }>("/auth/admin/me");
+
+          if (meRes?.user) {
+            let resolvedRole: AdminRole = {
+              id: meRes.user.roleId,
+              title: meRes.user.roleTitle || meRes.user.roleId,
+              description: "",
+              badgeColor:
+                meRes.user.roleId === "master_admin"
+                  ? "bg-purple-100 text-purple-800 border-purple-300"
+                  : "bg-slate-100 text-slate-800 border-slate-300",
+              isCustom: false,
+              permissions: meRes.user.permissions || {},
+            };
+
+            let rolesList = cachedAllRoles;
+            if (resolvedRole.id === "master_admin" || resolvedRole.permissions["team.view"]) {
+              const rolesRes = await adminApi
+                .get<{ status: string; data: AdminRole[] }>("/roles")
+                .catch(() => null);
+              if (rolesRes?.data && Array.isArray(rolesRes.data)) {
+                rolesList = rolesRes.data;
+                const matched = rolesRes.data.find((r) => r.id === resolvedRole.id);
+                if (matched) resolvedRole = matched;
+              }
+            }
+
+            cachedToken = token;
+            cachedActiveRole = resolvedRole;
+            cachedAllRoles = rolesList;
+            setActiveRoleState(resolvedRole);
+            setAllRolesState(rolesList);
+            return;
+          }
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 350));
           }
         }
       }
-    } catch {
-      setActiveRoleState(EMPTY_ROLE);
+      if (lastErr) {
+        cachedActiveRole = null;
+        setActiveRoleState(EMPTY_ROLE);
+      }
+    };
+
+    try {
+      inflightPromise = fetchWithRetry();
+      await inflightPromise;
     } finally {
+      inflightPromise = null;
       setRoleLoaded(true);
     }
   }, []);
 
   useEffect(() => {
-    syncFromServer();
+    syncFromServer(false);
     const onAuthChanged = () => {
-      syncFromServer();
+      syncFromServer(true);
     };
     window.addEventListener("dellics_auth_changed", onAuthChanged);
     window.addEventListener("dellics_role_changed", onAuthChanged);
@@ -123,7 +183,7 @@ export function useRole() {
     activeRole,
     allRoles,
     roleLoaded,
-    refreshRoles: syncFromServer,
+    refreshRoles: () => syncFromServer(true),
     checkPermission,
   };
 }

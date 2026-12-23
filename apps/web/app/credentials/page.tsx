@@ -4,11 +4,12 @@ import { CheckCircle2 } from "lucide-react";
 import { PageHero } from "@/components/page-hero";
 import { SectionHeading } from "@/components/section-heading";
 import { CtaBanner } from "@/components/cta-banner";
+import { DELLICS_SHARED } from "@dellics/config";
 
 export const metadata: Metadata = {
   title: "Industry Credentials & Global Accreditations",
   description:
-    "Dellics Travels accreditations: GTA Licensed, Amadeus, Travelport, TOUGHA, Airalo, and Paystack secured.",
+    `Dellics Travels accreditations: ${DELLICS_SHARED.accreditationLabel}, Amadeus, Travelport, TOUGHA, Airalo, and Paystack secured.`,
 };
 
 const CREDENTIALS = [
