@@ -5,6 +5,8 @@ const PERMISSION_CATALOG = require("./permissions.json");
 const { lat, lng } = data.hq.coordinates;
 
 const DELLICS_SHARED = {
+  iataNumber: data.iataNumber || "",
+  accreditationLabel: data.accreditationLabel || "IATA Accredited",
   hq: {
     ...data.hq,
     maps: {
