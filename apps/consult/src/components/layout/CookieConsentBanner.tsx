@@ -11,7 +11,7 @@ export interface CookieConsentPreferences {
   timestamp: string;
 }
 
-const STORAGE_KEY = "dellics_consult_cookie_consent_v1";
+const STORAGE_KEY = "dellics_consult_cookie_consent_v2";
 
 export function CookieConsentBanner() {
   const [mounted, setMounted] = useState(false);
@@ -31,11 +31,11 @@ export function CookieConsentBanner() {
     }
   }, []);
 
-  const saveConsent = (analytics: boolean) => {
+  const saveConsent = (accepted: boolean) => {
     const preferences: CookieConsentPreferences = {
       necessary: true,
-      analytics,
-      marketing: false,
+      analytics: accepted,
+      marketing: accepted,
       timestamp: new Date().toISOString(),
     };
 
@@ -69,7 +69,7 @@ export function CookieConsentBanner() {
               <span>Your Privacy &amp; Cookie Preferences</span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-              We use strictly necessary cookies to keep you signed in to your student portal and securely process applications. We only load optional analytics cookies with your explicit consent to improve our guidance services.
+              We use strictly necessary cookies to keep you signed in to your student portal and securely process applications. We only load optional analytics and advertising cookies (such as Meta Pixel) with your explicit consent to improve our guidance and outreach.
             </p>
             <div className="pt-1">
               <Link

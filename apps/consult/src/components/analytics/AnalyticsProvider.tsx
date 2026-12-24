@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Script from "next/script";
 
-const STORAGE_KEY = "dellics_consult_cookie_consent_v1";
+const STORAGE_KEY = "dellics_consult_cookie_consent_v2";
 
 export function AnalyticsProvider() {
   const [consentGranted, setConsentGranted] = useState(false);

@@ -183,6 +183,7 @@ export default function PrivacyPolicyPage() {
               <li><strong>Visa Assistance:</strong> Providing guidance on student visa documentation, checklist reviews, and appointment procedures.</li>
               <li><strong>Portal Administration &amp; Security:</strong> Authenticating student logins, securing uploaded academic records, preventing unauthorized access, and maintaining audit trails.</li>
               <li><strong>Compliance with Legal Obligations:</strong> Complying with applicable laws, resolving disputes, and adhering to financial reporting requirements.</li>
+              <li><strong>Advertising Measurement (Consent-Gated):</strong> Where you explicitly accept marketing cookies in our Cookie Consent Banner, we use the Meta Pixel to measure consultation campaign performance. You may decline or withdraw consent at any time.</li>
             </ul>
           </section>
 

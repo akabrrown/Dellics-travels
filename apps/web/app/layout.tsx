@@ -8,6 +8,8 @@ import { AiWidget } from "@/components/layout/ai-widget";
 import { AuthProvider } from "@/context/auth-context";
 import { LocaleCurrencyProvider } from "@/context/locale-currency-context";
 import { Toaster } from "@/components/ui/sonner";
+import { CookieConsentBanner } from "@/components/layout/cookie-consent-banner";
+import { MetaPixel } from "@/components/analytics/meta-pixel";
 import { SITE } from "@/lib/site";
 import { TrustedTypesInjector } from "@/components/security/trusted-types";
 import "./globals.css";
@@ -75,6 +77,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <SiteFooter />
             <WhatsappWidget />
             <AiWidget />
+            <CookieConsentBanner />
+            <MetaPixel />
             <Toaster richColors position="top-center" />
           </LocaleCurrencyProvider>
         </AuthProvider>

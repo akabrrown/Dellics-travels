@@ -17,6 +17,7 @@ import {
   Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MetaPurchaseTracker } from "@/components/analytics/meta-purchase-tracker";
 
 interface HotelConfirmationProps {
   searchParams: Promise<{
@@ -81,6 +82,7 @@ export default async function HotelConfirmationPage({
 
   return (
     <div className="min-h-screen bg-slate-50 py-16 px-4 sm:px-6 lg:px-8">
+      <MetaPurchaseTracker value={Number(total)} currency={currency} reference={reference} />
       <div className="mx-auto max-w-2xl">
         {/* Status Header */}
         <div className="text-center space-y-3 mb-8">

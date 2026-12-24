@@ -67,7 +67,10 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-          { key: 'Content-Security-Policy', value: "base-uri 'none';" }
+          {
+            key: 'Content-Security-Policy',
+            value: "base-uri 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net; connect-src 'self' https://*.dellicstravels.com https://*.dellicseducation.com https://www.facebook.com https://connect.facebook.net http://localhost:3000; img-src 'self' data: blob: https: https://www.facebook.com; frame-src 'self' https://www.google.com https://maps.google.com https://www.facebook.com https://vercel.live;"
+          }
         ]
       },
       // De-index visa services and legacy pages from Google Search and other search engines

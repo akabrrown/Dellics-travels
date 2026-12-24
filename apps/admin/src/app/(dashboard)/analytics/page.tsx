@@ -1,6 +1,7 @@
 "use client";
 
 import { RoleGuard } from "@/components/role-guard";
+import { UnifiedFinancePanel } from "@/components/unified-finance-panel";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   TrendingUp,
@@ -362,8 +363,8 @@ export default function AnalyticsReports() {
                     <span className="size-2 rounded-full bg-emerald-500" />
                   </div>
                   <div className="mt-2">
-                    <p className="text-xl font-extrabold text-emerald-700">100% OK</p>
-                    <p className="text-[10px] text-emerald-800/80 line-clamp-2 mt-0.5">GDS, RateHawk & Airalo operational</p>
+                    <p className="text-xl font-extrabold text-emerald-700">{exec.alerts.supplierApiAlerts.count}</p>
+                    <p className="text-[10px] text-emerald-800/80 line-clamp-2 mt-0.5">{exec.alerts.supplierApiAlerts.label || "No supplier alerts"}</p>
                   </div>
                 </div>
 
@@ -393,6 +394,8 @@ export default function AnalyticsReports() {
               </div>
             </div>
 
+            <UnifiedFinancePanel title="Unified Financial Intelligence" />
+
             {/* Today vs This Month Executive Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* TODAY */}
@@ -413,15 +416,17 @@ export default function AnalyticsReports() {
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p className="text-[11px] font-semibold text-slate-500">Gross Sales Today</p>
                     <p className="text-xl font-extrabold text-[#0A0060] mt-1">{formatCurrency(exec.today.revenue)}</p>
-                    <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5 mt-1">
-                      <TrendingUp className="size-3" /> +14% vs yesterday
+                    <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                      {exec.today.bookingsCount > 0 ? `${exec.today.bookingsCount} booking(s) today` : "No sales recorded today"}
                     </span>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p className="text-[11px] font-semibold text-slate-500">Gross Profit Today</p>
                     <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatCurrency(exec.today.grossProfit)}</p>
-                    <span className="text-[10px] text-slate-500 font-medium mt-1 block">~20.5% Net Margin</span>
+                    <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                      {exec.today.revenue > 0 ? `${((exec.today.grossProfit / exec.today.revenue) * 100).toFixed(1)}% Margin` : "No data yet"}
+                    </span>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
@@ -456,8 +461,8 @@ export default function AnalyticsReports() {
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p className="text-[11px] font-semibold text-slate-500">Gross Booking Value</p>
                     <p className="text-xl font-extrabold text-[#0A0060] mt-1">{formatCurrency(exec.thisMonth.revenue)}</p>
-                    <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5 mt-1">
-                      <TrendingUp className="size-3" /> +28% YoY growth
+                    <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                      {exec.thisMonth.revenue > 0 ? "Current month total" : "No bookings this month"}
                     </span>
                   </div>
 
@@ -650,7 +655,11 @@ export default function AnalyticsReports() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">2. Supplier Cost</span>
                     <p className="text-lg font-extrabold text-rose-700 mt-1">- {formatCurrency(revenueIntel.waterfall.supplierCost)}</p>
                   </div>
-                  <p className="text-[10px] text-rose-600/80 mt-3">~79.5% GDS & RateHawk</p>
+                  <p className="text-[10px] text-rose-600/80 mt-3">
+                    {revenueIntel.waterfall.grossBookingValue > 0
+                      ? `${((revenueIntel.waterfall.supplierCost / revenueIntel.waterfall.grossBookingValue) * 100).toFixed(1)}% of GBV`
+                      : "No data yet"}
+                  </p>
                 </div>
 
                 {/* 3. Gross Margin */}
@@ -668,7 +677,11 @@ export default function AnalyticsReports() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">4. Gateway Costs</span>
                     <p className="text-lg font-extrabold text-amber-700 mt-1">- {formatCurrency(revenueIntel.waterfall.paymentProcessingFees)}</p>
                   </div>
-                  <p className="text-[10px] text-amber-600/80 mt-3">~1.95% Paystack/Cards</p>
+                  <p className="text-[10px] text-amber-600/80 mt-3">
+                    {revenueIntel.waterfall.grossBookingValue > 0
+                      ? `${((revenueIntel.waterfall.paymentProcessingFees / revenueIntel.waterfall.grossBookingValue) * 100).toFixed(2)}% of GBV`
+                      : "No data yet"}
+                  </p>
                 </div>
 
                 {/* 5. Net Contribution */}
@@ -891,7 +904,9 @@ export default function AnalyticsReports() {
 
               {/* 9-Stage Pipeline Cards */}
               <div className="space-y-3 pt-4">
-                {granularFunnel.map((item: any, idx: number) => {
+                {granularFunnel.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">No data yet</p>
+                ) : granularFunnel.map((item: any, idx: number) => {
                   const pctNumber = parseFloat(item.conversionOverall);
                   const isTopFunnel = idx < 3;
                   const isMidFunnel = idx >= 3 && idx < 6;
@@ -973,21 +988,7 @@ export default function AnalyticsReports() {
                 })}
               </div>
 
-              {/* Conversion Recommendations Box */}
-              <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-amber-950 mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <AlertTriangle className="size-6 text-amber-600 shrink-0" />
-                  <div>
-                    <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
-                      Primary Funnel Optimization Opportunity
-                    </h4>
-                    <p className="text-xs text-amber-800 mt-0.5">
-                      Stage 2 &rarr; Stage 3 exhibits the largest drop-off (35.1% drop-off during traveler details entry).
-                      Enabling Google 1-Tap Autofill and Saved Passenger Profiles will capture an estimated +GH₵ 340,000 monthly GBV.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              {/* End-to-End Funnel Status */}
             </div>
           </div>
         )}

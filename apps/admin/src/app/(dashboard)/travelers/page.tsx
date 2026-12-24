@@ -167,291 +167,15 @@ const PIPELINE_STAGE_COLORS: Record<string, string> = {
   LOST: "border-t-rose-400",
 };
 
-const CRM_STORAGE_KEY = "dellics_crm_travelers";
-
-const DEFAULT_CRM_TRAVELERS: CRMTravelerRecord[] = [
-  {
-    id: "trav-01",
-    name: "Kwame Asante Mensah",
-    email: "kwame.mensah@ghanaexec.com",
-    phone: "+233 24 456 7890",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "ELITE",
-    pointsBalance: 14250,
-    totalTrips: 8,
-    totalBookings: 11,
-    lifetimeSpendGhs: 148500,
-    lifetimeSpendUsd: 11880,
-    activeProducts: ["FLIGHTS", "HOTELS", "ESIM", "DIASPORA"],
-    currentStatus: "IN_TRANSIT",
-    primaryRouteOrInterest: "Accra (ACC) ⇄ London Heathrow (LHR) Business",
-    lastActive: "Today, 08:30 GMT",
-    passportVerified: true,
-    passportExpiry: "2031-08-15",
-    hasOpenInquiry: true,
-    inquirySummary: "LHR Chauffeur Transfer confirmation",
-    eSimActive: true,
-    leadSource: "CORPORATE_INQUIRY",
-    churnRiskDays: 12
-  },
-  {
-    id: "trav-02",
-    name: "Dr. Abena Serwaa Boateng",
-    email: "abena.boateng@korlebu.edu.gh",
-    phone: "+233 20 890 1234",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "VOYAGER",
-    pointsBalance: 6800,
-    totalTrips: 4,
-    totalBookings: 6,
-    lifetimeSpendGhs: 64200,
-    lifetimeSpendUsd: 5136,
-    activeProducts: ["FLIGHTS", "VISA", "HOTELS"],
-    currentStatus: "CONFIRMED",
-    primaryRouteOrInterest: "Accra (ACC) ⇄ Toronto Pearson (YYZ)",
-    lastActive: "Yesterday",
-    passportVerified: true,
-    passportExpiry: "2029-04-10",
-    hasOpenInquiry: false,
-    eSimActive: false,
-    leadSource: "DIRECT_SIGNUP",
-    churnRiskDays: 24
-  },
-  {
-    id: "trav-03",
-    name: "Marcus Chukwuemeka Osei",
-    email: "marcus.osei@londonfin.co.uk",
-    phone: "+44 7700 900123",
-    country: "United Kingdom",
-    countryCode: "GB",
-    membershipTier: "ELITE",
-    pointsBalance: 21500,
-    totalTrips: 12,
-    totalBookings: 15,
-    lifetimeSpendGhs: 210000,
-    lifetimeSpendUsd: 16800,
-    activeProducts: ["DIASPORA", "FLIGHTS", "TOURS", "HOTELS"],
-    currentStatus: "CONFIRMED",
-    primaryRouteOrInterest: "December in GH · Heritage & Chale Wote VIP Package",
-    lastActive: "2 days ago",
-    passportVerified: true,
-    passportExpiry: "2032-11-20",
-    hasOpenInquiry: true,
-    inquirySummary: "Elmina Castle Private Tour Guide requested",
-    eSimActive: true,
-    leadSource: "DIASPORA_PACKAGE",
-    churnRiskDays: 18
-  },
-  {
-    id: "trav-04",
-    name: "Nana Akua Frimpong",
-    email: "nana.akua@gmail.com",
-    phone: "+233 55 312 9988",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "EXPLORER",
-    pointsBalance: 1200,
-    totalTrips: 1,
-    totalBookings: 2,
-    lifetimeSpendGhs: 14500,
-    lifetimeSpendUsd: 1160,
-    activeProducts: ["VISA", "FLIGHTS"],
-    currentStatus: "LEAD",
-    primaryRouteOrInterest: "Schengen Visa Consultation (Germany/France)",
-    lastActive: "Today, 10:15 GMT",
-    passportVerified: false,
-    passportExpiry: "2027-02-18",
-    hasOpenInquiry: true,
-    inquirySummary: "French Embassy appointment slot query",
-    eSimActive: false,
-    leadSource: "VISA_REQUEST",
-    churnRiskDays: 5
-  },
-  {
-    id: "trav-05",
-    name: "David Kojo Acheampong",
-    email: "david.acheampong@stanbic.com.gh",
-    phone: "+233 24 112 3344",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "VOYAGER",
-    pointsBalance: 8400,
-    totalTrips: 5,
-    totalBookings: 7,
-    lifetimeSpendGhs: 82000,
-    lifetimeSpendUsd: 6560,
-    activeProducts: ["FLIGHTS", "ESIM", "HOTELS"],
-    currentStatus: "COMPLETED",
-    primaryRouteOrInterest: "Accra (ACC) ⇄ Dubai (DXB) Business",
-    lastActive: "3 weeks ago",
-    passportVerified: true,
-    passportExpiry: "2030-07-22",
-    hasOpenInquiry: false,
-    eSimActive: true,
-    leadSource: "CORPORATE_INQUIRY",
-    churnRiskDays: 68
-  },
-  {
-    id: "trav-06",
-    name: "Jessica Afia Ofori",
-    email: "jessica.ofori@atlantahealth.org",
-    phone: "+1 404 555 0192",
-    country: "United States",
-    countryCode: "US",
-    membershipTier: "VOYAGER",
-    pointsBalance: 5900,
-    totalTrips: 3,
-    totalBookings: 4,
-    lifetimeSpendGhs: 53000,
-    lifetimeSpendUsd: 4240,
-    activeProducts: ["DIASPORA", "TOURS", "ESIM"],
-    currentStatus: "INACTIVE",
-    primaryRouteOrInterest: "Cape Coast / Kakum Canopy Walk Family Retreat",
-    lastActive: "3 months ago",
-    passportVerified: true,
-    passportExpiry: "2028-10-14",
-    hasOpenInquiry: false,
-    eSimActive: false,
-    leadSource: "REFERRAL",
-    churnRiskDays: 95
-  },
-  {
-    id: "trav-07",
-    name: "Emmanuel Tetteh",
-    email: "emmanuel.tetteh@techghana.io",
-    phone: "+233 27 654 3210",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "EXPLORER",
-    pointsBalance: 950,
-    totalTrips: 1,
-    totalBookings: 1,
-    lifetimeSpendGhs: 9200,
-    lifetimeSpendUsd: 736,
-    activeProducts: ["FLIGHTS", "ESIM"],
-    currentStatus: "CONFIRMED",
-    primaryRouteOrInterest: "Accra (ACC) ⇄ Nairobi (NBO)",
-    lastActive: "Yesterday",
-    passportVerified: true,
-    passportExpiry: "2029-09-01",
-    hasOpenInquiry: false,
-    eSimActive: true,
-    leadSource: "FLIGHT_SEARCH",
-    churnRiskDays: 14
-  },
-  {
-    id: "trav-08",
-    name: "Bernice Konadu Agyemang",
-    email: "bernice.agyemang@vodafone.com.gh",
-    phone: "+233 50 123 7890",
-    country: "Ghana",
-    countryCode: "GH",
-    membershipTier: "ELITE",
-    pointsBalance: 17800,
-    totalTrips: 9,
-    totalBookings: 13,
-    lifetimeSpendGhs: 165000,
-    lifetimeSpendUsd: 13200,
-    activeProducts: ["FLIGHTS", "HOTELS", "VISA", "ESIM"],
-    currentStatus: "IN_TRANSIT",
-    primaryRouteOrInterest: "Accra (ACC) ⇄ New York (JFK) First Class",
-    lastActive: "Today, 06:45 GMT",
-    passportVerified: true,
-    passportExpiry: "2033-01-30",
-    hasOpenInquiry: false,
-    eSimActive: true,
-    leadSource: "CORPORATE_INQUIRY",
-    churnRiskDays: 8
-  }
-];
+const DEFAULT_CRM_TRAVELERS: CRMTravelerRecord[] = [];
 
 const DEFAULT_PIPELINE: Record<string, PipelineLead[]> = {
-  NEW: [
-    {
-      id: "lead-01",
-      stage: "NEW",
-      source: "FLIGHT_SEARCH",
-      estimated_value: 12500,
-      currency: "GHS",
-      notes: "Inquired about group flights to Kigali for 6 engineers",
-      next_followup: "Today, 14:00",
-      assigned_agent: "Sarah Mensah",
-      created_at: new Date().toISOString(),
-      user: { id: "u-1", name: "Kofi Owusu", email: "kofi.owusu@gmail.com", phone: "+233 24 332 1100", membership_tier: "EXPLORER" }
-    }
-  ],
-  CONTACTED: [
-    {
-      id: "lead-02",
-      stage: "CONTACTED",
-      source: "VISA_REQUEST",
-      estimated_value: 8500,
-      currency: "GHS",
-      notes: "UK Standard Visitor Visa application review",
-      next_followup: "Tomorrow, 10:00",
-      assigned_agent: "Grace Addo",
-      created_at: new Date().toISOString(),
-      user: { id: "u-2", name: "Nana Akua Frimpong", email: "nana.akua@gmail.com", phone: "+233 55 312 9988", membership_tier: "EXPLORER" }
-    }
-  ],
-  QUALIFIED: [
-    {
-      id: "lead-03",
-      stage: "QUALIFIED",
-      source: "DIASPORA_PACKAGE",
-      estimated_value: 45000,
-      currency: "GHS",
-      notes: "Year of Return 10-day VIP heritage package for 4 adults",
-      next_followup: "24 Oct 2026",
-      assigned_agent: "Emmanuel Osei",
-      created_at: new Date().toISOString(),
-      user: { id: "u-3", name: "Marcus Chukwuemeka Osei", email: "marcus.osei@londonfin.co.uk", phone: "+44 7700 900123", membership_tier: "ELITE" }
-    }
-  ],
-  PROPOSAL_SENT: [
-    {
-      id: "lead-04",
-      stage: "PROPOSAL_SENT",
-      source: "CORPORATE_INQUIRY",
-      estimated_value: 98000,
-      currency: "GHS",
-      notes: "Stanbic Bank Ghana annual executive corporate retreat flights to Mauritius",
-      next_followup: "25 Oct 2026",
-      assigned_agent: "Master Admin",
-      created_at: new Date().toISOString(),
-      user: { id: "u-4", name: "David Kojo Acheampong", email: "david.acheampong@stanbic.com.gh", phone: "+233 24 112 3344", membership_tier: "VOYAGER" }
-    }
-  ],
-  NEGOTIATING: [
-    {
-      id: "lead-05",
-      stage: "NEGOTIATING",
-      source: "TOUR_INQUIRY",
-      estimated_value: 32000,
-      currency: "GHS",
-      notes: "Safari package in Masai Mara + Zanzibar beach extension",
-      next_followup: "26 Oct 2026",
-      assigned_agent: "Sarah Mensah",
-      created_at: new Date().toISOString(),
-      user: { id: "u-5", name: "Dr. Abena Serwaa Boateng", email: "abena.boateng@korlebu.edu.gh", phone: "+233 20 890 1234", membership_tier: "VOYAGER" }
-    }
-  ],
-  WON: [
-    {
-      id: "lead-06",
-      stage: "WON",
-      source: "CORPORATE_INQUIRY",
-      estimated_value: 165000,
-      currency: "GHS",
-      notes: "Accra ⇄ New York JFK First Class tickets issued and paid",
-      next_followup: null,
-      assigned_agent: "Master Admin",
-      created_at: new Date().toISOString(),
-      user: { id: "u-6", name: "Bernice Konadu Agyemang", email: "bernice.agyemang@vodafone.com.gh", phone: "+233 50 123 7890", membership_tier: "ELITE" }
-    }
-  ],
+  NEW: [],
+  CONTACTED: [],
+  QUALIFIED: [],
+  PROPOSAL_SENT: [],
+  NEGOTIATING: [],
+  WON: [],
   LOST: [],
   DORMANT: []
 };
@@ -509,12 +233,12 @@ export default function CustomerCRMCommandCenter() {
     const esims = list.filter((t) => t.eSimActive).length;
     const inquiries = list.filter((t) => t.hasOpenInquiry).length;
     const atRisk = list.filter((t) => (t.churnRiskDays || 0) >= 60).length;
-    const won = 6;
+    const won = 0;
     return {
       totalCustomers: total,
       activeThisMonth: active,
       newLeads7d: leads,
-      conversionRate: total > 0 ? Math.round((won / (leads + won || 1)) * 100) : 48,
+      conversionRate: 0,
       activeEsims: esims,
       openInquiries: inquiries,
       atRiskCount: atRisk,
@@ -546,59 +270,33 @@ export default function CustomerCRMCommandCenter() {
   const fetchCRMData = async () => {
     try {
       setLoading(true);
-
-      // 1. Initialise from persistent storage or default seed
-      let initialList: CRMTravelerRecord[] = [];
-      if (typeof window !== "undefined") {
-        try {
-          const raw = localStorage.getItem(CRM_STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              initialList = parsed;
-            }
-          }
-        } catch {}
-      }
-
-      if (initialList.length === 0) {
-        initialList = DEFAULT_CRM_TRAVELERS;
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.setItem(CRM_STORAGE_KEY, JSON.stringify(DEFAULT_CRM_TRAVELERS));
-          } catch {}
-        }
-      }
-
-      // 2. Fetch live data if server has new records
       const [customersRes, pipelineRes, statsRes] = await Promise.allSettled([
         adminApi.get<{ data: CRMTravelerRecord[]; total: number }>("/crm/customers?limit=100"),
         adminApi.get<{ pipeline: Record<string, PipelineLead[]> }>("/crm/pipeline"),
         adminApi.get<CRMStats>("/crm/stats"),
       ]);
 
-      if (customersRes.status === "fulfilled" && customersRes.value?.data?.length > 0) {
-        initialList = customersRes.value.data;
-        setSyncNotice(`CRM synced - ${customersRes.value.total} customers loaded from live database`);
-      } else {
-        setSyncNotice(`CRM active - ${initialList.length} verified customer records loaded`);
-      }
+      const liveList =
+        customersRes.status === "fulfilled" && Array.isArray(customersRes.value?.data)
+          ? customersRes.value.data
+          : [];
+      setTravelers(liveList);
+      setSyncNotice(`CRM synced - ${liveList.length} customers loaded from live database`);
 
-      setTravelers(initialList);
-
-      if (pipelineRes.status === "fulfilled" && pipelineRes.value?.pipeline && Object.keys(pipelineRes.value.pipeline).length > 0) {
+      if (pipelineRes.status === "fulfilled" && pipelineRes.value?.pipeline) {
         setPipeline(pipelineRes.value.pipeline);
       } else {
         setPipeline(DEFAULT_PIPELINE);
       }
 
-      if (statsRes.status === "fulfilled" && statsRes.value?.totalCustomers) {
+      if (statsRes.status === "fulfilled" && statsRes.value) {
         setStats(statsRes.value);
       } else {
-        setStats(calculateLiveStats(initialList));
+        setStats(calculateLiveStats(liveList));
       }
     } catch {
-      setSyncNotice(null);
+      setTravelers([]);
+      setSyncNotice("Unable to load CRM records from server.");
     } finally {
       setLoading(false);
       setTimeout(() => setSyncNotice(null), 4000);

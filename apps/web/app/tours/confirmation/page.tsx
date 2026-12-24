@@ -12,6 +12,7 @@ import {
   Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MetaPurchaseTracker } from "@/components/analytics/meta-purchase-tracker";
 
 interface ConfirmationPageProps {
   searchParams: Promise<{
@@ -44,6 +45,11 @@ export default async function TourConfirmationPage({ searchParams }: Confirmatio
 
   return (
     <div className="min-h-screen bg-slate-50 py-16 px-4 sm:px-6 lg:px-8">
+      <MetaPurchaseTracker
+        value={Number(params.priceGhs || params.priceUsd || 0)}
+        currency={params.priceGhs ? "GHS" : "USD"}
+        reference={reference}
+      />
       <div className="mx-auto max-w-2xl">
         {/* Status Header */}
         <div className="text-center space-y-3 mb-8">

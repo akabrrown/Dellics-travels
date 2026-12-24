@@ -5,6 +5,7 @@ import { SiteHeader } from "../components/layout/site-header";
 import { SiteFooter } from "../components/layout/site-footer";
 import { CookieConsentBanner } from "../components/layout/CookieConsentBanner";
 import { AnalyticsProvider } from "../components/analytics/AnalyticsProvider";
+import { MetaPixel } from "../components/analytics/MetaPixel";
 import { AuthProvider } from "../components/auth/auth-context";
 import { COMPANY_DETAILS } from "@/lib/config";
 
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased min-h-screen flex flex-col font-sans">
         <AuthProvider>
           <AnalyticsProvider />
+          <MetaPixel />
           <SiteHeader />
           {children}
           <SiteFooter />

@@ -16,6 +16,7 @@ import {
   Clock,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { UnifiedFinancePanel } from "@/components/unified-finance-panel";
 
 interface PipelineStage {
   label: string;
@@ -208,6 +209,8 @@ export default function AdminDashboardPage() {
           ))}
         </div>
       </section>
+
+      <UnifiedFinancePanel title="Executive Finance Overview" />
 
       {/* 2. Main Operational Workflows */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

@@ -57,7 +57,12 @@ export class FinanceService {
       await Promise.all([
         this.prisma.payment.findMany({
           where: {
-            status: 'SUCCEEDED',
+            status: { in: ['SUCCEEDED', 'REFUNDED'] },
+            booking: {
+              linked_invoice_id: null,
+              linked_receipt_id: null,
+              status: { not: 'VOID' as any },
+            },
             ...(bounds ? { created_at: bounds } : {}),
           },
           include: {
@@ -65,6 +70,8 @@ export class FinanceService {
               select: {
                 supplier_ref: true,
                 type: true,
+                source: true,
+                created_by_name: true,
                 trip: { select: { user: { select: { name: true, email: true } } } },
               },
             },
@@ -111,12 +118,14 @@ export class FinanceService {
 
     for (const p of webPayments) {
       const cust = p.booking?.trip?.user;
+      const isRefund = p.status === 'REFUNDED';
+      const isManualBooking = p.booking?.source === 'MANUAL';
       rows.push({
         id: `web_${p.id}`,
         origin: 'WEBSITE_PAYMENT',
-        entryType: 'INCOME',
-        category: 'Website Booking',
-        description: `Website checkout (${p.booking?.type || 'PAYSTACK'})${
+        entryType: isRefund ? 'EXPENSE' : 'INCOME',
+        category: isRefund ? 'Refunds' : 'Website Booking',
+        description: `${isRefund ? 'Refund' : 'Booking payment'} (${p.booking?.type || 'PAYSTACK'})${
           p.booking?.supplier_ref ? ` · ${p.booking.supplier_ref}` : ''
         }`,
         vendorOrPayer: cust?.name || cust?.email || 'Website Customer',
@@ -129,8 +138,10 @@ export class FinanceService {
         attachments: [],
         status: 'ACTIVE',
         voidReason: '',
-        source: 'WEBSITE',
-        sourceLabel: 'Website',
+        source: isManualBooking ? 'MANUAL' : 'WEBSITE',
+        sourceLabel: isManualBooking
+          ? `Manual — added by ${p.booking?.created_by_name || 'Staff'}`
+          : 'Website',
         locked: true,
       });
     }
@@ -434,5 +445,373 @@ export class FinanceService {
     });
 
     return { status: 'success', data: updated };
+  }
+
+  private resolveDateRange(range?: string, start?: string, end?: string) {
+    const now = new Date();
+    let gte: Date | undefined;
+    let lte: Date | undefined;
+    let prevGte: Date | undefined;
+    let prevLte: Date | undefined;
+
+    if (range === 'today') {
+      gte = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      lte = now;
+      prevGte = new Date(gte.getTime() - 86400000);
+      prevLte = new Date(gte.getTime() - 1);
+    } else if (range === 'week') {
+      const day = now.getDay();
+      gte = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day, 0, 0, 0, 0);
+      lte = now;
+      prevGte = new Date(gte.getTime() - 7 * 86400000);
+      prevLte = new Date(gte.getTime() - 1);
+    } else if (range === 'month') {
+      gte = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      lte = now;
+      prevGte = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+      prevLte = new Date(gte.getTime() - 1);
+    } else if (range === 'year') {
+      gte = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+      lte = now;
+      prevGte = new Date(now.getFullYear() - 1, 0, 1, 0, 0, 0, 0);
+      prevLte = new Date(gte.getTime() - 1);
+    } else if (range === 'custom' && start) {
+      gte = new Date(start);
+      lte = end ? new Date(`${end}T23:59:59.999Z`) : now;
+    }
+
+    return {
+      current: gte ? { gte, lte: lte || now } : undefined,
+      previous: prevGte && prevLte ? { gte: prevGte, lte: prevLte } : undefined,
+    };
+  }
+
+  private mapProductLabel(rawType?: string | null): string {
+    const t = (rawType || '').toUpperCase();
+    if (t.includes('FLIGHT')) return 'Flights';
+    if (t.includes('HOTEL')) return 'Hotels';
+    if (t.includes('TOUR') || t.includes('PACKAGE')) return 'Tours & Packages';
+    if (t.includes('VISA')) return 'Visa Services';
+    if (t.includes('ESIM')) return 'eSIM';
+    if (t.includes('CONSULT') || t.includes('STUDY')) return 'Consult Services';
+    return 'Other Services';
+  }
+
+  async getUnifiedSummary(query: {
+    range?: string;
+    start?: string;
+    end?: string;
+    currency?: string;
+  }) {
+    const { current, previous } = this.resolveDateRange(
+      query.range || 'month',
+      query.start,
+      query.end,
+    );
+
+    const [
+      webPayments,
+      invoicePayments,
+      standaloneReceipts,
+      manualEntries,
+      openInvoices,
+      prevWebPayments,
+      prevInvoicePayments,
+      prevReceipts,
+      prevManualIncome,
+    ] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: {
+          status: { in: ['SUCCEEDED', 'REFUNDED'] },
+          booking: {
+            linked_invoice_id: null,
+            linked_receipt_id: null,
+            status: { not: 'VOID' as any },
+          },
+          ...(current ? { created_at: current } : {}),
+        },
+        include: {
+          booking: { select: { type: true, source: true } },
+        },
+      }),
+      this.prisma.manualInvoicePayment.findMany({
+        where: {
+          invoice: { status: { not: 'VOID' } },
+          ...(current ? { paid_at: current } : {}),
+        },
+        include: {
+          invoice: {
+            select: {
+              currency: true,
+              items: { select: { item_type: true, line_total: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.standaloneReceipt.findMany({
+        where: {
+          status: 'PAID',
+          ...(current ? { receipt_date: current } : {}),
+        },
+        include: {
+          items: { select: { item_type: true, line_total: true } },
+        },
+      }),
+      this.prisma.financeEntry.findMany({
+        where: {
+          status: 'ACTIVE',
+          ...(current ? { entry_date: current } : {}),
+        },
+      }),
+      this.prisma.manualInvoice.findMany({
+        where: {
+          status: { notIn: ['VOID', 'DRAFT'] },
+          balance_due: { gt: 0 },
+        },
+        select: {
+          id: true,
+          invoice_number: true,
+          customer_name: true,
+          currency: true,
+          balance_due: true,
+          due_date: true,
+        },
+        orderBy: { balance_due: 'desc' },
+      }),
+      previous
+        ? this.prisma.payment.findMany({
+            where: {
+              status: 'SUCCEEDED',
+              booking: {
+                linked_invoice_id: null,
+                linked_receipt_id: null,
+                status: { not: 'VOID' as any },
+              },
+              created_at: previous,
+            },
+            select: { amount: true, currency: true },
+          })
+        : Promise.resolve([]),
+      previous
+        ? this.prisma.manualInvoicePayment.findMany({
+            where: { invoice: { status: { not: 'VOID' } }, paid_at: previous },
+            include: { invoice: { select: { currency: true } } },
+          })
+        : Promise.resolve([]),
+      previous
+        ? this.prisma.standaloneReceipt.findMany({
+            where: { status: 'PAID', receipt_date: previous },
+            select: { amount_paid: true, currency: true },
+          })
+        : Promise.resolve([]),
+      previous
+        ? this.prisma.financeEntry.findMany({
+            where: { status: 'ACTIVE', entry_type: 'INCOME', entry_date: previous },
+            select: { amount: true, currency: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const byCurrencyMap: Record<
+      string,
+      {
+        currency: string;
+        grossSales: number;
+        refunds: number;
+        netRevenue: number;
+        expenses: number;
+        netProfit: number;
+        prevGrossSales: number;
+        pctChangeVsPrev: number | null;
+      }
+    > = {};
+
+    const ensureCurr = (c: string) => {
+      const code = (c || 'GHS').toUpperCase();
+      if (!byCurrencyMap[code]) {
+        byCurrencyMap[code] = {
+          currency: code,
+          grossSales: 0,
+          refunds: 0,
+          netRevenue: 0,
+          expenses: 0,
+          netProfit: 0,
+          prevGrossSales: 0,
+          pctChangeVsPrev: null,
+        };
+      }
+      return byCurrencyMap[code];
+    };
+
+    const tsMap: Record<string, { period: string; moneyIn: number; moneyOut: number }> = {};
+    const addTs = (date: Date, dir: 'in' | 'out', amount: number, curr: string) => {
+      if (query.currency && query.currency !== 'ALL' && curr !== query.currency) return;
+      const key = new Date(date).toISOString().slice(0, 10);
+      if (!tsMap[key]) tsMap[key] = { period: key, moneyIn: 0, moneyOut: 0 };
+      if (dir === 'in') tsMap[key].moneyIn = round2(tsMap[key].moneyIn + amount);
+      else tsMap[key].moneyOut = round2(tsMap[key].moneyOut + amount);
+    };
+
+    const prodMap: Record<string, { product: string; amount: number; count: number }> = {};
+    const addProd = (raw: string | null | undefined, amount: number, curr: string) => {
+      if (query.currency && query.currency !== 'ALL' && curr !== query.currency) return;
+      const label = this.mapProductLabel(raw);
+      if (!prodMap[label]) prodMap[label] = { product: label, amount: 0, count: 0 };
+      prodMap[label].amount = round2(prodMap[label].amount + amount);
+      prodMap[label].count += 1;
+    };
+
+    const sourceBreakdown = {
+      website: { amount: 0, count: 0 },
+      manual: { amount: 0, count: 0 },
+    };
+    const addSrc = (src: 'website' | 'manual', amount: number, curr: string) => {
+      if (query.currency && query.currency !== 'ALL' && curr !== query.currency) return;
+      sourceBreakdown[src].amount = round2(sourceBreakdown[src].amount + amount);
+      sourceBreakdown[src].count += 1;
+    };
+
+    for (const p of webPayments) {
+      const curr = (p.currency || 'GHS').toUpperCase();
+      const amt = Number(p.amount || 0);
+      const b = ensureCurr(curr);
+      if (p.status === 'REFUNDED') {
+        b.refunds = round2(b.refunds + amt);
+        addTs(p.created_at, 'out', amt, curr);
+      } else {
+        b.grossSales = round2(b.grossSales + amt);
+        addTs(p.created_at, 'in', amt, curr);
+        addProd(p.booking?.type, amt, curr);
+        addSrc(p.booking?.source === 'MANUAL' ? 'manual' : 'website', amt, curr);
+      }
+    }
+
+    for (const ip of invoicePayments) {
+      const curr = (ip.invoice.currency || 'GHS').toUpperCase();
+      const amt = Number(ip.amount || 0);
+      const b = ensureCurr(curr);
+      b.grossSales = round2(b.grossSales + amt);
+      addTs(ip.paid_at, 'in', amt, curr);
+      addSrc('manual', amt, curr);
+      const firstType = ip.invoice.items?.[0]?.item_type;
+      addProd(firstType, amt, curr);
+    }
+
+    for (const r of standaloneReceipts) {
+      const curr = (r.currency || 'GHS').toUpperCase();
+      const amt = Number(r.amount_paid || 0);
+      const b = ensureCurr(curr);
+      b.grossSales = round2(b.grossSales + amt);
+      addTs(r.receipt_date, 'in', amt, curr);
+      addSrc('manual', amt, curr);
+      const firstType = r.items?.[0]?.item_type;
+      addProd(firstType, amt, curr);
+    }
+
+    for (const e of manualEntries) {
+      const curr = (e.currency || 'GHS').toUpperCase();
+      const amt = Number(e.amount || 0);
+      const b = ensureCurr(curr);
+      if (e.entry_type === 'INCOME') {
+        b.grossSales = round2(b.grossSales + amt);
+        addTs(e.entry_date, 'in', amt, curr);
+        addSrc('manual', amt, curr);
+        addProd(e.category, amt, curr);
+      } else {
+        if (e.category.toLowerCase().includes('refund')) {
+          b.refunds = round2(b.refunds + amt);
+        } else {
+          b.expenses = round2(b.expenses + amt);
+        }
+        addTs(e.entry_date, 'out', amt, curr);
+      }
+    }
+
+    for (const p of prevWebPayments) {
+      ensureCurr(p.currency || 'GHS').prevGrossSales = round2(
+        ensureCurr(p.currency || 'GHS').prevGrossSales + Number(p.amount || 0),
+      );
+    }
+    for (const ip of prevInvoicePayments) {
+      const c = ip.invoice.currency || 'GHS';
+      ensureCurr(c).prevGrossSales = round2(
+        ensureCurr(c).prevGrossSales + Number(ip.amount || 0),
+      );
+    }
+    for (const r of prevReceipts) {
+      ensureCurr(r.currency || 'GHS').prevGrossSales = round2(
+        ensureCurr(r.currency || 'GHS').prevGrossSales + Number(r.amount_paid || 0),
+      );
+    }
+    for (const e of prevManualIncome) {
+      ensureCurr(e.currency || 'GHS').prevGrossSales = round2(
+        ensureCurr(e.currency || 'GHS').prevGrossSales + Number(e.amount || 0),
+      );
+    }
+
+    const summaryByCurrency = Object.values(byCurrencyMap)
+      .filter((c) => !query.currency || query.currency === 'ALL' || c.currency === query.currency)
+      .map((c) => {
+        const netRevenue = round2(c.grossSales - c.refunds);
+        const netProfit = round2(netRevenue - c.expenses);
+        const pctChangeVsPrev =
+          c.prevGrossSales > 0
+            ? round2(((c.grossSales - c.prevGrossSales) / c.prevGrossSales) * 100)
+            : null;
+        return {
+          ...c,
+          netRevenue,
+          netProfit,
+          pctChangeVsPrev,
+        };
+      });
+
+    const nowMs = Date.now();
+    const filteredOpen = openInvoices.filter(
+      (inv) => !query.currency || query.currency === 'ALL' || inv.currency === query.currency,
+    );
+    const totalOwedByCurrency: Record<string, number> = {};
+    const overdueByCurrency: Record<string, number> = {};
+    const owingCustomers = new Set<string>();
+    const topBalances = filteredOpen.slice(0, 10).map((inv) => {
+      const bal = Number(inv.balance_due || 0);
+      const isOverdue = new Date(inv.due_date).getTime() < nowMs;
+      totalOwedByCurrency[inv.currency] = round2(
+        (totalOwedByCurrency[inv.currency] || 0) + bal,
+      );
+      if (isOverdue) {
+        overdueByCurrency[inv.currency] = round2(
+          (overdueByCurrency[inv.currency] || 0) + bal,
+        );
+      }
+      owingCustomers.add(inv.customer_name.toLowerCase());
+      return {
+        invoiceId: inv.id,
+        invoiceNumber: inv.invoice_number,
+        customerName: inv.customer_name,
+        currency: inv.currency,
+        balanceDue: bal,
+        dueDate: inv.due_date,
+        isOverdue,
+      };
+    });
+
+    return {
+      status: 'success',
+      data: {
+        range: query.range || 'month',
+        summaryByCurrency,
+        timeSeries: Object.values(tsMap).sort((a, b) => a.period.localeCompare(b.period)),
+        receivables: {
+          totalOwedByCurrency,
+          overdueByCurrency,
+          customerCountOwing: owingCustomers.size,
+          topBalances,
+        },
+        byProduct: Object.values(prodMap).sort((a, b) => b.amount - a.amount),
+        bySource: sourceBreakdown,
+      },
+    };
   }
 }

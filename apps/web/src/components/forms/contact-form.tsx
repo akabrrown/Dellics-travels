@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { postJson } from "@/lib/api";
 import { contactSchema } from "@/lib/schemas";
+import { trackMetaLead } from "@/components/analytics/meta-pixel";
 
 export function ContactForm() {
   const [pending, setPending] = useState(false);
@@ -28,6 +29,7 @@ export function ContactForm() {
         Object.entries(parsed.data).filter(([, value]) => value !== ""),
       );
       await postJson("/inquiries", { ...payload, kind: "CONTACT" });
+      trackMetaLead({ content_name: "Contact Form" });
       toast.success("Message sent - we'll reply shortly.");
       form.reset();
     } catch (error) {

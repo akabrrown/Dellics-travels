@@ -12,11 +12,12 @@ import { AccreditationStrip } from "@/components/accreditation-strip";
 import { CtaBanner } from "@/components/cta-banner";
 import { Button } from "@/components/ui/button";
 import { SITE } from "@/lib/site";
+import { DELLICS_SHARED } from "@dellics/config";
 
 export const metadata: Metadata = {
-  title: "About Dellics Travels - Licensed Travel Agency in Ghana",
+  title: `About Dellics Travels - ${DELLICS_SHARED.accreditationLabel} Travel Agency in Ghana`,
   description:
-    `Learn about Dellics Travels: licensed travel agency based at ${SITE.address}. Our mission, values, and experienced travel management team.`,
+    `Learn about Dellics Travels (${DELLICS_SHARED.accreditationLabel}): travel agency based at ${SITE.address}. Our mission, values, and experienced travel management team.`,
 };
 
 const DRIVERS = [

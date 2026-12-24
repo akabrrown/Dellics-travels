@@ -19,6 +19,7 @@ import {
   Compass,
 } from "lucide-react";
 import { CONSULT_EMAILS, COMPANY_DETAILS } from "@/lib/config";
+import { trackMetaLead } from "@/components/analytics/MetaPixel";
 
 export default function ConsultationPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,6 +96,7 @@ export default function ConsultationPage() {
       }
 
       const returnedRef = data?.reference || data?.data?.reference;
+      trackMetaLead({ content_name: formData.preferredDestination || "Consultation" });
       setReferenceId(returnedRef || "DEC-GH-" + Math.floor(100000 + Math.random() * 900000));
       setIsSubmitted(true);
     } catch (err: any) {

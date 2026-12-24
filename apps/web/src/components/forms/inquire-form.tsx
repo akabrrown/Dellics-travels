@@ -11,6 +11,7 @@ import { postJson } from "@/lib/api";
 import { inquireSchema } from "@/lib/schemas";
 import { Compass } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
+import { trackMetaLead } from "@/components/analytics/meta-pixel";
 
 export function InquireForm() {
   const searchParams = useSearchParams();
@@ -129,9 +130,10 @@ export function InquireForm() {
         Object.entries(parsed.data).filter(([, value]) => value !== ""),
       );
       await postJson("/inquiries", { ...payload, kind: "INQUIRY" });
+      const serviceParam = searchParams.get("service") || "general";
+      trackMetaLead({ content_name: destination || serviceParam });
 
       // Log CRM interaction (fire-and-forget)
-      const serviceParam = searchParams.get("service") || "general";
       postJson("/crm/interactions", {
         user_id: user?.id,
         channel: "WEB_INQUIRY",

@@ -11,6 +11,7 @@ import {
   Luggage,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MetaPurchaseTracker } from "@/components/analytics/meta-purchase-tracker";
 
 export const metadata: Metadata = {
   title: "Flight Booking Confirmed - Dellics Travels",
@@ -42,6 +43,7 @@ export default async function FlightConfirmationPage({
 
   return (
     <div className="min-h-screen bg-slate-50/70 pt-28 pb-20 px-4 sm:px-6 lg:px-8">
+      <MetaPurchaseTracker value={Number(price)} currency={currency} reference={bookingRef} />
       <div className="mx-auto max-w-3xl">
         {/* Success Banner Card */}
         <div className="rounded-3xl bg-white p-8 sm:p-10 shadow-xl border border-slate-200/80 text-center space-y-4">

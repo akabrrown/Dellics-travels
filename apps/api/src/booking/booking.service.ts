@@ -583,7 +583,10 @@ export class BookingService {
           grossMarginPct: `${grossMarginPct}%`,
           bookings: completedCount,
           aov,
-          conversionRate: completedCount > 0 ? '19.8%' : '0.0%',
+          conversionRate:
+            totalBookingsCount > 0
+              ? `${((completedCount / totalBookingsCount) * 100).toFixed(1)}%`
+              : '0.0%',
         },
         alerts: {
           paymentFailures: {
@@ -603,7 +606,7 @@ export class BookingService {
           supplierApiAlerts: {
             count: 0,
             severity: 'LOW',
-            label: 'All suppliers operational (GDS 99.9%, RateHawk 99.8%, Airalo 100%)',
+            label: 'No live supplier outages recorded',
           },
           unissuedBookings: {
             count: bookings.filter((b) => b.status === 'HELD').length,
@@ -613,9 +616,9 @@ export class BookingService {
               : 'All confirmed bookings successfully issued',
           },
           abandonedCheckouts: {
-            count: Math.max(bookings.filter((b) => b.status === 'HELD').length * 3, 0),
+            count: bookings.filter((b) => b.status === 'HELD').length,
             severity: 'LOW',
-            label: 'Traveler checkout sessions status healthy',
+            label: 'Held checkout sessions',
           },
         },
         topPerformers: {

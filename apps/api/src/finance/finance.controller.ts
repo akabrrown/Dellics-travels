@@ -26,6 +26,17 @@ import {
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
+  @Get('summary')
+  @RequirePermissions('finance.view')
+  async getSummary(
+    @Query('range') range?: string,
+    @Query('start') start?: string,
+    @Query('end') end?: string,
+    @Query('currency') currency?: string,
+  ) {
+    return this.financeService.getUnifiedSummary({ range, start, end, currency });
+  }
+
   @Get('ledger')
   @RequirePermissions('finance.view')
   async getLedger(

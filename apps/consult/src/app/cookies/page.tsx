@@ -155,14 +155,14 @@ export default function CookiePolicyPage() {
                 </div>
               </div>
 
-              {/* Category 3: No Advertising */}
-              <div className="p-5 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2 text-xs text-emerald-950">
-                <div className="font-bold text-emerald-900 text-sm flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>No Third-Party Advertising or Marketing Cookies</span>
+              {/* Category 3: Advertising & Meta Pixel Cookies (Consent-Gated) */}
+              <div className="p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2 text-xs text-amber-950">
+                <div className="font-bold text-amber-900 text-sm flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Advertising &amp; Conversion Cookies (Meta Pixel — Consent Required)</span>
                 </div>
                 <p className="leading-relaxed">
-                  {COMPANY_DETAILS.businessName} does <strong>not</strong> use third-party advertising cookies, retargeting pixels, cross-site tracking scripts, or commercial data broker trackers. Your browsing activity on our consult portal is never sold or used for targeted commercial marketing.
+                  With your explicit consent via our Cookie Consent Banner, {COMPANY_DETAILS.businessName} uses the <strong>Meta Pixel</strong> (cookies such as <code>_fbp</code>) to measure the effectiveness of our educational outreach campaigns and record consultation inquiries. If you click &ldquo;Reject&rdquo;, Meta Pixel is never loaded.
                 </p>
               </div>
 
