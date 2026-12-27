@@ -192,6 +192,30 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'visa.manage': true,
     },
   },
+  {
+    id: 'hr_manager',
+    title: 'HR Manager',
+    description: 'People & HR lead: manages employee directory, leave approvals, onboarding/offboarding, policies, knowledge hub, hiring, and HR settings.',
+    badgeColor: 'bg-pink-100 text-pink-800 border-pink-300',
+    isCustom: false,
+    permissions: {
+      'dashboard.view': true,
+      'hr.people.view': true,
+      'hr.people.manage': true,
+      'hr.leave.view': true,
+      'hr.leave.manage': true,
+      'hr.operations.view': true,
+      'hr.operations.manage': true,
+      'hr.policies.view': true,
+      'hr.policies.manage': true,
+      'hr.knowledge.view': true,
+      'hr.knowledge.manage': true,
+      'hr.hiring.view': true,
+      'hr.hiring.manage': true,
+      'hr.settings.manage': true,
+      'audit.view': true,
+    },
+  },
 ];
 
 @Injectable()

@@ -20,7 +20,7 @@ export function PrivateAttachmentsField({
   readOnly = false,
   label = "Private Attachments (PNG, JPG, WEBP, PDF — max 5 MB)",
 }: {
-  entityType: "VISA_CASE" | "CUSTOMER" | "LEAD" | "INQUIRY" | "BOOKING";
+  entityType: "VISA_CASE" | "CUSTOMER" | "LEAD" | "INQUIRY" | "BOOKING" | "HR_DOCUMENT" | "HR_POLICY" | "HR_CV";
   entityId?: string;
   value: PrivateAttachmentMeta[];
   onChange?: (next: PrivateAttachmentMeta[]) => void;

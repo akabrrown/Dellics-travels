@@ -30,6 +30,7 @@ import { InvoicesModule } from './invoices/invoices.module';
 import { FinanceModule } from './finance/finance.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { VisaModule } from './visa/visa.module';
+import { HrModule } from './hr/hr.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { VisaModule } from './visa/visa.module';
     ConsultationsModule,
     CatalogModule,
     EventsModule,
+    HrModule,
     PartnersModule,
     InvoicesModule,
     FinanceModule,

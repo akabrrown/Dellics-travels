@@ -72,5 +72,19 @@
   { "key": "consult.webinars.manage", "label": "Manage Webinars", "category": "Consult", "description": "Create, publish, export registrants, and email join links for webinars." },
   { "key": "consult.past_questions.manage", "label": "Manage Past Questions", "category": "Consult", "description": "Upload past question PDFs and administer the Dellics Library." },
   { "key": "consult.past_questions.delete", "label": "Delete Past Questions", "category": "Consult", "description": "Permanently delete past question PDFs from the library." },
-  { "key": "consult.claims_partners.manage", "label": "Manage Claims & Partners", "category": "Consult", "description": "Update homepage claims, accreditations, and official partner institutions." }
+  { "key": "consult.claims_partners.manage", "label": "Manage Claims & Partners", "category": "Consult", "description": "Update homepage claims, accreditations, and official partner institutions." },
+
+  { "key": "hr.people.view", "label": "View Employee Directory", "category": "People & HR", "description": "View employee profiles, departments, and HR documents." },
+  { "key": "hr.people.manage", "label": "Manage Employees", "category": "People & HR", "description": "Add, edit, link, and offboard employee profiles." },
+  { "key": "hr.leave.view", "label": "View Team Leave", "category": "People & HR", "description": "View team leave requests, leave balances, and leave calendar." },
+  { "key": "hr.leave.manage", "label": "Approve & Manage Leave", "category": "People & HR", "description": "Approve or reject employee leave requests and manage public holidays." },
+  { "key": "hr.operations.view", "label": "View HR Operations", "category": "People & HR", "description": "View onboarding/offboarding checklists and document requests." },
+  { "key": "hr.operations.manage", "label": "Manage HR Operations", "category": "People & HR", "description": "Create onboarding/offboarding tasks and request employee documents." },
+  { "key": "hr.policies.view", "label": "View HR Policy Compliance", "category": "People & HR", "description": "View company policies and staff acknowledgement tracking." },
+  { "key": "hr.policies.manage", "label": "Manage HR Policies", "category": "People & HR", "description": "Upload, version, and archive company policy PDFs." },
+  { "key": "hr.knowledge.view", "label": "View Knowledge Hub", "category": "People & HR", "description": "Browse internal SOP guides and articles." },
+  { "key": "hr.knowledge.manage", "label": "Manage Knowledge Hub", "category": "People & HR", "description": "Create, edit, and remove internal Knowledge Hub articles." },
+  { "key": "hr.hiring.view", "label": "View Hiring & Applicants", "category": "People & HR", "description": "View job openings, candidate CVs, and interview notes." },
+  { "key": "hr.hiring.manage", "label": "Manage Hiring Pipeline", "category": "People & HR", "description": "Create job openings, move applicants through stages, and hire staff." },
+  { "key": "hr.settings.manage", "label": "Manage HR Settings", "category": "People & HR", "description": "Configure departments, job titles, leave types, holidays, and working hours." }
 ]

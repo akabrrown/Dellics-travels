@@ -31,6 +31,9 @@ const ENTITY_VIEW_PERMS: Record<string, string[]> = {
   BOOKING: ['bookings.view'],
   FINANCE: ['finance.view'],
   RECEIPT: ['invoices.view'],
+  HR_DOCUMENT: ['hr.people.view', 'hr.operations.view'],
+  HR_POLICY: ['hr.policies.view'],
+  HR_CV: ['hr.hiring.view'],
 };
 
 const ENTITY_MANAGE_PERMS: Record<string, string[]> = {
@@ -41,6 +44,9 @@ const ENTITY_MANAGE_PERMS: Record<string, string[]> = {
   BOOKING: ['bookings.manage'],
   FINANCE: ['finance.manage'],
   RECEIPT: ['invoices.manage', 'invoices.record_payment'],
+  HR_DOCUMENT: ['hr.people.manage', 'hr.operations.manage'],
+  HR_POLICY: ['hr.policies.manage'],
+  HR_CV: ['hr.hiring.manage'],
 };
 
 @Injectable()
@@ -106,6 +112,9 @@ export class AttachmentsService {
     if (!adminUser) throw new ForbiddenException('Admin authentication required.');
     if (adminUser.roleId === 'master_admin' || adminUser.adminRoleId === 'master_admin') {
       return;
+    }
+    if (mode === 'view' && entityType === 'HR_POLICY') {
+      return; // Any authenticated admin staff member can read published HR policies
     }
     const map = mode === 'view' ? ENTITY_VIEW_PERMS : ENTITY_MANAGE_PERMS;
     const allowed = map[entityType] || [];

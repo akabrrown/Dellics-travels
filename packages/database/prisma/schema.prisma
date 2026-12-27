@@ -162,6 +162,7 @@ model User {
   study_applications    StudyApplication[]
   inquiries             Inquiry[]
   visa_cases            VisaCase[]
+  hr_employee           HrEmployee?
 
 }
 
@@ -1254,6 +1255,248 @@ model VisaCaseHistory {
 
   @@index([visa_case_id])
   @@map("visa_case_history")
+}
+
+model HrSettings {
+  id              String   @id @default("default")
+  working_days    Json     @default("[\"MON\",\"TUE\",\"WED\",\"THU\",\"FRI\"]")
+  work_start_time String   @default("08:30")
+  work_end_time   String   @default("17:00")
+  timezone        String   @default("Africa/Accra")
+  updated_at      DateTime @default(now()) @updatedAt
+
+  @@map("hr_settings")
+}
+
+model HrDepartment {
+  id           String         @id @default(uuid())
+  name         String         @unique
+  description  String?
+  is_active    Boolean        @default(true)
+  created_at   DateTime       @default(now())
+  job_titles   HrJobTitle[]
+  employees    HrEmployee[]
+  job_openings HrJobOpening[]
+
+  @@map("hr_departments")
+}
+
+model HrJobTitle {
+  id            String        @id @default(uuid())
+  title         String        @unique
+  department_id String?
+  department    HrDepartment? @relation(fields: [department_id], references: [id], onDelete: SetNull)
+  is_active     Boolean       @default(true)
+  created_at    DateTime      @default(now())
+
+  @@map("hr_job_titles")
+}
+
+model HrEmployee {
+  id                         String                    @id @default(uuid())
+  user_id                    String?                   @unique
+  user                       User?                     @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  employee_code              String?                   @unique
+  full_name                  String
+  photo_url                  String?
+  work_email                 String                    @unique
+  phone                      String?
+  department_id              String?
+  department                 HrDepartment?             @relation(fields: [department_id], references: [id], onDelete: SetNull)
+  department_name            String?
+  job_title                  String
+  manager_id                 String?
+  manager                    HrEmployee?               @relation("EmployeeManager", fields: [manager_id], references: [id], onDelete: SetNull)
+  direct_reports             HrEmployee[]              @relation("EmployeeManager")
+  start_date                 DateTime?                 @db.Date
+  employment_type            String                    @default("FULL_TIME")
+  status                     String                    @default("ACTIVE")
+  emergency_contact_name     String?
+  emergency_contact_phone    String?
+  emergency_contact_relation String?
+  documents                  Json                      @default("[]")
+  notes                      String?
+  created_at                 DateTime                  @default(now())
+  updated_at                 DateTime                  @default(now()) @updatedAt
+  leave_requests             HrLeaveRequest[]
+  checklists                 HrChecklist[]
+  document_requests          HrDocumentRequest[]
+  policy_acknowledgements    HrPolicyAcknowledgement[]
+  hired_from_applicants      HrJobApplicant[]
+
+  @@index([status])
+  @@index([department_id])
+  @@map("hr_employees")
+}
+
+model HrLeaveType {
+  id             String           @id @default(uuid())
+  name           String           @unique
+  code           String           @unique
+  days_per_year  Int              @default(0)
+  is_paid        Boolean          @default(true)
+  is_active      Boolean          @default(true)
+  created_at     DateTime         @default(now())
+  leave_requests HrLeaveRequest[]
+
+  @@map("hr_leave_types")
+}
+
+model HrPublicHoliday {
+  id           String   @id @default(uuid())
+  name         String
+  holiday_date DateTime @unique @db.Date
+  created_at   DateTime @default(now())
+
+  @@map("hr_public_holidays")
+}
+
+model HrLeaveRequest {
+  id               String      @id @default(uuid())
+  employee_id      String
+  employee         HrEmployee  @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  leave_type_id    String
+  leave_type       HrLeaveType @relation(fields: [leave_type_id], references: [id], onDelete: Restrict)
+  start_date       DateTime    @db.Date
+  end_date         DateTime    @db.Date
+  days_requested   Decimal     @db.Decimal(5, 1)
+  reason           String?
+  status           String      @default("PENDING")
+  reviewed_by_id   String?
+  reviewed_by_name String?
+  review_notes     String?
+  reviewed_at      DateTime?
+  created_at       DateTime    @default(now())
+  updated_at       DateTime    @default(now()) @updatedAt
+
+  @@index([employee_id, status])
+  @@map("hr_leave_requests")
+}
+
+model HrChecklist {
+  id          String            @id @default(uuid())
+  employee_id String
+  employee    HrEmployee        @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  type        String            @default("ONBOARDING")
+  title       String
+  status      String            @default("IN_PROGRESS")
+  created_by  String?
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @default(now()) @updatedAt
+  tasks       HrChecklistTask[]
+
+  @@map("hr_checklists")
+}
+
+model HrChecklistTask {
+  id           String      @id @default(uuid())
+  checklist_id String
+  checklist    HrChecklist @relation(fields: [checklist_id], references: [id], onDelete: Cascade)
+  title        String
+  owner_name   String?
+  due_date     DateTime?   @db.Date
+  is_completed Boolean     @default(false)
+  completed_at DateTime?
+  completed_by String?
+  created_at   DateTime    @default(now())
+
+  @@map("hr_checklist_tasks")
+}
+
+model HrDocumentRequest {
+  id            String     @id @default(uuid())
+  employee_id   String
+  employee      HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  document_name String
+  notes         String?
+  due_date      DateTime?  @db.Date
+  status        String     @default("REQUESTED")
+  attachment    Json?
+  requested_by  String?
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @default(now()) @updatedAt
+
+  @@map("hr_document_requests")
+}
+
+model HrPolicy {
+  id               String                    @id @default(uuid())
+  title            String
+  version          String                    @default("1.0")
+  effective_date   DateTime                  @db.Date
+  summary          String?
+  attachment       Json
+  requires_ack     Boolean                   @default(true)
+  is_active        Boolean                   @default(true)
+  created_by       String?
+  created_at       DateTime                  @default(now())
+  acknowledgements HrPolicyAcknowledgement[]
+
+  @@map("hr_policies")
+}
+
+model HrPolicyAcknowledgement {
+  id              String     @id @default(uuid())
+  policy_id       String
+  policy          HrPolicy   @relation(fields: [policy_id], references: [id], onDelete: Cascade)
+  employee_id     String
+  employee        HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  acknowledged_at DateTime   @default(now())
+
+  @@unique([policy_id, employee_id])
+  @@map("hr_policy_acknowledgements")
+}
+
+model HrKnowledgeArticle {
+  id           String   @id @default(uuid())
+  title        String
+  category     String   @default("General")
+  content      String
+  tags         String[] @default([])
+  is_published Boolean  @default(true)
+  author_name  String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now()) @updatedAt
+
+  @@index([category])
+  @@map("hr_knowledge_articles")
+}
+
+model HrJobOpening {
+  id              String           @id @default(uuid())
+  title           String
+  department_id   String?
+  department      HrDepartment?    @relation(fields: [department_id], references: [id], onDelete: SetNull)
+  department_name String?
+  employment_type String           @default("FULL_TIME")
+  location        String           @default("Tema / Accra, Ghana")
+  description     String
+  status          String           @default("OPEN")
+  created_by      String?
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @default(now()) @updatedAt
+  applicants      HrJobApplicant[]
+
+  @@map("hr_job_openings")
+}
+
+model HrJobApplicant {
+  id                String       @id @default(uuid())
+  job_id            String
+  job               HrJobOpening @relation(fields: [job_id], references: [id], onDelete: Cascade)
+  full_name         String
+  email             String
+  phone             String?
+  stage             String       @default("APPLIED")
+  cv_attachment     Json?
+  interview_notes   String?
+  hired_employee_id String?
+  hired_employee    HrEmployee?  @relation(fields: [hired_employee_id], references: [id], onDelete: SetNull)
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @default(now()) @updatedAt
+
+  @@index([job_id, stage])
+  @@map("hr_job_applicants")
 }
 
 

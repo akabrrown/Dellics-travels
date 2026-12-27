@@ -1,0 +1,1119 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Briefcase,
+  Users,
+  Calendar,
+  CheckSquare,
+  FileText,
+  BookOpen,
+  UserPlus,
+  Settings,
+  Plus,
+  Search,
+  Check,
+  X,
+  Archive,
+  Trash2,
+  UserX,
+  RefreshCw,
+} from "lucide-react";
+import { adminApi } from "@/lib/api";
+import { useRole } from "@/lib/roles";
+import {
+  PrivateAttachmentsField,
+  PrivateAttachmentMeta,
+} from "@/components/private-attachments-field";
+
+type HrTab =
+  | "me"
+  | "people"
+  | "leave"
+  | "operations"
+  | "policies"
+  | "knowledge"
+  | "hiring"
+  | "settings";
+
+export default function HrPage() {
+  const { checkPermission } = useRole();
+  const canViewPeople = checkPermission("hr.people.view");
+  const canManagePeople = checkPermission("hr.people.manage");
+  const canViewLeave = checkPermission("hr.leave.view");
+  const canManageLeave = checkPermission("hr.leave.manage");
+  const canViewOps = checkPermission("hr.operations.view");
+  const canManageOps = checkPermission("hr.operations.manage");
+  const canViewPolicies = checkPermission("hr.policies.view");
+  const canManagePolicies = checkPermission("hr.policies.manage");
+  const canManageKnowledge = checkPermission("hr.knowledge.manage");
+  const canViewHiring = checkPermission("hr.hiring.view");
+  const canManageHiring = checkPermission("hr.hiring.manage");
+  const canManageSettings = checkPermission("hr.settings.manage");
+
+  const [tab, setTab] = useState<HrTab>("me");
+  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Self-service state
+  const [myData, setMyData] = useState<any>(null);
+  const [leaveTypeId, setLeaveTypeId] = useState("");
+  const [leaveStart, setLeaveStart] = useState("");
+  const [leaveEnd, setLeaveEnd] = useState("");
+  const [leaveReason, setLeaveReason] = useState("");
+
+  // Management state
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [empSearch, setEmpSearch] = useState("");
+  const [leaveRequests, setLeaveRequests] = useState<any[]>([]);
+  const [opsData, setOpsData] = useState<{ checklists: any[]; docRequests: any[] }>({
+    checklists: [],
+    docRequests: [],
+  });
+  const [policiesData, setPoliciesData] = useState<{ policies: any[]; activeEmployeesCount: number }>({
+    policies: [],
+    activeEmployeesCount: 0,
+  });
+  const [articles, setArticles] = useState<any[]>([]);
+  const [kbSearch, setKbSearch] = useState("");
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [hrSettings, setHrSettings] = useState<any>(null);
+
+  // Modals
+  const [empModalOpen, setEmpModalOpen] = useState(false);
+  const [empName, setEmpName] = useState("");
+  const [empEmail, setEmpEmail] = useState("");
+  const [empPhone, setEmpPhone] = useState("");
+  const [empTitle, setEmpTitle] = useState("");
+  const [empDeptId, setEmpDeptId] = useState("");
+  const [empType, setEmpType] = useState("FULL_TIME");
+  const [empStart, setEmpStart] = useState("");
+  const [empEmergName, setEmpEmergName] = useState("");
+  const [empEmergPhone, setEmpEmergPhone] = useState("");
+  const [empDocs, setEmpDocs] = useState<PrivateAttachmentMeta[]>([]);
+
+  const [offboardTarget, setOffboardTarget] = useState<any>(null);
+  const [leavingDate, setLeavingDate] = useState("");
+  const [leavingReason, setLeavingReason] = useState("");
+
+  const [policyTitle, setPolicyTitle] = useState("");
+  const [policyVersion, setPolicyVersion] = useState("1.0");
+  const [policyDate, setPolicyDate] = useState("");
+  const [policyFiles, setPolicyFiles] = useState<PrivateAttachmentMeta[]>([]);
+
+  const [kbTitle, setKbTitle] = useState("");
+  const [kbCategory, setKbCategory] = useState("Operations");
+  const [kbContent, setKbContent] = useState("");
+
+  const [jobTitleInput, setJobTitleInput] = useState("");
+  const [jobDesc, setJobDesc] = useState("");
+  const [applicantModalJob, setApplicantModalJob] = useState<any>(null);
+  const [appFullName, setAppFullName] = useState("");
+  const [appEmail, setAppEmail] = useState("");
+  const [appPhone, setAppPhone] = useState("");
+  const [appCvs, setAppCvs] = useState<PrivateAttachmentMeta[]>([]);
+
+  const [checklistEmpId, setChecklistEmpId] = useState("");
+  const [checklistType, setChecklistType] = useState<"ONBOARDING" | "OFFBOARDING">("ONBOARDING");
+  const [checklistTitle, setChecklistTitle] = useState("");
+  const [checklistTasksText, setChecklistTasksText] = useState("");
+
+  const [deptInput, setDeptInput] = useState("");
+  const [leaveTypeName, setLeaveTypeName] = useState("");
+  const [leaveTypeDays, setLeaveTypeDays] = useState("15");
+  const [leaveTypePaid, setLeaveTypePaid] = useState(true);
+  const [holidayName, setHolidayName] = useState("");
+  const [holidayDate, setHolidayDate] = useState("");
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const notify = (type: "success" | "error", text: string) => setToast({ type, text });
+
+  const loadTab = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [meRes, kbRes] = await Promise.all([
+        adminApi.get<{ data: any }>("/hr/me"),
+        adminApi.get<{ data: any[] }>(`/hr/me/knowledge${kbSearch ? `?search=${encodeURIComponent(kbSearch)}` : ""}`),
+      ]);
+      setMyData(meRes?.data || null);
+      setArticles(Array.isArray(kbRes?.data) ? kbRes.data : []);
+      if (!leaveTypeId && meRes?.data?.leaveTypes?.[0]?.id) {
+        setLeaveTypeId(meRes.data.leaveTypes[0].id);
+      }
+
+      if (canViewPeople) {
+        const res = await adminApi.get<{ data: any[] }>(`/hr/employees${empSearch ? `?search=${encodeURIComponent(empSearch)}` : ""}`);
+        setEmployees(Array.isArray(res?.data) ? res.data : []);
+      }
+      if (canViewLeave) {
+        const res = await adminApi.get<{ data: any[] }>("/hr/leave");
+        setLeaveRequests(Array.isArray(res?.data) ? res.data : []);
+      }
+      if (canViewOps) {
+        const res = await adminApi.get<{ data: any }>("/hr/operations");
+        setOpsData(res?.data || { checklists: [], docRequests: [] });
+      }
+      if (canViewPolicies) {
+        const res = await adminApi.get<{ data: any }>("/hr/policies");
+        setPoliciesData(res?.data || { policies: [], activeEmployeesCount: 0 });
+      }
+      if (canViewHiring) {
+        const res = await adminApi.get<{ data: any[] }>("/hr/hiring/jobs");
+        setJobs(Array.isArray(res?.data) ? res.data : []);
+      }
+      if (canManageSettings) {
+        const res = await adminApi.get<{ data: any }>("/hr/settings");
+        setHrSettings(res?.data || null);
+      }
+    } catch (err: any) {
+      notify("error", err?.message || "Failed to load HR data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    kbSearch,
+    empSearch,
+    canViewPeople,
+    canViewLeave,
+    canViewOps,
+    canViewPolicies,
+    canViewHiring,
+    canManageSettings,
+    leaveTypeId,
+  ]);
+
+  useEffect(() => {
+    loadTab();
+  }, [loadTab]);
+
+  const handleRequestLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await adminApi.post("/hr/me/leave", {
+        leaveTypeId,
+        startDate: leaveStart,
+        endDate: leaveEnd,
+        reason: leaveReason,
+      });
+      notify("success", "Leave request submitted.");
+      setLeaveStart("");
+      setLeaveEnd("");
+      setLeaveReason("");
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Could not submit leave request.");
+    }
+  };
+
+  const handleAckPolicy = async (policyId: string) => {
+    try {
+      await adminApi.post(`/hr/me/policies/${policyId}/acknowledge`, {});
+      notify("success", "Policy acknowledged.");
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Could not acknowledge policy.");
+    }
+  };
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await adminApi.post("/hr/employees", {
+        fullName: empName,
+        workEmail: empEmail,
+        phone: empPhone,
+        jobTitle: empTitle,
+        departmentId: empDeptId || undefined,
+        employmentType: empType,
+        startDate: empStart || undefined,
+        emergencyContactName: empEmergName,
+        emergencyContactPhone: empEmergPhone,
+        documents: empDocs,
+      });
+      notify("success", "Employee profile added.");
+      setEmpModalOpen(false);
+      setEmpName("");
+      setEmpEmail("");
+      setEmpPhone("");
+      setEmpTitle("");
+      setEmpDocs([]);
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Failed to add employee.");
+    }
+  };
+
+  const handleOffboard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!offboardTarget) return;
+    try {
+      await adminApi.post(`/hr/employees/${offboardTarget.id}/offboard`, {
+        leavingDate,
+        leavingReason,
+      });
+      notify("success", `${offboardTarget.full_name} marked as LEFT.`);
+      setOffboardTarget(null);
+      setLeavingDate("");
+      setLeavingReason("");
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Failed to offboard employee.");
+    }
+  };
+
+  const handleDeleteEmployee = async (emp: any) => {
+    if (!confirm(`Permanently delete employee "${emp.full_name}"? Only allowed when they have zero history.`)) return;
+    try {
+      await adminApi.delete(`/hr/employees/${emp.id}`);
+      notify("success", "Employee deleted.");
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Cannot delete employee.");
+    }
+  };
+
+  const handleReviewLeave = async (id: string, decision: "APPROVED" | "REJECTED") => {
+    try {
+      await adminApi.post(`/hr/leave/${id}/review`, { decision });
+      notify("success", `Leave ${decision.toLowerCase()}.`);
+      loadTab();
+    } catch (err: any) {
+      notify("error", err?.message || "Failed to review leave.");
+    }
+  };
+
+  const tabs: Array<{ id: HrTab; label: string; icon: any; show: boolean }> = [
+    { id: "me", label: "My HR & Leave", icon: Briefcase, show: true },
+    { id: "people", label: "People", icon: Users, show: canViewPeople },
+    { id: "leave", label: "Time & Leave", icon: Calendar, show: canViewLeave },
+    { id: "operations", label: "HR Operations", icon: CheckSquare, show: canViewOps },
+    { id: "policies", label: "Policies", icon: FileText, show: true },
+    { id: "knowledge", label: "Knowledge Hub", icon: BookOpen, show: true },
+    { id: "hiring", label: "Hiring", icon: UserPlus, show: canViewHiring },
+    { id: "settings", label: "HR Settings", icon: Settings, show: canManageSettings },
+  ];
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-slate-900">People &amp; HR</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Employee directory, leave &amp; holidays, onboarding/offboarding, policies, knowledge hub, and hiring.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadTab}
+          className="px-3.5 py-2 text-xs font-bold border border-slate-200 bg-white rounded-xl hover:bg-slate-50 inline-flex items-center gap-1.5 self-start cursor-pointer"
+        >
+          <RefreshCw className="size-3.5" /> Refresh
+        </button>
+      </div>
+
+      {toast && (
+        <div
+          className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between ${
+            toast.type === "success"
+              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+              : "bg-rose-50 text-rose-800 border border-rose-200"
+          }`}
+        >
+          <span>{toast.text}</span>
+          <button onClick={() => setToast(null)} className="cursor-pointer"><X className="size-4" /></button>
+        </div>
+      )}
+
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="flex items-center gap-5 px-6 pt-5 border-b border-slate-100 overflow-x-auto">
+          {tabs.filter((t) => t.show).map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`pb-3.5 text-xs font-bold inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap cursor-pointer ${
+                  tab === t.id ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Icon className="size-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="p-6">
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-500">Loading HR workspace...</div>
+          ) : (
+            <>
+              {/* TAB: MY HR & LEAVE */}
+              {tab === "me" && (
+                <div className="space-y-6">
+                  {!myData?.employee ? (
+                    <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                      Your admin login is not yet linked to an HR employee profile. Ask HR to add your profile with your work email to request leave and track balances.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <div className="text-sm font-extrabold text-slate-900">{myData.employee.full_name}</div>
+                          <div className="text-xs text-slate-600">{myData.employee.job_title} · {myData.employee.department_name || "General"}</div>
+                          <div className="text-[11px] text-slate-500 mt-1">{myData.employee.work_email} · Status: <strong>{myData.employee.status}</strong></div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        {(myData.leaveBalances || []).map((b: any) => (
+                          <div key={b.leaveTypeId} className="p-4 rounded-2xl border border-slate-200 bg-white">
+                            <div className="text-[11px] font-bold text-slate-500">{b.name}</div>
+                            <div className="text-xl font-extrabold text-[#0A0060] mt-1">
+                              {b.remaining !== null ? `${b.remaining}d` : `${b.used}d`}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {b.entitlement > 0 ? `${b.used} used / ${b.entitlement}d` : "Unpaid / As needed"}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <form onSubmit={handleRequestLeave} className="p-5 rounded-2xl border border-slate-200 space-y-3 text-xs">
+                        <h3 className="font-bold text-sm text-slate-900">Request Leave (Weekends &amp; Public Holidays Excluded)</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                          <select value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                            {(myData.leaveTypes || []).map((lt: any) => (
+                              <option key={lt.id} value={lt.id}>{lt.name}</option>
+                            ))}
+                          </select>
+                          <input type="date" value={leaveStart} onChange={(e) => setLeaveStart(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                          <input type="date" value={leaveEnd} onChange={(e) => setLeaveEnd(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                          <input type="text" placeholder="Reason (optional)" value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl" />
+                        </div>
+                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                          Submit Leave Request
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: PEOPLE DIRECTORY */}
+              {tab === "people" && canViewPeople && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row justify-between gap-3">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                      <input
+                        value={empSearch}
+                        onChange={(e) => setEmpSearch(e.target.value)}
+                        placeholder="Search employees..."
+                        className="pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl w-64"
+                      />
+                    </div>
+                    {canManagePeople && (
+                      <button onClick={() => setEmpModalOpen(true)} className="px-4 py-2 text-xs font-bold bg-[#0A0060] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer self-start">
+                        <Plus className="size-3.5" /> Add Employee
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+                    <table className="w-full text-left text-xs min-w-[750px]">
+                      <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3">Employee</th>
+                          <th className="px-4 py-3">Role &amp; Dept</th>
+                          <th className="px-4 py-3">Type</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {employees.length === 0 ? (
+                          <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">No employees added yet.</td></tr>
+                        ) : employees.map((emp) => (
+                          <tr key={emp.id}>
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-slate-900">{emp.full_name}</div>
+                              <div className="text-[11px] text-slate-500">{emp.work_email}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold">{emp.job_title}</div>
+                              <div className="text-[11px] text-slate-500">{emp.department_name || "-"}</div>
+                            </td>
+                            <td className="px-4 py-3">{emp.employment_type}</td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                emp.status === "LEFT" ? "bg-slate-200 text-slate-700" : "bg-emerald-100 text-emerald-800"
+                              }`}>
+                                {emp.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right space-x-1.5">
+                              {canManagePeople && emp.status !== "LEFT" && (
+                                <button
+                                  onClick={() => setOffboardTarget(emp)}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <UserX className="size-3" /> Offboard
+                                </button>
+                              )}
+                              {canManagePeople && (
+                                <button
+                                  onClick={() => handleDeleteEmployee(emp)}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 cursor-pointer"
+                                  title="Delete (only if no history)"
+                                >
+                                  <Trash2 className="size-3" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: TIME & LEAVE (HR) */}
+              {tab === "leave" && canViewLeave && (
+                <div className="space-y-4">
+                  <h3 className="font-bold text-sm text-slate-900">Team Leave Requests</h3>
+                  <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+                    <table className="w-full text-left text-xs min-w-[700px]">
+                      <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3">Employee</th>
+                          <th className="px-4 py-3">Type</th>
+                          <th className="px-4 py-3">Dates</th>
+                          <th className="px-4 py-3">Days</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {leaveRequests.length === 0 ? (
+                          <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">No leave requests yet.</td></tr>
+                        ) : leaveRequests.map((lr) => (
+                          <tr key={lr.id}>
+                            <td className="px-4 py-3 font-bold">{lr.employee?.full_name}</td>
+                            <td className="px-4 py-3">{lr.leave_type?.name}</td>
+                            <td className="px-4 py-3">{lr.start_date?.slice(0, 10)} → {lr.end_date?.slice(0, 10)}</td>
+                            <td className="px-4 py-3 font-bold">{lr.days_requested}d</td>
+                            <td className="px-4 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100">{lr.status}</span></td>
+                            <td className="px-4 py-3 text-right space-x-1.5">
+                              {canManageLeave && lr.status === "PENDING" && (
+                                <>
+                                  <button onClick={() => handleReviewLeave(lr.id, "APPROVED")} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                                    <Check className="size-3" /> Approve
+                                  </button>
+                                  <button onClick={() => handleReviewLeave(lr.id, "REJECTED")} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                                    <X className="size-3" /> Reject
+                                  </button>
+                                </>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: HR OPERATIONS */}
+              {tab === "operations" && canViewOps && (
+                <div className="space-y-6 text-xs">
+                  {canManageOps && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const tasks = checklistTasksText.split("\n").map((t) => ({ title: t.trim() })).filter((t) => t.title);
+                        await adminApi.post("/hr/operations/checklists", {
+                          employeeId: checklistEmpId,
+                          type: checklistType,
+                          title: checklistTitle,
+                          tasks,
+                        });
+                        notify("success", "Checklist created.");
+                        setChecklistTitle("");
+                        setChecklistTasksText("");
+                        loadTab();
+                      }}
+                      className="p-4 rounded-2xl border border-slate-200 space-y-3"
+                    >
+                      <h3 className="font-bold text-sm">New Onboarding / Offboarding Checklist</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select value={checklistEmpId} onChange={(e) => setChecklistEmpId(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                          <option value="">Select Employee...</option>
+                          {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+                        </select>
+                        <select value={checklistType} onChange={(e) => setChecklistType(e.target.value as any)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                          <option value="ONBOARDING">Onboarding</option>
+                          <option value="OFFBOARDING">Offboarding</option>
+                        </select>
+                        <input value={checklistTitle} onChange={(e) => setChecklistTitle(e.target.value)} placeholder="Checklist title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                      </div>
+                      <textarea rows={2} value={checklistTasksText} onChange={(e) => setChecklistTasksText(e.target.value)} placeholder="One task per line..." className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Create Checklist</button>
+                    </form>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(opsData.checklists || []).map((cl) => (
+                      <div key={cl.id} className="p-4 rounded-2xl border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900">{cl.title}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">{cl.type}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">{cl.employee?.full_name}</div>
+                        <div className="space-y-1 pt-2">
+                          {(cl.tasks || []).map((task: any) => (
+                            <label key={task.id} className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={task.is_completed}
+                                disabled={!canManageOps}
+                                onChange={async (e) => {
+                                  await adminApi.patch(`/hr/operations/tasks/${task.id}`, { isCompleted: e.target.checked });
+                                  loadTab();
+                                }}
+                              />
+                              <span className={task.is_completed ? "line-through text-slate-400" : "text-slate-700"}>{task.title}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: POLICIES */}
+              {tab === "policies" && (
+                <div className="space-y-6 text-xs">
+                  {canManagePolicies && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!policyFiles[0]) {
+                          notify("error", "Upload a policy PDF first.");
+                          return;
+                        }
+                        await adminApi.post("/hr/policies", {
+                          title: policyTitle,
+                          version: policyVersion,
+                          effectiveDate: policyDate,
+                          attachment: policyFiles[0],
+                        });
+                        notify("success", "Policy published.");
+                        setPolicyTitle("");
+                        setPolicyDate("");
+                        setPolicyFiles([]);
+                        loadTab();
+                      }}
+                      className="p-4 rounded-2xl border border-slate-200 space-y-3"
+                    >
+                      <h3 className="font-bold text-sm">Upload Policy (PDF)</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} placeholder="Policy Title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                        <input value={policyVersion} onChange={(e) => setPolicyVersion(e.target.value)} placeholder="Version (e.g. 1.0)" className="px-3 py-2 border border-slate-200 rounded-xl" />
+                        <input type="date" value={policyDate} onChange={(e) => setPolicyDate(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                      </div>
+                      <PrivateAttachmentsField entityType="HR_POLICY" value={policyFiles} onChange={setPolicyFiles} label="Policy PDF (Private Bucket)" />
+                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Publish Policy</button>
+                    </form>
+                  )}
+
+                  <div className="space-y-3">
+                    {(canViewPolicies ? policiesData.policies : myData?.policies || []).map((p: any) => (
+                      <div key={p.id} className="p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{p.title} (v{p.version})</div>
+                          <div className="text-[11px] text-slate-500">
+                            Effective: {p.effective_date?.slice(0, 10)} · {p.is_active ? "Active" : "Archived"}
+                            {canViewPolicies && ` · ${p.acknowledgements?.length || 0}/${policiesData.activeEmployeesCount} acknowledged`}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {p.is_active && !p.acknowledgedAt && myData?.employee && (
+                            <button onClick={() => handleAckPolicy(p.id)} className="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-lg cursor-pointer">
+                              I Acknowledge
+                            </button>
+                          )}
+                          {p.acknowledgedAt && (
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold">Acknowledged</span>
+                          )}
+                          {canManagePolicies && p.is_active && (
+                            <button
+                              onClick={async () => {
+                                await adminApi.post(`/hr/policies/${p.id}/archive`, {});
+                                notify("success", "Policy archived.");
+                                loadTab();
+                              }}
+                              className="px-2.5 py-1.5 bg-slate-100 text-slate-700 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Archive className="size-3" /> Archive
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: KNOWLEDGE HUB */}
+              {tab === "knowledge" && (
+                <div className="space-y-5 text-xs">
+                  <div className="relative max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                    <input value={kbSearch} onChange={(e) => setKbSearch(e.target.value)} placeholder="Search guides & SOPs..." className="pl-8 pr-3 py-2 border border-slate-200 rounded-xl w-full" />
+                  </div>
+
+                  {canManageKnowledge && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await adminApi.post("/hr/knowledge", { title: kbTitle, category: kbCategory, content: kbContent });
+                        notify("success", "Article published.");
+                        setKbTitle("");
+                        setKbContent("");
+                        loadTab();
+                      }}
+                      className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
+                    >
+                      <h3 className="font-bold text-sm">New Knowledge Article</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input value={kbTitle} onChange={(e) => setKbTitle(e.target.value)} placeholder="Title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+                        <input value={kbCategory} onChange={(e) => setKbCategory(e.target.value)} placeholder="Category (e.g. Ticketing, Visa)" className="px-3 py-2 border border-slate-200 rounded-xl" />
+                      </div>
+                      <textarea rows={3} value={kbContent} onChange={(e) => setKbContent(e.target.value)} placeholder="Guide steps..." required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Publish Article</button>
+                    </form>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {articles.length === 0 ? (
+                      <div className="col-span-2 py-8 text-center text-slate-400">No articles yet.</div>
+                    ) : articles.map((a) => (
+                      <div key={a.id} className="p-4 rounded-2xl border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">{a.category}</span>
+                          {canManageKnowledge && (
+                            <button
+                              onClick={async () => {
+                                await adminApi.delete(`/hr/knowledge/${a.id}`);
+                                loadTab();
+                              }}
+                              className="text-rose-500 cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <h4 className="font-bold text-sm text-slate-900">{a.title}</h4>
+                        <p className="text-slate-600 whitespace-pre-line">{a.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: HIRING */}
+              {tab === "hiring" && canViewHiring && (
+                <div className="space-y-6 text-xs">
+                  {canManageHiring && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await adminApi.post("/hr/hiring/jobs", { title: jobTitleInput, description: jobDesc });
+                        notify("success", "Job opening posted.");
+                        setJobTitleInput("");
+                        setJobDesc("");
+                        loadTab();
+                      }}
+                      className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
+                    >
+                      <h3 className="font-bold text-sm">New Job Opening</h3>
+                      <input value={jobTitleInput} onChange={(e) => setJobTitleInput(e.target.value)} placeholder="Job Title" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                      <textarea rows={2} value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Description..." required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Create Opening</button>
+                    </form>
+                  )}
+
+                  {jobs.map((job) => (
+                    <div key={job.id} className="p-5 rounded-2xl border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900">{job.title}</h4>
+                          <p className="text-slate-500">{job.location} · {job.applicants?.length || 0} applicant(s)</p>
+                        </div>
+                        {canManageHiring && (
+                          <button onClick={() => setApplicantModalJob(job)} className="px-3 py-1.5 bg-[#0A0060] text-white font-bold rounded-lg cursor-pointer">
+                            + Add Applicant
+                          </button>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        {(job.applicants || []).map((ap: any) => (
+                          <div key={ap.id} className="p-3 rounded-xl bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-slate-900">{ap.full_name}</span> ({ap.email})
+                            </div>
+                            <select
+                              disabled={!canManageHiring}
+                              value={ap.stage}
+                              onChange={async (e) => {
+                                await adminApi.patch(`/hr/hiring/applicants/${ap.id}/stage`, { stage: e.target.value });
+                                notify("success", e.target.value === "HIRED" ? "Applicant hired and employee profile created!" : "Stage updated.");
+                                loadTab();
+                              }}
+                              className="px-2.5 py-1 border border-slate-200 rounded-lg bg-white font-bold"
+                            >
+                              {["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"].map((st) => (
+                                <option key={st} value={st}>{st}</option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* TAB: HR SETTINGS */}
+              {tab === "settings" && canManageSettings && hrSettings && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
+                  {/* Departments */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <h3 className="font-bold text-sm">Departments</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!deptInput.trim()) {
+                          notify("error", "Department name is required.");
+                          return;
+                        }
+                        setSettingsSaving(true);
+                        try {
+                          const res = await adminApi.post<{ data: any }>("/hr/settings/departments", {
+                            name: deptInput.trim(),
+                          });
+                          if (res?.data) {
+                            setHrSettings((prev: any) => ({
+                              ...prev,
+                              departments: [...(prev?.departments || []), res.data],
+                            }));
+                          }
+                          setDeptInput("");
+                          notify("success", "Department added.");
+                          await loadTab();
+                        } catch (err: any) {
+                          notify("error", err?.message || "Failed to add department.");
+                        } finally {
+                          setSettingsSaving(false);
+                        }
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        value={deptInput}
+                        onChange={(e) => setDeptInput(e.target.value)}
+                        placeholder="New department name"
+                        className="flex-1 px-3 py-2 border border-slate-200 rounded-xl"
+                      />
+                      <button
+                        type="submit"
+                        disabled={settingsSaving}
+                        className="px-3 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                    </form>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(hrSettings.departments || []).length === 0 ? (
+                        <span className="text-slate-400">No departments yet.</span>
+                      ) : (
+                        (hrSettings.departments || []).map((d: any) => (
+                          <span key={d.id} className="px-2.5 py-1 rounded-full bg-slate-100 font-semibold">
+                            {d.name}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Leave Types */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <h3 className="font-bold text-sm">Leave Types</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!leaveTypeName.trim()) {
+                          notify("error", "Leave type name is required.");
+                          return;
+                        }
+                        const autoCode = leaveTypeName
+                          .trim()
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9]+/g, "_")
+                          .replace(/^_|_$/g, "")
+                          .slice(0, 24);
+                        setSettingsSaving(true);
+                        try {
+                          const res = await adminApi.post<{ data: any }>("/hr/settings/leave-types", {
+                            name: leaveTypeName.trim(),
+                            code: autoCode || "CUSTOM_LEAVE",
+                            daysPerYear: Number(leaveTypeDays) || 0,
+                            isPaid: leaveTypePaid,
+                          });
+                          if (res?.data) {
+                            setHrSettings((prev: any) => ({
+                              ...prev,
+                              leaveTypes: [...(prev?.leaveTypes || []), res.data],
+                            }));
+                          }
+                          setLeaveTypeName("");
+                          setLeaveTypeDays("15");
+                          setLeaveTypePaid(true);
+                          notify("success", "Leave type added.");
+                          await loadTab();
+                        } catch (err: any) {
+                          notify("error", err?.message || "Failed to add leave type.");
+                        } finally {
+                          setSettingsSaving(false);
+                        }
+                      }}
+                      className="space-y-2"
+                    >
+                      <input
+                        value={leaveTypeName}
+                        onChange={(e) => setLeaveTypeName(e.target.value)}
+                        placeholder="Leave type name (e.g. Study Leave)"
+                        className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={leaveTypeDays}
+                          onChange={(e) => setLeaveTypeDays(e.target.value)}
+                          placeholder="Days/year"
+                          className="w-24 px-3 py-2 border border-slate-200 rounded-xl"
+                        />
+                        <label className="flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={leaveTypePaid}
+                            onChange={(e) => setLeaveTypePaid(e.target.checked)}
+                          />
+                          <span>Paid</span>
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={settingsSaving}
+                          className="ml-auto px-3 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </form>
+                    <div className="space-y-1">
+                      {(hrSettings.leaveTypes || []).map((lt: any) => (
+                        <div key={lt.id} className="flex items-center justify-between py-1 border-b border-slate-100">
+                          <span className="font-semibold text-slate-800">{lt.name}</span>
+                          <span className="text-slate-500">
+                            {lt.days_per_year}d/yr · {lt.is_paid ? "Paid" : "Unpaid"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Public Holidays */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <h3 className="font-bold text-sm">Public Holidays</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!holidayName.trim() || !holidayDate) {
+                          notify("error", "Holiday name and date are required.");
+                          return;
+                        }
+                        setSettingsSaving(true);
+                        try {
+                          const res = await adminApi.post<{ data: any }>("/hr/settings/holidays", {
+                            name: holidayName.trim(),
+                            holidayDate,
+                          });
+                          if (res?.data) {
+                            setHrSettings((prev: any) => ({
+                              ...prev,
+                              holidays: [...(prev?.holidays || []), res.data],
+                            }));
+                          }
+                          setHolidayName("");
+                          setHolidayDate("");
+                          notify("success", "Public holiday added.");
+                          await loadTab();
+                        } catch (err: any) {
+                          notify("error", err?.message || "Failed to add public holiday.");
+                        } finally {
+                          setSettingsSaving(false);
+                        }
+                      }}
+                      className="space-y-2"
+                    >
+                      <input
+                        value={holidayName}
+                        onChange={(e) => setHolidayName(e.target.value)}
+                        placeholder="Holiday name"
+                        className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="date"
+                          value={holidayDate}
+                          onChange={(e) => setHolidayDate(e.target.value)}
+                          className="flex-1 px-3 py-2 border border-slate-200 rounded-xl"
+                        />
+                        <button
+                          type="submit"
+                          disabled={settingsSaving}
+                          className="px-3 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </form>
+                    <div className="space-y-1">
+                      {(hrSettings.holidays || []).length === 0 ? (
+                        <span className="text-slate-400">No public holidays added yet.</span>
+                      ) : (
+                        (hrSettings.holidays || []).map((h: any) => (
+                          <div key={h.id} className="flex items-center justify-between py-1 border-b border-slate-100">
+                            <span><strong>{h.name}</strong> ({h.holiday_date?.slice(0, 10)})</span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await adminApi.delete(`/hr/settings/holidays/${h.id}`);
+                                  notify("success", "Public holiday removed.");
+                                  await loadTab();
+                                } catch (err: any) {
+                                  notify("error", err?.message || "Failed to remove holiday.");
+                                }
+                              }}
+                              className="text-rose-500 cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Add Employee Modal */}
+      {empModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateEmployee} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+              <h3 className="font-bold text-sm">Add Employee Profile</h3>
+              <button type="button" onClick={() => setEmpModalOpen(false)}><X className="size-4" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input value={empName} onChange={(e) => setEmpName(e.target.value)} placeholder="Full Name *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input type="email" value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} placeholder="Work Email *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empTitle} onChange={(e) => setEmpTitle(e.target.value)} placeholder="Job Title *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} placeholder="Phone" className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <select value={empDeptId} onChange={(e) => setEmpDeptId(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="">Department...</option>
+                {(hrSettings?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+              <select value={empType} onChange={(e) => setEmpType(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="FULL_TIME">Full-time</option>
+                <option value="PART_TIME">Part-time</option>
+                <option value="CONTRACT">Contract</option>
+                <option value="INTERN">Intern</option>
+              </select>
+              <input type="date" value={empStart} onChange={(e) => setEmpStart(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empEmergName} onChange={(e) => setEmpEmergName(e.target.value)} placeholder="Emergency Contact Name" className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empEmergPhone} onChange={(e) => setEmpEmergPhone(e.target.value)} placeholder="Emergency Contact Phone" className="px-3 py-2 border border-slate-200 rounded-xl sm:col-span-2" />
+            </div>
+            <PrivateAttachmentsField entityType="HR_DOCUMENT" value={empDocs} onChange={setEmpDocs} label="Employee Documents (Contract, ID, Certificates)" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEmpModalOpen(false)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold">Save Employee</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Offboard Modal */}
+      {offboardTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <form onSubmit={handleOffboard} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
+            <h3 className="font-bold text-sm">Offboard {offboardTarget.full_name}</h3>
+            <p className="text-slate-500">Status will be set to LEFT while preserving leave, checklist, and policy history.</p>
+            <input type="date" value={leavingDate} onChange={(e) => setLeavingDate(e.target.value)} required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <textarea rows={2} value={leavingReason} onChange={(e) => setLeavingReason(e.target.value)} placeholder="Leaving reason *" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOffboardTarget(null)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-amber-600 text-white rounded-xl font-bold">Confirm Offboard</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add Applicant Modal */}
+      {applicantModalJob && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await adminApi.post(`/hr/hiring/jobs/${applicantModalJob.id}/applicants`, {
+                fullName: appFullName,
+                email: appEmail,
+                phone: appPhone,
+                cvAttachment: appCvs[0] || null,
+              });
+              notify("success", "Applicant added.");
+              setApplicantModalJob(null);
+              setAppFullName("");
+              setAppEmail("");
+              setAppPhone("");
+              setAppCvs([]);
+              loadTab();
+            }}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 text-xs"
+          >
+            <h3 className="font-bold text-sm">Add Applicant: {applicantModalJob.title}</h3>
+            <input value={appFullName} onChange={(e) => setAppFullName(e.target.value)} placeholder="Full Name *" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <input type="email" value={appEmail} onChange={(e) => setAppEmail(e.target.value)} placeholder="Email *" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <input value={appPhone} onChange={(e) => setAppPhone(e.target.value)} placeholder="Phone" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <PrivateAttachmentsField entityType="HR_CV" value={appCvs} onChange={setAppCvs} label="Applicant CV (Private Bucket)" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setApplicantModalJob(null)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold">Save Applicant</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

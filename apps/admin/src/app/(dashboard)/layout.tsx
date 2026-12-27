@@ -34,6 +34,7 @@ import {
   Receipt,
   Handshake,
   Video,
+  Briefcase,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -298,6 +299,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     {
       group: "Administration",
       items: [
+        { label: "People & HR", href: "/hr", icon: Briefcase, permission: "" },
         { label: "Membership & Rewards", href: "/membership", icon: ShieldCheck, permission: "membership.manage" },
         { label: "Roles & Team", href: "/team", icon: Users, permission: "team.view" },
         { label: "Audit Log", href: "/audit", icon: FileText, permission: "audit.view" },
