@@ -8,9 +8,12 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { HrService } from './hr.service';
+import { HrAdvancedService } from './hr-advanced.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -18,7 +21,10 @@ import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 @Controller('hr')
 @UseGuards(AdminAuthGuard)
 export class HrController {
-  constructor(private readonly hrService: HrService) {}
+  constructor(
+    private readonly hrService: HrService,
+    private readonly hrAdvanced: HrAdvancedService,
+  ) {}
 
   // ==========================================
   // STAFF SELF-SERVICE (Any logged-in admin staff)
@@ -44,6 +50,29 @@ export class HrController {
     @Query('category') category?: string,
   ) {
     return this.hrService.listKnowledge(search, category);
+  }
+
+  @Get('me/payslips')
+  async getMyPayslips(@Req() req: any) {
+    return this.hrAdvanced.getMyPayslips(req.user);
+  }
+
+  @Get('me/payslips/:itemId/pdf')
+  async downloadMyPayslip(@Param('itemId') itemId: string, @Req() req: any, @Res() res: Response) {
+    const { filename, buffer } = await this.hrAdvanced.buildMyPayslipPdf(itemId, req.user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
+  @Get('me/reviews')
+  async getMyReviews(@Req() req: any) {
+    return this.hrAdvanced.getMyReviews(req.user);
+  }
+
+  @Post('me/reviews/:reviewId/self')
+  async submitMySelfReview(@Param('reviewId') reviewId: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.submitMySelfReview(reviewId, body, req.user);
   }
 
   // ==========================================
@@ -283,5 +312,143 @@ export class HrController {
   @RequirePermissions('hr.settings.manage')
   async deleteHoliday(@Param('id') id: string, @Req() req: any) {
     return this.hrService.deleteHoliday(id, req.user);
+  }
+
+  // ==========================================
+  // PAYROLL (PHASE C)
+  // ==========================================
+  @Get('payroll/settings')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.view')
+  async getPayrollSettings() {
+    return this.hrAdvanced.getPayrollSettings();
+  }
+
+  @Patch('payroll/settings')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async updatePayrollSettings(@Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updatePayrollSettings(body, req.user);
+  }
+
+  @Get('payroll/compensations')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.view')
+  async listCompensations(@Req() req: any) {
+    return this.hrAdvanced.listCompensations(req.user);
+  }
+
+  @Patch('payroll/compensations/:employeeId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async upsertCompensation(@Param('employeeId') employeeId: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.upsertCompensation(employeeId, body, req.user);
+  }
+
+  @Get('payroll/runs')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.view')
+  async listPayrollRuns(@Req() req: any) {
+    return this.hrAdvanced.listPayrollRuns(req.user);
+  }
+
+  @Post('payroll/runs')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async generatePayrollRun(@Body() body: { periodMonth: string }, @Req() req: any) {
+    return this.hrAdvanced.generatePayrollRun(body.periodMonth, req.user);
+  }
+
+  @Patch('payroll/items/:itemId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async updatePayrollItem(@Param('itemId') itemId: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updatePayrollItem(itemId, body, req.user);
+  }
+
+  @Post('payroll/runs/:id/approve')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async approvePayrollRun(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.approvePayrollRun(id, req.user);
+  }
+
+  @Post('payroll/runs/:id/reopen')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async reopenPayrollRun(@Param('id') id: string, @Body() body: { reason: string }, @Req() req: any) {
+    return this.hrAdvanced.reopenPayrollRun(id, body.reason, req.user);
+  }
+
+  @Post('payroll/runs/:id/mark-paid')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async markPayrollRunPaid(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.markPayrollRunPaid(id, req.user);
+  }
+
+  @Delete('payroll/runs/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async deletePayrollRun(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.deletePayrollRun(id, req.user);
+  }
+
+  @Get('payroll/items/:itemId/payslip')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.view_salaries')
+  async downloadPayslip(@Param('itemId') itemId: string, @Res() res: Response) {
+    const { filename, buffer } = await this.hrAdvanced.buildPayslipPdf(itemId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
+  @Post('payroll/runs/:id/send-payslips')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async sendRunPayslips(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.sendRunPayslips(id, req.user);
+  }
+
+  // ==========================================
+  // PERFORMANCE (PHASE C)
+  // ==========================================
+  @Get('performance/cycles')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.view')
+  async listPerformance() {
+    return this.hrAdvanced.listPerformance();
+  }
+
+  @Post('performance/cycles')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async createReviewCycle(@Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.createReviewCycle(body, req.user);
+  }
+
+  @Post('performance/cycles/:id/reviews')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async assignReviewGoals(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.assignReviewGoals(id, body, req.user);
+  }
+
+  @Patch('performance/reviews/:id/manager')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async updateManagerReview(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updateManagerReview(id, body, req.user);
+  }
+
+  // ==========================================
+  // INSIGHTS (PHASE C)
+  // ==========================================
+  @Get('insights')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.insights.view')
+  async getInsights() {
+    return this.hrAdvanced.getInsights();
   }
 }

@@ -464,8 +464,11 @@ export class HrService {
             checklists: true,
             document_requests: true,
             policy_acknowledgements: true,
+            payroll_items: true,
+            performance_reviews: true,
           },
         },
+        compensation: { select: { id: true } },
       },
     });
     if (!existing) throw new NotFoundException('Employee not found.');
@@ -476,6 +479,9 @@ export class HrService {
       existing._count.checklists > 0 ||
       existing._count.document_requests > 0 ||
       existing._count.policy_acknowledgements > 0 ||
+      existing._count.payroll_items > 0 ||
+      existing._count.performance_reviews > 0 ||
+      Boolean(existing.compensation) ||
       docsCount > 0;
 
     if (hasHistory) {

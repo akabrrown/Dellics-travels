@@ -1323,6 +1323,9 @@ model HrEmployee {
   document_requests          HrDocumentRequest[]
   policy_acknowledgements    HrPolicyAcknowledgement[]
   hired_from_applicants      HrJobApplicant[]
+  compensation               HrEmployeeCompensation?
+  payroll_items              HrPayrollItem[]
+  performance_reviews        HrPerformanceReview[]
 
   @@index([status])
   @@index([department_id])
@@ -1497,6 +1500,121 @@ model HrJobApplicant {
 
   @@index([job_id, stage])
   @@map("hr_job_applicants")
+}
+
+model HrPayrollSettings {
+  id                 String   @id @default("default")
+  currency           String   @default("GHS")
+  ssnit_employee_pct Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_employer_pct Decimal  @default(0) @db.Decimal(6, 3)
+  paye_brackets      Json     @default("[]")
+  updated_by         String?
+  updated_at         DateTime @default(now()) @updatedAt
+
+  @@map("hr_payroll_settings")
+}
+
+model HrEmployeeCompensation {
+  id                 String     @id @default(uuid())
+  employee_id        String     @unique
+  employee           HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  currency           String     @default("GHS")
+  basic_salary       Decimal    @default(0) @db.Decimal(12, 2)
+  default_allowances Json       @default("[]")
+  default_deductions Json       @default("[]")
+  payment_method     String     @default("BANK_TRANSFER")
+  bank_name          String?
+  account_number     String?
+  momo_number        String?
+  updated_by         String?
+  updated_at         DateTime   @default(now()) @updatedAt
+
+  @@map("hr_employee_compensations")
+}
+
+model HrPayrollRun {
+  id                   String          @id @default(uuid())
+  period_month         String          @unique
+  currency             String          @default("GHS")
+  status               String          @default("DRAFT")
+  total_gross          Decimal         @default(0) @db.Decimal(12, 2)
+  total_ssnit_employee Decimal         @default(0) @db.Decimal(12, 2)
+  total_ssnit_employer Decimal         @default(0) @db.Decimal(12, 2)
+  total_paye           Decimal         @default(0) @db.Decimal(12, 2)
+  total_deductions     Decimal         @default(0) @db.Decimal(12, 2)
+  total_net            Decimal         @default(0) @db.Decimal(12, 2)
+  finance_entry_id     String?         @unique
+  approved_by          String?
+  approved_at          DateTime?
+  paid_by              String?
+  paid_at              DateTime?
+  created_by           String?
+  created_at           DateTime        @default(now())
+  updated_at           DateTime        @default(now()) @updatedAt
+  items                HrPayrollItem[]
+
+  @@map("hr_payroll_runs")
+}
+
+model HrPayrollItem {
+  id                String       @id @default(uuid())
+  run_id            String
+  run               HrPayrollRun @relation(fields: [run_id], references: [id], onDelete: Restrict)
+  employee_id       String
+  employee          HrEmployee   @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  employee_name     String
+  work_email        String
+  basic_salary      Decimal      @default(0) @db.Decimal(12, 2)
+  allowances_total  Decimal      @default(0) @db.Decimal(12, 2)
+  allowances_detail Json         @default("[]")
+  deductions_total  Decimal      @default(0) @db.Decimal(12, 2)
+  deductions_detail Json         @default("[]")
+  ssnit_employee    Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_employer    Decimal      @default(0) @db.Decimal(12, 2)
+  paye_tax          Decimal      @default(0) @db.Decimal(12, 2)
+  gross_pay         Decimal      @default(0) @db.Decimal(12, 2)
+  net_pay           Decimal      @default(0) @db.Decimal(12, 2)
+  payslip_sent_at   DateTime?
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @default(now()) @updatedAt
+
+  @@unique([run_id, employee_id])
+  @@map("hr_payroll_items")
+}
+
+model HrReviewCycle {
+  id         String                @id @default(uuid())
+  title      String
+  start_date DateTime              @db.Date
+  end_date   DateTime              @db.Date
+  status     String                @default("ACTIVE")
+  created_by String?
+  created_at DateTime              @default(now())
+  reviews    HrPerformanceReview[]
+
+  @@map("hr_review_cycles")
+}
+
+model HrPerformanceReview {
+  id                String        @id @default(uuid())
+  cycle_id          String
+  cycle             HrReviewCycle @relation(fields: [cycle_id], references: [id], onDelete: Restrict)
+  employee_id       String
+  employee          HrEmployee    @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  goals             Json          @default("[]")
+  self_review_text  String?
+  self_rating       Int?
+  self_submitted_at DateTime?
+  manager_rating    Int?
+  manager_comments  String?
+  reviewed_by       String?
+  reviewed_at       DateTime?
+  status            String        @default("OPEN")
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @default(now()) @updatedAt
+
+  @@unique([cycle_id, employee_id])
+  @@map("hr_performance_reviews")
 }
 
 

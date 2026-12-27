@@ -18,6 +18,9 @@ import {
   Trash2,
   UserX,
   RefreshCw,
+  DollarSign,
+  TrendingUp,
+  BarChart3,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -25,6 +28,12 @@ import {
   PrivateAttachmentsField,
   PrivateAttachmentMeta,
 } from "@/components/private-attachments-field";
+import {
+  HrMyPayslipsAndReviews,
+  HrPayrollTab,
+  HrPerformanceTab,
+  HrInsightsTab,
+} from "@/components/hr/HrAdvancedTabs";
 
 type HrTab =
   | "me"
@@ -34,6 +43,9 @@ type HrTab =
   | "policies"
   | "knowledge"
   | "hiring"
+  | "payroll"
+  | "performance"
+  | "insights"
   | "settings";
 
 export default function HrPage() {
@@ -49,6 +61,9 @@ export default function HrPage() {
   const canManageKnowledge = checkPermission("hr.knowledge.manage");
   const canViewHiring = checkPermission("hr.hiring.view");
   const canManageHiring = checkPermission("hr.hiring.manage");
+  const canViewPayroll = checkPermission("hr.payroll.view");
+  const canViewPerformance = checkPermission("hr.performance.view");
+  const canViewInsights = checkPermission("hr.insights.view");
   const canManageSettings = checkPermission("hr.settings.manage");
 
   const [tab, setTab] = useState<HrTab>("me");
@@ -290,6 +305,9 @@ export default function HrPage() {
     { id: "policies", label: "Policies", icon: FileText, show: true },
     { id: "knowledge", label: "Knowledge Hub", icon: BookOpen, show: true },
     { id: "hiring", label: "Hiring", icon: UserPlus, show: canViewHiring },
+    { id: "payroll", label: "Payroll", icon: DollarSign, show: canViewPayroll },
+    { id: "performance", label: "Performance", icon: TrendingUp, show: canViewPerformance },
+    { id: "insights", label: "Insights", icon: BarChart3, show: canViewInsights },
     { id: "settings", label: "HR Settings", icon: Settings, show: canManageSettings },
   ];
 
@@ -398,6 +416,7 @@ export default function HrPage() {
                       </form>
                     </>
                   )}
+                  <HrMyPayslipsAndReviews notify={notify} />
                 </div>
               )}
 
@@ -787,6 +806,17 @@ export default function HrPage() {
                   ))}
                 </div>
               )}
+
+              {/* TAB: PAYROLL */}
+              {tab === "payroll" && canViewPayroll && <HrPayrollTab notify={notify} />}
+
+              {/* TAB: PERFORMANCE */}
+              {tab === "performance" && canViewPerformance && (
+                <HrPerformanceTab employees={employees} notify={notify} />
+              )}
+
+              {/* TAB: INSIGHTS */}
+              {tab === "insights" && canViewInsights && <HrInsightsTab />}
 
               {/* TAB: HR SETTINGS */}
               {tab === "settings" && canManageSettings && hrSettings && (
