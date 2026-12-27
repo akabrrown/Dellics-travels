@@ -536,6 +536,12 @@ model StudyApplication {
   course           String?
   intake           String
   stage            StudyApplicationStage @default(INITIAL_CONSULTATION)
+  journey_stage    String               @default("COUNSELLING")
+  stage_entered_at DateTime             @default(now())
+  assigned_consultant_id   String?
+  assigned_consultant_name String?
+  source           String               @default("WEBSITE")
+  created_by       String?
   status           StudyApplicationStatus @default(IN_PROGRESS)
   visa_status      String?
   
@@ -543,12 +549,30 @@ model StudyApplication {
   tests            StudyTest[]
   notes            StudyNote[]
   visa_cases       VisaCase[]
+  stage_history    StudyStageHistory[]
 
   created_at       DateTime             @default(now())
   updated_at       DateTime             @updatedAt
 
   @@index([applicant_email])
   @@index([stage])
+  @@index([journey_stage])
+  @@index([assigned_consultant_id])
+}
+
+model StudyStageHistory {
+  id                   String           @id @default(uuid())
+  study_application_id String
+  study_application    StudyApplication @relation(fields: [study_application_id], references: [id], onDelete: Cascade)
+  from_stage           String?
+  to_stage             String
+  changed_by_id        String?
+  changed_by_name      String?
+  notes                String?
+  created_at           DateTime         @default(now())
+
+  @@index([study_application_id, created_at(sort: Desc)])
+  @@map("study_stage_history")
 }
 
 model StudyDocument {
@@ -920,13 +944,21 @@ model ConsultEvent {
   description   String
   total_seats   Int                        @default(50)
   seats_taken   Int                        @default(0)
-  button_text   String                     @default("Register Free")
-  is_published  Boolean                    @default(false)
-  created_at    DateTime                   @default(now())
-  updated_at    DateTime                   @updatedAt
-  registrations ConsultEventRegistration[]
+  button_text      String                     @default("Register Free")
+  is_published     Boolean                    @default(false)
+  timezone         String                     @default("Africa/Accra")
+  join_url         String?
+  host_id          String?
+  host_name        String?
+  assigned_to_id   String?
+  assigned_to_name String?
+  join_link_sent_at DateTime?
+  created_at       DateTime                   @default(now())
+  updated_at       DateTime                   @updatedAt
+  registrations    ConsultEventRegistration[]
 
   @@index([is_published, ends_at])
+  @@index([format, assigned_to_id])
   @@map("consult_events")
 }
 

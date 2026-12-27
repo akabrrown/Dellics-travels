@@ -28,16 +28,19 @@ import {
   AlertTriangle,
   BookOpen,
   Award,
-  Calendar
+  Calendar,
+  Video
 } from "lucide-react";
 import { ConsultantCatalogManager } from "@/components/consultant/ConsultantCatalogManager";
 import { ConsultantEventsManager } from "@/components/consultant/ConsultantEventsManager";
+import { ConsultantWebinarsManager } from "@/components/consultant/ConsultantWebinarsManager";
+import { StudentJourneyBoard, JOURNEY_STAGES } from "@/components/consultant/StudentJourneyBoard";
 import { ConsultationManager, StudentConsultationRequest } from "@/components/consultant/ConsultationManager";
 import { ConsultantRosterManager } from "@/components/consultant/ConsultantRosterManager";
 import { PastQuestionsManager } from "@/components/consultant/PastQuestionsManager";
 import { ConsultantClaimsAndPartnersManager } from "@/components/consultant/ConsultantClaimsAndPartnersManager";
 
-type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "events" | "consultations" | "roster" | "past_questions" | "claims_partners";
+type TabType = "crm" | "tests" | "docs" | "visa" | "catalog" | "events" | "webinars" | "consultations" | "roster" | "past_questions" | "claims_partners";
 
 const TAB_PERMISSION_MAP: Record<TabType, string> = {
   crm: "consult.students.view",
@@ -48,6 +51,7 @@ const TAB_PERMISSION_MAP: Record<TabType, string> = {
   visa: "consult.applications.update",
   catalog: "consult.catalog.manage",
   events: "consult.events.manage",
+  webinars: "consult.webinars.view",
   past_questions: "consult.past_questions.manage",
   claims_partners: "consult.claims_partners.manage",
 };
@@ -111,6 +115,7 @@ export default function ConsultantPage() {
   const [appDest, setAppDest] = useState("");
   const [appCourse, setAppCourse] = useState("");
   const [appIntake, setAppIntake] = useState("");
+  const [appJourneyStage, setAppJourneyStage] = useState("COUNSELLING");
   const [appNotes, setAppNotes] = useState("");
   const [appSaving, setAppSaving] = useState(false);
   const initialTab = (searchParams?.get("tab") as TabType) || "crm";
@@ -126,7 +131,7 @@ export default function ConsultantPage() {
   // Sync tab from URL searchParams, or default to first permitted Consult tab
   useEffect(() => {
     const tabParam = searchParams?.get("tab") as TabType;
-    if (tabParam && ["crm", "tests", "docs", "visa", "catalog", "events", "consultations", "roster", "past_questions", "claims_partners"].includes(tabParam)) {
+    if (tabParam && ["crm", "tests", "docs", "visa", "catalog", "events", "webinars", "consultations", "roster", "past_questions", "claims_partners"].includes(tabParam)) {
       setActiveTab(tabParam);
       return;
     }
@@ -262,13 +267,14 @@ export default function ConsultantPage() {
 
   const handleAdvanceStage = async (id: string, newStage: string) => {
     try {
-      await adminApi.patch(`/study/applications/${id}`, { stage: newStage });
+      const res = await adminApi.patch<{ data?: any }>(`/study/applications/${id}/journey-stage`, { journeyStage: newStage });
+      const updated = res?.data;
+      setStudents(prev => prev.map(s => s.id === id ? { ...s, ...(updated || {}), journey_stage: newStage } : s));
+      if (selectedStudent && selectedStudent.id === id) {
+        setSelectedStudent(prev => prev ? { ...prev, ...(updated || {}), journey_stage: newStage } : null);
+      }
     } catch {
-      // Local state update
-    }
-    setStudents(prev => prev.map(s => s.id === id ? { ...s, stage: newStage } : s));
-    if (selectedStudent && selectedStudent.id === id) {
-      setSelectedStudent(prev => prev ? { ...prev, stage: newStage } : null);
+      // Preserve current state on failure
     }
   };
 
@@ -534,6 +540,15 @@ export default function ConsultantPage() {
               <span>Events</span>
             </button>
             )}
+            {checkPermission(TAB_PERMISSION_MAP.webinars) && (
+            <button 
+              onClick={() => setActiveTab("webinars")}
+              className={`pb-4 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "webinars" ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+            >
+              <Video className="size-4 text-[#EA580C]" />
+              <span>Webinars</span>
+            </button>
+            )}
             {checkPermission(TAB_PERMISSION_MAP.past_questions) && (
             <button 
               onClick={() => setActiveTab("past_questions")}
@@ -563,123 +578,23 @@ export default function ConsultantPage() {
             ) : (
             <>
             
-            {/* TAB: CRM */}
+            {/* TAB: CRM (7-Stage Student Journey) */}
             {activeTab === "crm" && (
-              <div className="space-y-6 animate-in fade-in duration-300">
-                <div className="flex flex-col sm:flex-row justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">Student Applicant Directory & Case Management</h2>
-                    <p className="text-xs text-slate-500 mt-1">Click Manage to review dossier, verify documents, and update stages.</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canCreateStudent && (
-                      <button
-                        type="button"
-                        onClick={() => setAddStudentOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A0060] hover:bg-[#120088] px-3 py-2 text-xs font-bold text-white cursor-pointer"
-                      >
-                        <Plus className="size-3.5" />
-                        <span>Add student manually</span>
-                      </button>
-                    )}
-                    {canCreateApp && (
-                      <button
-                        type="button"
-                        onClick={() => setAddAppOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-2 text-xs font-bold text-white cursor-pointer"
-                      >
-                        <Plus className="size-3.5" />
-                        <span>Add application</span>
-                      </button>
-                    )}
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-                      <input 
-                        type="text" 
-                        placeholder="Search students, course, destination..." 
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-[#0A0060] w-64"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto border border-slate-100 rounded-xl">
-                  <table className="w-full text-left border-collapse min-w-[800px]">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th className="px-4 py-3">Student Name</th>
-                        <th className="px-4 py-3">Destination & Course</th>
-                        <th className="px-4 py-3">Intake</th>
-                        <th className="px-4 py-3">Application Stage</th>
-                        <th className="px-4 py-3">Tests</th>
-                        <th className="px-4 py-3">Documents</th>
-                        <th className="px-4 py-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {loading ? (
-                        <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-500 text-sm">Loading students...</td></tr>
-                      ) : filteredStudents.length === 0 ? (
-                        <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-500 text-sm">No student records match search.</td></tr>
-                      ) : filteredStudents.map((s) => (
-                        <tr key={s.id} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-3">
-                              <div className="size-8 rounded-full bg-[#0A0060] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                                {s.applicant_name.substring(0, 2).toUpperCase()}
-                              </div>
-                              <div>
-                                <div className="font-semibold text-slate-900 text-sm">{s.applicant_name}</div>
-                                <div className="text-[11px] text-slate-500">{s.applicant_email}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="text-xs text-slate-900 font-bold">{s.destination}</div>
-                            <div className="text-[11px] text-slate-500">{s.course || '-'}</div>
-                          </td>
-                          <td className="px-4 py-4 text-xs text-slate-700 font-medium">{s.intake}</td>
-                          <td className="px-4 py-4">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold">
-                              {s.stage.replace(/_/g, ' ')}
-                            </span>
-                          </td>
-                          <td className="px-4 py-4">
-                            {s.tests.length === 0 ? (
-                               <span className="text-[11px] text-slate-400">None</span>
-                            ) : (
-                               <span className="inline-flex items-center px-2 py-1 rounded border border-slate-200 bg-white text-[10px] font-bold text-slate-700 shadow-xs">
-                                 {s.tests[0].test_type}
-                               </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 text-xs font-bold text-slate-700">
-                            {s.documents.filter(d => d.status === 'APPROVED').length}/{s.documents.length}
-                          </td>
-                          <td className="px-4 py-4 text-right flex items-center justify-end gap-2">
-                            <button 
-                              onClick={() => setSelectedStudent(s)}
-                              className="px-3 py-1.5 bg-[#0A0060] text-white text-xs font-bold rounded-lg hover:bg-[#0A0060]/90 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              Manage <ArrowRight className="size-3" />
-                            </button>
-                            {canDeleteApp && (
-                              <button
-                                onClick={() => setStudentToDelete(s)}
-                                className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
-                                title="Delete Application"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="animate-in fade-in duration-300">
+                <StudentJourneyBoard
+                  students={students as any}
+                  loading={loading}
+                  canCreate={canCreateApp || canCreateStudent}
+                  canUpdateStage={checkPermission("consult.applications.update")}
+                  canDelete={canDeleteApp}
+                  onAddCase={(defaultStage) => {
+                    setAppJourneyStage(defaultStage || "COUNSELLING");
+                    setAddAppOpen(true);
+                  }}
+                  onSelectStudent={(s) => setSelectedStudent(s)}
+                  onDeleteStudent={(s) => setStudentToDelete(s)}
+                  onMoveStage={handleAdvanceStage}
+                />
               </div>
             )}
 
@@ -911,6 +826,13 @@ export default function ConsultantPage() {
             {activeTab === "roster" && (
               <div className="animate-in fade-in duration-300">
                 <ConsultantRosterManager />
+              </div>
+            )}
+
+            {/* TAB: WEBINARS */}
+            {activeTab === "webinars" && (
+              <div className="animate-in fade-in duration-300">
+                <ConsultantWebinarsManager />
               </div>
             )}
 
@@ -1157,6 +1079,7 @@ export default function ConsultantPage() {
                     destination: appDest.trim(),
                     course: appCourse.trim() || undefined,
                     intake: appIntake.trim() || undefined,
+                    journeyStage: appJourneyStage,
                     notes: appNotes.trim() || undefined,
                   });
                   setAddAppOpen(false);
@@ -1215,7 +1138,7 @@ export default function ConsultantPage() {
 
 function StudentDrawer({ student, canDeleteDoc, onClose, onAdvanceStage, onUpdateDoc, onAddNote, onUpdateTest }: any) {
   const [noteText, setNoteText] = useState("");
-  const [selectedStage, setSelectedStage] = useState(student.stage);
+  const [selectedStage, setSelectedStage] = useState((student as any).journey_stage || "COUNSELLING");
 
   return (
     <>
@@ -1266,12 +1189,9 @@ function StudentDrawer({ student, canDeleteDoc, onClose, onAdvanceStage, onUpdat
                   onChange={e => setSelectedStage(e.target.value)}
                   className="flex-1 bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0A0060]/20"
                 >
-                  <option value="INITIAL_CONSULTATION">1. Initial Consultation</option>
-                  <option value="DOCUMENT_COLLATION">2. Document Collation</option>
-                  <option value="UNIVERSITY_SUBMISSION">3. University Submissions</option>
-                  <option value="OFFER_RECEIVED">4. Offer Received</option>
-                  <option value="VISA_APPLICATION">5. Visa Application</option>
-                  <option value="COMPLETED">6. Completed</option>
+                  {JOURNEY_STAGES.map((st, idx) => (
+                    <option key={st.key} value={st.key}>{idx + 1}. {st.label}</option>
+                  ))}
                 </select>
                 <button 
                   onClick={() => onAdvanceStage(selectedStage)}
@@ -1280,6 +1200,28 @@ function StudentDrawer({ student, canDeleteDoc, onClose, onAdvanceStage, onUpdat
                   Update Stage
                 </button>
               </div>
+              {((student as any).linkedVisaCaseId || selectedStage === "VISA_PROCESSING") && (
+                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Single source of truth for student visas:</span>
+                  <Link
+                    href={(student as any).linkedVisaCaseId ? `/travelers/visa-pipeline?caseId=${(student as any).linkedVisaCaseId}` : "/travelers/visa-pipeline"}
+                    className="font-bold text-[#EA580C] hover:underline"
+                  >
+                    Open in Visa Pipeline →
+                  </Link>
+                </div>
+              )}
+              {Array.isArray((student as any).stage_history) && (student as any).stage_history.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase">Stage History</div>
+                  {(student as any).stage_history.slice(0, 5).map((h: any) => (
+                    <div key={h.id} className="text-[11px] text-slate-600 flex items-center justify-between">
+                      <span>{h.from_stage ? `${h.from_stage} → ` : ""}{h.to_stage}</span>
+                      <span className="text-slate-400">{h.changed_by_name || "Staff"} · {new Date(h.created_at).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
 

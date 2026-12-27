@@ -5,6 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { sendResendEmail } from '../common/utils/resend.util';
 import { CreateEventDto, UpdateEventDto, RegisterEventDto } from './dto/event.dto';
 
 function parseEventTimestamps(eventDate: string, startTime: string, endTime: string) {
@@ -32,9 +33,9 @@ function escapeCsvCell(value: unknown): string {
 export class EventsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private formatEvent(e: any) {
+  private formatEvent(e: any, includePrivate = false) {
     const seatsLeft = Math.max(0, (e.total_seats ?? 0) - (e.seats_taken ?? 0));
-    return {
+    const base: Record<string, any> = {
       id: e.id,
       title: e.title,
       format: e.format,
@@ -42,6 +43,7 @@ export class EventsService {
       eventDate: e.event_date,
       startTime: e.start_time,
       endTime: e.end_time,
+      timezone: e.timezone || 'Africa/Accra',
       startsAt: e.starts_at instanceof Date ? e.starts_at.toISOString() : e.starts_at,
       endsAt: e.ends_at instanceof Date ? e.ends_at.toISOString() : e.ends_at,
       description: e.description,
@@ -50,10 +52,22 @@ export class EventsService {
       seatsLeft,
       buttonText: e.button_text || 'Register Free',
       isPublished: Boolean(e.is_published),
+      hostId: e.host_id || null,
+      hostName: e.host_name || null,
+      assignedToId: e.assigned_to_id || null,
+      assignedToName: e.assigned_to_name || null,
+      joinLinkSentAt:
+        e.join_link_sent_at instanceof Date
+          ? e.join_link_sent_at.toISOString()
+          : e.join_link_sent_at || null,
       registrationsCount: e._count?.registrations ?? e.seats_taken ?? 0,
       createdAt: e.created_at instanceof Date ? e.created_at.toISOString() : e.created_at,
       updatedAt: e.updated_at instanceof Date ? e.updated_at.toISOString() : e.updated_at,
     };
+    if (includePrivate) {
+      base.joinUrl = e.join_url || '';
+    }
+    return base;
   }
 
   async getPublicEvents() {
@@ -67,12 +81,14 @@ export class EventsService {
     });
     return {
       success: true,
-      data: events.map((e) => this.formatEvent(e)),
+      // Never expose join_url in public events response
+      data: events.map((e) => this.formatEvent(e, false)),
     };
   }
 
-  async getAdminEvents() {
+  async getAdminEvents(formatFilter?: string) {
     const events = await this.prisma.consultEvent.findMany({
+      where: formatFilter ? { format: formatFilter } : undefined,
       include: {
         _count: {
           select: { registrations: true },
@@ -82,7 +98,7 @@ export class EventsService {
     });
     return {
       success: true,
-      data: events.map((e) => this.formatEvent(e)),
+      data: events.map((e) => this.formatEvent(e, true)),
     };
   }
 
@@ -101,6 +117,12 @@ export class EventsService {
         event_date: dto.eventDate,
         start_time: dto.startTime,
         end_time: dto.endTime,
+        timezone: dto.timezone?.trim() || 'Africa/Accra',
+        join_url: dto.joinUrl?.trim() || null,
+        host_id: dto.hostId || null,
+        host_name: dto.hostName?.trim() || null,
+        assigned_to_id: dto.assignedToId || null,
+        assigned_to_name: dto.assignedToName?.trim() || null,
         starts_at: startsAt,
         ends_at: endsAt,
         description: dto.description.trim(),
@@ -112,7 +134,7 @@ export class EventsService {
 
     return {
       success: true,
-      data: this.formatEvent(created),
+      data: this.formatEvent(created, true),
     };
   }
 
@@ -146,6 +168,13 @@ export class EventsService {
         ends_at: endsAt,
         description: dto.description !== undefined ? dto.description.trim() : existing.description,
         total_seats: dto.totalSeats ?? existing.total_seats,
+        timezone: dto.timezone !== undefined ? dto.timezone.trim() || 'Africa/Accra' : existing.timezone,
+        join_url: dto.joinUrl !== undefined ? dto.joinUrl.trim() || null : existing.join_url,
+        host_id: dto.hostId !== undefined ? dto.hostId || null : existing.host_id,
+        host_name: dto.hostName !== undefined ? dto.hostName.trim() || null : existing.host_name,
+        assigned_to_id: dto.assignedToId !== undefined ? dto.assignedToId || null : existing.assigned_to_id,
+        assigned_to_name:
+          dto.assignedToName !== undefined ? dto.assignedToName.trim() || null : existing.assigned_to_name,
         button_text:
           dto.buttonText !== undefined ? dto.buttonText.trim() || 'Register Free' : existing.button_text,
         is_published:
@@ -158,7 +187,7 @@ export class EventsService {
 
     return {
       success: true,
-      data: this.formatEvent(updated),
+      data: this.formatEvent(updated, true),
     };
   }
 
@@ -179,7 +208,7 @@ export class EventsService {
     const cleanName = dto.fullName.trim();
     const cleanPhone = dto.phone.trim();
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const event = await tx.consultEvent.findUnique({ where: { id: eventId } });
       if (!event || !event.is_published) {
         throw new NotFoundException('Event is not available for registration.');
@@ -231,20 +260,121 @@ export class EventsService {
 
       const updatedSeatState = updatedRows[0];
       return {
-        success: true,
-        data: {
-          registration: {
-            id: registration.id,
-            fullName: registration.full_name,
-            email: registration.email,
-            phone: registration.phone,
-            createdAt: registration.created_at.toISOString(),
+        event,
+        payload: {
+          success: true,
+          data: {
+            registration: {
+              id: registration.id,
+              fullName: registration.full_name,
+              email: registration.email,
+              phone: registration.phone,
+              createdAt: registration.created_at.toISOString(),
+            },
+            seatsLeft: Math.max(0, updatedSeatState.total_seats - updatedSeatState.seats_taken),
+            seatsTaken: updatedSeatState.seats_taken,
           },
-          seatsLeft: Math.max(0, updatedSeatState.total_seats - updatedSeatState.seats_taken),
-          seatsTaken: updatedSeatState.seats_taken,
         },
       };
     });
+
+    // Send private join_url in confirmation email to registrants (never exposed publicly)
+    if (result.event.format === 'Virtual' && result.event.join_url) {
+      sendResendEmail({
+        to: cleanEmail,
+        subject: `Registration Confirmed: ${result.event.title}`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
+            <h2 style="color: #0A0060;">You're Registered: ${result.event.title}</h2>
+            <p>Hello ${cleanName},</p>
+            <p>Thank you for registering for our upcoming webinar with Dellics Education Consult.</p>
+            <p><strong>Date:</strong> ${result.event.event_date}<br/>
+               <strong>Time:</strong> ${result.event.start_time} – ${result.event.end_time} (${result.event.timezone || 'Africa/Accra'})<br/>
+               ${result.event.host_name ? `<strong>Host:</strong> ${result.event.host_name}<br/>` : ''}
+            </p>
+            <p style="margin: 20px 0;">
+              <a href="${result.event.join_url}" style="background:#EA580C;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">
+                Join Webinar
+              </a>
+            </p>
+            <p style="font-size:12px;color:#475569;">Direct link: ${result.event.join_url}<br/>Please keep this join link private.</p>
+          </div>
+        `,
+      }).catch(() => {});
+    }
+
+    return result.payload;
+  }
+
+  async sendWebinarJoinLinks(eventId: string, adminUser: any) {
+    const event = await this.prisma.consultEvent.findUnique({
+      where: { id: eventId },
+      include: { registrations: true },
+    });
+    if (!event) {
+      throw new NotFoundException('Webinar not found.');
+    }
+    if (!event.join_url) {
+      throw new BadRequestException('Please add an online join link before emailing registrants.');
+    }
+    if (event.registrations.length === 0) {
+      throw new BadRequestException('There are no registrants for this webinar yet.');
+    }
+
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const reg of event.registrations) {
+      const res = await sendResendEmail({
+        to: reg.email,
+        subject: `Join Link: ${event.title} (${event.event_date})`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a;">
+            <h2 style="color: #0A0060;">Your Webinar Join Link</h2>
+            <p>Hello ${reg.full_name},</p>
+            <p>Here are your access details for <strong>${event.title}</strong>:</p>
+            <p><strong>Date:</strong> ${event.event_date}<br/>
+               <strong>Time:</strong> ${event.start_time} – ${event.end_time} (${event.timezone || 'Africa/Accra'})<br/>
+               ${event.host_name ? `<strong>Host:</strong> ${event.host_name}<br/>` : ''}
+            </p>
+            <p style="margin: 20px 0;">
+              <a href="${event.join_url}" style="background:#EA580C;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">
+                Join Webinar Now
+              </a>
+            </p>
+            <p style="font-size:12px;color:#475569;">Direct link: ${event.join_url}</p>
+          </div>
+        `,
+      });
+      if (res.sent) sentCount++;
+      else failedCount++;
+    }
+
+    const updated = await this.prisma.consultEvent.update({
+      where: { id: eventId },
+      data: { join_link_sent_at: new Date() },
+      include: { _count: { select: { registrations: true } } },
+    });
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        actor_id: adminUser?.id || null,
+        actor_email: adminUser?.email || 'admin',
+        action: 'CONSULT_WEBINAR_JOIN_LINK_SENT',
+        details: {
+          eventId,
+          title: event.title,
+          sentCount,
+          failedCount,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      sentCount,
+      failedCount,
+      data: this.formatEvent(updated, true),
+    };
   }
 
   async getEventRegistrations(eventId: string) {
@@ -263,7 +393,7 @@ export class EventsService {
 
     return {
       success: true,
-      event: this.formatEvent(event),
+      event: this.formatEvent(event, true),
       data: event.registrations.map((r) => ({
         id: r.id,
         eventId: r.event_id,

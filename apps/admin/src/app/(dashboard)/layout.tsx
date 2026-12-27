@@ -33,6 +33,7 @@ import {
   Plane,
   Receipt,
   Handshake,
+  Video,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -218,6 +219,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         { label: "Visa Pipeline", href: "/consultant?tab=visa", icon: Plane, permission: "consult.applications.update" },
         { label: "University Catalog", href: "/consultant?tab=catalog", icon: GraduationCap, permission: "consult.catalog.manage" },
         { label: "Events", href: "/consultant?tab=events", icon: Calendar, permission: "consult.events.manage" },
+        { label: "Webinars", href: "/consultant?tab=webinars", icon: Video, permission: "consult.webinars.view" },
         { label: "Past Questions", href: "/consultant?tab=past_questions", icon: BookOpen, permission: "consult.past_questions.manage" },
         { label: "Claims & Official Partners", href: "/consultant?tab=claims_partners", icon: Award, permission: "consult.claims_partners.manage" },
       ],

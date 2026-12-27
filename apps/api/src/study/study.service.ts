@@ -788,6 +788,9 @@ export class StudyService {
           course,
           intake,
           stage: StudyApplicationStage.INITIAL_CONSULTATION,
+          journey_stage: 'COUNSELLING',
+          stage_entered_at: new Date(),
+          source: 'WEBSITE',
           status: StudyApplicationStatus.IN_PROGRESS,
         },
         include: { documents: true, tests: true, notes: true },
@@ -1010,11 +1013,15 @@ export class StudyService {
       ];
     }
     if (stage && stage !== 'all') {
-      where.stage = stage;
+      where.OR = [
+        ...(where.OR || []),
+        { journey_stage: stage },
+        { stage },
+      ];
     }
 
     if (consultantEmail) {
-      // Find consultation requests assigned to this consultant to match students
+      // Find consultation requests or directly assigned student cases for this consultant
       const assignedConsultations = await this.prisma.consultationRequest.findMany({
         where: {
           OR: [
@@ -1025,7 +1032,15 @@ export class StudyService {
         select: { email: true },
       });
       const assignedEmails = assignedConsultations.map(c => c.email.toLowerCase());
-      where.applicant_email = { in: assignedEmails };
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [
+            { applicant_email: { in: assignedEmails } },
+            { assigned_consultant_name: { contains: consultantEmail, mode: 'insensitive' } },
+          ],
+        },
+      ];
     }
 
     const applications = await this.prisma.studyApplication.findMany({
@@ -1035,13 +1050,174 @@ export class StudyService {
         documents: true,
         tests: true,
         notes: { orderBy: { created_at: 'desc' } },
+        stage_history: { orderBy: { created_at: 'desc' } },
+        visa_cases: { select: { id: true, stage: true, status: true }, take: 1 },
         user: { select: { student_profile: true } },
+      },
+    });
+
+    const nowMs = Date.now();
+    const enriched = applications.map((app) => {
+      const enteredAt = app.stage_entered_at || app.updated_at || app.created_at;
+      const daysInStage = Math.max(0, Math.floor((nowMs - new Date(enteredAt).getTime()) / 86400000));
+      const daysSinceUpdate = Math.max(0, Math.floor((nowMs - new Date(app.updated_at).getTime()) / 86400000));
+      const isTerminal = app.journey_stage === 'ENROLLED' || app.journey_stage === 'CLOSED';
+      const missingDocs = app.documents.length === 0 || app.documents.some((d) => d.status === 'REJECTED');
+      const stale = daysSinceUpdate >= 14;
+      const needsAttention = !isTerminal && (stale || missingDocs);
+      const reasons: string[] = [];
+      if (stale) reasons.push(`No update in ${daysSinceUpdate}d`);
+      if (app.documents.length === 0) reasons.push('No documents uploaded');
+      else if (app.documents.some((d) => d.status === 'REJECTED')) reasons.push('Rejected document');
+
+      return {
+        ...app,
+        daysInStage,
+        needsAttention,
+        needsAttentionReason: reasons.join(' · '),
+        linkedVisaCaseId: app.visa_cases?.[0]?.id || null,
+        sourceLabel: app.source === 'MANUAL' ? `Manual — added by ${app.created_by || 'Staff'}` : 'Website',
+      };
+    });
+
+    return {
+      status: 'success',
+      data: enriched,
+    };
+  }
+
+  private mapJourneyToLegacy(journeyStage: string): {
+    stage: StudyApplicationStage;
+    status: StudyApplicationStatus;
+  } {
+    switch (journeyStage) {
+      case 'COLLECTING_DOCUMENTS':
+        return { stage: StudyApplicationStage.DOCUMENT_COLLATION, status: StudyApplicationStatus.IN_PROGRESS };
+      case 'APPLICATION_SUBMITTED':
+        return { stage: StudyApplicationStage.UNIVERSITY_SUBMISSION, status: StudyApplicationStatus.IN_PROGRESS };
+      case 'OFFER_RECEIVED':
+        return { stage: StudyApplicationStage.OFFER_RECEIVED, status: StudyApplicationStatus.IN_PROGRESS };
+      case 'VISA_PROCESSING':
+        return { stage: StudyApplicationStage.VISA_APPLICATION, status: StudyApplicationStatus.IN_PROGRESS };
+      case 'ENROLLED':
+        return { stage: StudyApplicationStage.COMPLETED, status: StudyApplicationStatus.COMPLETED };
+      case 'CLOSED':
+        return { stage: StudyApplicationStage.COMPLETED, status: StudyApplicationStatus.CANCELLED };
+      case 'COUNSELLING':
+      default:
+        return { stage: StudyApplicationStage.INITIAL_CONSULTATION, status: StudyApplicationStatus.IN_PROGRESS };
+    }
+  }
+
+  async updateJourneyStage(
+    id: string,
+    dto: {
+      journeyStage?: string;
+      notes?: string;
+      assignedConsultantId?: string;
+      assignedConsultantName?: string;
+    },
+    adminUser: any,
+  ) {
+    const validStages = [
+      'COUNSELLING',
+      'COLLECTING_DOCUMENTS',
+      'APPLICATION_SUBMITTED',
+      'OFFER_RECEIVED',
+      'VISA_PROCESSING',
+      'ENROLLED',
+      'CLOSED',
+    ];
+    const existing = await this.prisma.studyApplication.findUnique({
+      where: { id },
+      include: { visa_cases: { take: 1 } },
+    });
+    if (!existing) throw new NotFoundException('Student case not found.');
+
+    const nextStage = dto.journeyStage || existing.journey_stage;
+    if (!validStages.includes(nextStage)) {
+      throw new BadRequestException(`Invalid student journey stage: ${nextStage}`);
+    }
+
+    const stageChanged = nextStage !== existing.journey_stage;
+    const legacy = this.mapJourneyToLegacy(nextStage);
+    const actorName = adminUser?.name || adminUser?.email || 'Admin';
+
+    const updated = await this.prisma.studyApplication.update({
+      where: { id },
+      data: {
+        journey_stage: nextStage,
+        stage: legacy.stage,
+        status: legacy.status,
+        ...(stageChanged ? { stage_entered_at: new Date() } : {}),
+        ...(dto.assignedConsultantId !== undefined ? { assigned_consultant_id: dto.assignedConsultantId || null } : {}),
+        ...(dto.assignedConsultantName !== undefined ? { assigned_consultant_name: dto.assignedConsultantName || null } : {}),
+      },
+      include: {
+        documents: true,
+        tests: true,
+        notes: { orderBy: { created_at: 'desc' } },
+        stage_history: { orderBy: { created_at: 'desc' } },
+        visa_cases: { select: { id: true, stage: true, status: true }, take: 1 },
+      },
+    });
+
+    if (stageChanged) {
+      await this.prisma.studyStageHistory.create({
+        data: {
+          study_application_id: id,
+          from_stage: existing.journey_stage,
+          to_stage: nextStage,
+          changed_by_id: adminUser?.id || null,
+          changed_by_name: actorName,
+          notes: dto.notes?.trim() || null,
+        },
+      });
+    }
+
+    let linkedVisaCaseId = updated.visa_cases?.[0]?.id || null;
+    if (nextStage === 'VISA_PROCESSING' && !linkedVisaCaseId) {
+      const visaCase = await this.prisma.visaCase.create({
+        data: {
+          case_number: `DT-VISA-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+          study_application_id: id,
+          user_id: existing.user_id,
+          client_name: existing.applicant_name,
+          client_email: existing.applicant_email,
+          client_phone: existing.applicant_phone,
+          destination_country: existing.destination,
+          visa_type: 'Student',
+          purpose: existing.course ? `Study: ${existing.course}` : 'Study Abroad',
+          stage: 'ENQUIRY',
+          source: 'CONSULT',
+          created_by_id: adminUser?.id || null,
+          created_by_name: actorName,
+          assigned_staff_id: dto.assignedConsultantId || existing.assigned_consultant_id || null,
+          assigned_staff_name: dto.assignedConsultantName || existing.assigned_consultant_name || null,
+        },
+      });
+      linkedVisaCaseId = visaCase.id;
+    }
+
+    await this.rolesService.logAudit({
+      actorId: adminUser?.id || 'system',
+      actorEmail: adminUser?.email || 'admin',
+      action: 'STUDY_JOURNEY_STAGE_UPDATED',
+      targetEmail: existing.applicant_email,
+      details: {
+        applicationId: id,
+        fromStage: existing.journey_stage,
+        toStage: nextStage,
+        linkedVisaCaseId,
       },
     });
 
     return {
       status: 'success',
-      data: applications,
+      data: {
+        ...updated,
+        linkedVisaCaseId,
+      },
     };
   }
 
@@ -1582,6 +1758,10 @@ export class StudyService {
           course: dto.course?.trim() || null,
           intake: dto.intake?.trim() || 'Upcoming Intake',
           stage: 'INITIAL_CONSULTATION',
+          journey_stage: 'COUNSELLING',
+          stage_entered_at: new Date(),
+          source: 'MANUAL',
+          created_by: adminName,
           status: 'IN_PROGRESS',
         },
       });
@@ -1628,6 +1808,9 @@ export class StudyService {
       });
     }
 
+    const journeyStage = dto.journeyStage || 'COUNSELLING';
+    const legacy = this.mapJourneyToLegacy(journeyStage);
+
     const app = await this.prisma.studyApplication.create({
       data: {
         user_id: user.id,
@@ -1637,8 +1820,25 @@ export class StudyService {
         destination: dto.destination.trim(),
         course: dto.course?.trim() || null,
         intake: dto.intake?.trim() || 'Upcoming Intake',
-        stage: dto.stage || 'INITIAL_CONSULTATION',
-        status: 'IN_PROGRESS',
+        stage: legacy.stage,
+        journey_stage: journeyStage,
+        stage_entered_at: new Date(),
+        assigned_consultant_id: dto.assignedConsultantId || null,
+        assigned_consultant_name: dto.assignedConsultantName?.trim() || null,
+        source: 'MANUAL',
+        created_by: adminName,
+        status: legacy.status,
+      },
+    });
+
+    await this.prisma.studyStageHistory.create({
+      data: {
+        study_application_id: app.id,
+        from_stage: null,
+        to_stage: journeyStage,
+        changed_by_id: adminUser?.id || null,
+        changed_by_name: adminName,
+        notes: 'Manual student case created',
       },
     });
 

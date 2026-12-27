@@ -157,6 +157,17 @@ export class StudyController {
     return this.studyService.updateApplication(id, body);
   }
 
+  @Patch('applications/:id/journey-stage')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.applications.update')
+  async updateJourneyStage(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: any,
+  ) {
+    return this.studyService.updateJourneyStage(id, body, req.user);
+  }
+
   @Post('applications/:id/documents')
   async addDocument(
     @Param('id') id: string,

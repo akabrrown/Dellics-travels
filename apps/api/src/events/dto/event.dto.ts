@@ -56,6 +56,30 @@ export class CreateEventDto {
   @IsOptional()
   @IsBoolean()
   isPublished?: boolean;
+
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @IsOptional()
+  @IsString()
+  joinUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  hostId?: string;
+
+  @IsOptional()
+  @IsString()
+  hostName?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToId?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToName?: string;
 }
 
 export class UpdateEventDto {
@@ -110,6 +134,30 @@ export class UpdateEventDto {
   @IsOptional()
   @IsBoolean()
   isPublished?: boolean;
+
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @IsOptional()
+  @IsString()
+  joinUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  hostId?: string;
+
+  @IsOptional()
+  @IsString()
+  hostName?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToId?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToName?: string;
 }
 
 export class RegisterEventDto {

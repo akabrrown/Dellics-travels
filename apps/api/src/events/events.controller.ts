@@ -6,6 +6,8 @@ import {
   Delete,
   Body,
   Param,
+  Query,
+  Req,
   Res,
   UseGuards,
   HttpCode,
@@ -32,8 +34,67 @@ export class EventsController {
   @Get('admin')
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('consult.events.manage')
-  async getAdminEvents() {
-    return this.eventsService.getAdminEvents();
+  async getAdminEvents(@Query('format') format?: string) {
+    return this.eventsService.getAdminEvents(format);
+  }
+
+  // ADMIN ONLY: Webinars list (virtual events)
+  @Get('webinars')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.view')
+  async getWebinars() {
+    return this.eventsService.getAdminEvents('Virtual');
+  }
+
+  // ADMIN ONLY: Create webinar
+  @Post('webinars')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.manage')
+  async createWebinar(@Body() dto: CreateEventDto) {
+    return this.eventsService.createEvent({ ...dto, format: 'Virtual' });
+  }
+
+  // ADMIN ONLY: Update webinar
+  @Patch('webinars/:id')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.manage')
+  async updateWebinar(@Param('id') id: string, @Body() dto: UpdateEventDto) {
+    return this.eventsService.updateEvent(id, { ...dto, format: 'Virtual' });
+  }
+
+  // ADMIN ONLY: View webinar registrations
+  @Get('webinars/:id/registrations')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.view')
+  async getWebinarRegistrations(@Param('id') id: string) {
+    return this.eventsService.getEventRegistrations(id);
+  }
+
+  // ADMIN ONLY: Export webinar registrations CSV
+  @Get('webinars/:id/registrations/csv')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.view')
+  async exportWebinarRegistrationsCsv(@Param('id') id: string, @Res() res: Response) {
+    const { filename, csv } = await this.eventsService.getEventRegistrationsCsv(id);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send('\uFEFF' + csv);
+  }
+
+  // ADMIN ONLY: Email join link to all registrants
+  @Post('webinars/:id/send-join-link')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.webinars.manage')
+  async sendWebinarJoinLinks(@Param('id') id: string, @Req() req: any) {
+    return this.eventsService.sendWebinarJoinLinks(id, req.user);
+  }
+
+  // ADMIN ONLY: Email join link (also accessible via /events/:id/send-join-link)
+  @Post(':id/send-join-link')
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('consult.events.manage')
+  async sendEventJoinLinks(@Param('id') id: string, @Req() req: any) {
+    return this.eventsService.sendWebinarJoinLinks(id, req.user);
   }
 
   // ADMIN ONLY: Create event
