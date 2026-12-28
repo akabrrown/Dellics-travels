@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DollarSign,
   TrendingUp,
@@ -13,6 +13,10 @@ import {
   Trash2,
   Plus,
   Edit2,
+  Calculator,
+  AlertTriangle,
+  History,
+  X,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { ADMIN_CONFIG, sanitizeApiUrl } from "@/lib/config";
@@ -36,6 +40,52 @@ async function downloadPdf(path: string, filename: string) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+interface PayeBracketRow {
+  upTo: number | null;
+  ratePct: number;
+}
+
+function previewPayeCalc(params: {
+  grossSalary: number;
+  ssnitEmpPct: number;
+  tier3EmpPct: number;
+  tier3ReliefLimitPct: number;
+  brackets: PayeBracketRow[];
+}) {
+  const basic = Math.max(0, params.grossSalary || 0);
+  const ssnitEmp = Math.round(basic * (params.ssnitEmpPct || 0)) / 100;
+  const tier3Emp = Math.round(basic * (params.tier3EmpPct || 0)) / 100;
+  const reliefLimit = params.tier3ReliefLimitPct > 0 ? Math.round(basic * params.tier3ReliefLimitPct) / 100 : 0;
+  const tier3Relief = params.tier3ReliefLimitPct > 0 ? Math.min(tier3Emp, reliefLimit) : 0;
+  const taxable = Math.max(0, basic - ssnitEmp - tier3Relief);
+
+  let remaining = Math.round(taxable * 100);
+  let prevCapCents = 0;
+  let taxCents = 0;
+  for (const b of params.brackets || []) {
+    if (remaining <= 0) break;
+    const rate = Number(b.ratePct || 0);
+    if (b.upTo === null || b.upTo === undefined) {
+      taxCents += Math.round((remaining * rate) / 100);
+      remaining = 0;
+      break;
+    }
+    const capCents = Math.round(Number(b.upTo) * 100);
+    const bandWidth = Math.max(0, capCents - prevCapCents);
+    const inBand = Math.min(remaining, bandWidth);
+    taxCents += Math.round((inBand * rate) / 100);
+    remaining -= inBand;
+    prevCapCents = capCents;
+  }
+
+  return {
+    ssnitEmp,
+    tier3Emp,
+    taxable,
+    paye: Math.max(0, taxCents / 100),
+  };
 }
 
 export function HrMyPayslipsAndReviews({ notify }: { notify: (t: "success" | "error", m: string) => void }) {
@@ -63,7 +113,7 @@ export function HrMyPayslipsAndReviews({ notify }: { notify: (t: "success" | "er
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs pt-2">
-      <div className="p-5 rounded-2xl border border-slate-200 space-y-3">
+      <div className="p-5 rounded-2xl border border-slate-200 space-y-3 bg-white">
         <h3 className="font-bold text-sm text-slate-900">My Payslips</h3>
         {payslips.length === 0 ? (
           <p className="text-slate-400">No payslips issued yet.</p>
@@ -96,7 +146,7 @@ export function HrMyPayslipsAndReviews({ notify }: { notify: (t: "success" | "er
         )}
       </div>
 
-      <div className="p-5 rounded-2xl border border-slate-200 space-y-3">
+      <div className="p-5 rounded-2xl border border-slate-200 space-y-3 bg-white">
         <h3 className="font-bold text-sm text-slate-900">My Performance Reviews</h3>
         {reviews.length === 0 ? (
           <p className="text-slate-400">No performance reviews assigned yet.</p>
@@ -108,6 +158,13 @@ export function HrMyPayslipsAndReviews({ notify }: { notify: (t: "success" | "er
                   <span className="font-bold text-slate-900">{rv.cycle?.title}</span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">{rv.status}</span>
                 </div>
+                {Array.isArray(rv.goals) && rv.goals.length > 0 && (
+                  <ul className="list-disc list-inside text-[11px] text-slate-600 space-y-0.5">
+                    {rv.goals.map((g: any, idx: number) => (
+                      <li key={idx}>{g.title}</li>
+                    ))}
+                  </ul>
+                )}
                 {rv.manager_rating && (
                   <div className="text-[11px] text-emerald-700 font-semibold">
                     Manager Rating: {rv.manager_rating}/5 {rv.manager_comments ? `· ${rv.manager_comments}` : ""}
@@ -161,36 +218,72 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
   const canManage = checkPermission("hr.payroll.manage");
   const canViewSalaries = checkPermission("hr.payroll.view_salaries");
 
-  const [settings, setSettings] = useState<any>(null);
+  const [rateVersions, setRateVersions] = useState<any[]>([]);
   const [ssnitEmp, setSsnitEmp] = useState("0");
   const [ssnitEr, setSsnitEr] = useState("0");
-  const [payeJson, setPayeJson] = useState("[]");
+  const [ssnitTier1, setSsnitTier1] = useState("0");
+  const [ssnitTier2, setSsnitTier2] = useState("0");
+  const [ssnitTier3Emp, setSsnitTier3Emp] = useState("0");
+  const [ssnitTier3Er, setSsnitTier3Er] = useState("0");
+  const [ssnitTier3Limit, setSsnitTier3Limit] = useState("0");
+  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 7));
+  const [sourceNote, setSourceNote] = useState("");
+  const [brackets, setBrackets] = useState<PayeBracketRow[]>([]);
+  const [newBandUpTo, setNewBandUpTo] = useState("");
+  const [newBandRate, setNewBandRate] = useState("");
+  const [newBandRemaining, setNewBandRemaining] = useState(false);
+  const [editingBandIdx, setEditingBandIdx] = useState<number | null>(null);
+  const [sampleSalary, setSampleSalary] = useState("5000");
 
   const [comps, setComps] = useState<any[]>([]);
   const [runs, setRuns] = useState<any[]>([]);
   const [periodMonth, setPeriodMonth] = useState(new Date().toISOString().slice(0, 7));
 
+  // Edit compensation modal
   const [editingComp, setEditingComp] = useState<any>(null);
   const [compSalary, setCompSalary] = useState("0");
+  const [compMethod, setCompMethod] = useState<"BANK_TRANSFER" | "MOMO">("BANK_TRANSFER");
   const [compBank, setCompBank] = useState("");
+  const [compBranch, setCompBranch] = useState("");
+  const [compAcctName, setCompAcctName] = useState("");
   const [compAcct, setCompAcct] = useState("");
+  const [compMomoNet, setCompMomoNet] = useState("MTN MoMo");
   const [compMomo, setCompMomo] = useState("");
+  const [compSsnitNo, setCompSsnitNo] = useState("");
+  const [compTinNo, setCompTinNo] = useState("");
+
+  // Allowances & Deductions manager modal
+  const [compModalEmp, setCompModalEmp] = useState<any>(null);
+  const [newCompType, setNewCompType] = useState<"ALLOWANCE" | "DEDUCTION">("ALLOWANCE");
+  const [newCompName, setNewCompName] = useState("");
+  const [newCompAmount, setNewCompAmount] = useState("");
+  const [newCompTaxable, setNewCompTaxable] = useState(true);
+  const [editingPayCompId, setEditingPayCompId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const [sRes, cRes, rRes] = await Promise.all([
-        adminApi.get<{ data: any }>("/hr/payroll/settings"),
+        adminApi.get<{ data: any; rateVersions?: any[] }>("/hr/payroll/settings"),
         adminApi.get<{ data: any[] }>("/hr/payroll/compensations"),
         adminApi.get<{ data: any[] }>("/hr/payroll/runs"),
       ]);
       const s = sRes?.data;
-      setSettings(s);
+      setRateVersions(Array.isArray(sRes?.rateVersions) ? sRes.rateVersions : []);
       if (s) {
         setSsnitEmp(String(s.ssnit_employee_pct ?? 0));
         setSsnitEr(String(s.ssnit_employer_pct ?? 0));
-        setPayeJson(JSON.stringify(s.paye_brackets || [], null, 2));
+        setSsnitTier1(String(s.ssnit_tier1_pct ?? 0));
+        setSsnitTier2(String(s.ssnit_tier2_pct ?? 0));
+        setSsnitTier3Emp(String(s.ssnit_tier3_employee_pct ?? 0));
+        setSsnitTier3Er(String(s.ssnit_tier3_employer_pct ?? 0));
+        setSsnitTier3Limit(String(s.ssnit_tier3_relief_limit_pct ?? 0));
+        if (s.effective_from) setEffectiveFrom(s.effective_from);
+        setSourceNote(s.source_note || "");
+        setBrackets(Array.isArray(s.paye_brackets) ? s.paye_brackets : []);
       }
-      setComps(Array.isArray(cRes?.data) ? cRes.data : []);
+      const compList = Array.isArray(cRes?.data) ? cRes.data : [];
+      setComps(compList);
+      setCompModalEmp((prev: any) => (prev ? compList.find((x) => x.employeeId === prev.employeeId) || null : null));
       setRuns(Array.isArray(rRes?.data) ? rRes.data : []);
     } catch (err: any) {
       notify("error", err?.message || "Failed to load payroll data.");
@@ -201,44 +294,265 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
     load();
   }, [load]);
 
+  const settingsEmpty =
+    brackets.length === 0 &&
+    Number(ssnitEmp) === 0 &&
+    Number(ssnitEr) === 0 &&
+    Number(ssnitTier3Emp) === 0;
+
+  const liveSample = useMemo(
+    () =>
+      previewPayeCalc({
+        grossSalary: Number(sampleSalary) || 0,
+        ssnitEmpPct: Number(ssnitEmp) || 0,
+        tier3EmpPct: Number(ssnitTier3Emp) || 0,
+        tier3ReliefLimitPct: Number(ssnitTier3Limit) || 0,
+        brackets,
+      }),
+    [sampleSalary, ssnitEmp, ssnitTier3Emp, ssnitTier3Limit, brackets],
+  );
+
   return (
     <div className="space-y-6 text-xs">
-      {/* 1. Configurable SSNIT & PAYE Rates */}
-      <div className="p-5 rounded-2xl border border-slate-200 space-y-3">
-        <div className="flex items-center justify-between">
+      {/* 1. GRA PAYE & SSNIT Configuration */}
+      <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-            <DollarSign className="size-4 text-[#0A0060]" /> Tax &amp; SSNIT Configuration (No Hardcoded Rates)
+            <DollarSign className="size-4 text-[#0A0060]" /> GRA PAYE &amp; SSNIT Settings (No Hardcoded Rates)
           </h3>
+          {settingsEmpty && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-semibold text-[11px]">
+              <AlertTriangle className="size-3.5" /> Settings empty — configure before generating runs
+            </span>
+          )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <label className="font-bold text-slate-600 block mb-1">SSNIT Employee %</label>
+            <label className="font-bold text-slate-600 block mb-1">Employee SSNIT %</label>
             <input disabled={!canManage} type="number" step="0.01" value={ssnitEmp} onChange={(e) => setSsnitEmp(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
           </div>
           <div>
-            <label className="font-bold text-slate-600 block mb-1">SSNIT Employer %</label>
+            <label className="font-bold text-slate-600 block mb-1">Employer SSNIT %</label>
             <input disabled={!canManage} type="number" step="0.01" value={ssnitEr} onChange={(e) => setSsnitEr(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
           </div>
           <div>
-            <label className="font-bold text-slate-600 block mb-1">PAYE Brackets JSON (upTo, ratePct)</label>
-            <textarea disabled={!canManage} rows={2} value={payeJson} onChange={(e) => setPayeJson(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded-xl font-mono text-[11px]" />
+            <label className="font-bold text-slate-600 block mb-1">Employer Tier 1 %</label>
+            <input disabled={!canManage} type="number" step="0.01" value={ssnitTier1} onChange={(e) => setSsnitTier1(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Employer Tier 2 %</label>
+            <input disabled={!canManage} type="number" step="0.01" value={ssnitTier2} onChange={(e) => setSsnitTier2(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Employee Tier 3 % (Optional)</label>
+            <input disabled={!canManage} type="number" step="0.01" value={ssnitTier3Emp} onChange={(e) => setSsnitTier3Emp(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Employer Tier 3 % (Optional)</label>
+            <input disabled={!canManage} type="number" step="0.01" value={ssnitTier3Er} onChange={(e) => setSsnitTier3Er(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Tier 3 Tax Relief Limit %</label>
+            <input disabled={!canManage} type="number" step="0.01" value={ssnitTier3Limit} onChange={(e) => setSsnitTier3Limit(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Effective From Month</label>
+            <input disabled={!canManage} type="month" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
           </div>
         </div>
+
+        <div>
+          <label className="font-bold text-slate-600 block mb-1">Source / Note</label>
+          <input
+            disabled={!canManage}
+            value={sourceNote}
+            onChange={(e) => setSourceNote(e.target.value)}
+            placeholder="e.g. GRA rates confirmed by accountant, Jan 2027"
+            className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+          />
+        </div>
+
+        {/* Tax Bands Table */}
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="font-bold text-slate-800">GRA Monthly PAYE Tax Bands</div>
+          <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
+            <table className="w-full text-left">
+              <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th className="px-3 py-2">#</th>
+                  <th className="px-3 py-2">Band Cumulative Upper Limit (GHS / month)</th>
+                  <th className="px-3 py-2">Tax Rate %</th>
+                  {canManage && <th className="px-3 py-2 text-right">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {brackets.length === 0 ? (
+                  <tr>
+                    <td colSpan={canManage ? 4 : 3} className="px-3 py-4 text-center text-slate-400">
+                      No tax bands configured yet. Add bands below.
+                    </td>
+                  </tr>
+                ) : (
+                  brackets.map((b, idx) => (
+                    <tr key={idx}>
+                      <td className="px-3 py-2 text-slate-500">{idx + 1}</td>
+                      <td className="px-3 py-2 font-semibold">
+                        {b.upTo === null || b.upTo === undefined ? "Remaining income" : `Up to GHS ${Number(b.upTo).toFixed(2)}`}
+                      </td>
+                      <td className="px-3 py-2 font-bold text-[#0A0060]">{Number(b.ratePct).toFixed(2)}%</td>
+                      {canManage && (
+                        <td className="px-3 py-2 text-right space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBandIdx(idx);
+                              setNewBandRemaining(b.upTo === null || b.upTo === undefined);
+                              setNewBandUpTo(b.upTo === null || b.upTo === undefined ? "" : String(b.upTo));
+                              setNewBandRate(String(b.ratePct));
+                            }}
+                            className="px-2 py-1 bg-slate-100 rounded-md font-bold cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!confirm("Are you sure you want to delete this tax band?")) return;
+                              setBrackets(brackets.filter((_, i) => i !== idx));
+                            }}
+                            className="px-2 py-1 bg-rose-50 text-rose-600 rounded-md font-bold cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {canManage && (
+            <div className="flex flex-wrap items-end gap-2 pt-1">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 pb-2">
+                <input
+                  type="checkbox"
+                  checked={newBandRemaining}
+                  onChange={(e) => setNewBandRemaining(e.target.checked)}
+                />
+                Remaining income (last band)
+              </label>
+              {!newBandRemaining && (
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 block">Band Amount (GHS/mo)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={newBandUpTo}
+                    onChange={(e) => setNewBandUpTo(e.target.value)}
+                    placeholder="e.g. 490"
+                    className="w-36 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block">Tax Rate %</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={newBandRate}
+                  onChange={(e) => setNewBandRate(e.target.value)}
+                  placeholder="e.g. 5"
+                  className="w-28 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const rate = Number(newBandRate);
+                  if (!Number.isFinite(rate) || rate < 0) {
+                    notify("error", "Enter a valid tax rate %.");
+                    return;
+                  }
+                  const upTo = newBandRemaining ? null : Number(newBandUpTo);
+                  if (!newBandRemaining && (!Number.isFinite(upTo) || (upTo as number) <= 0)) {
+                    notify("error", "Enter a valid monthly band amount or tick Remaining income.");
+                    return;
+                  }
+                  const row: PayeBracketRow = { upTo, ratePct: rate };
+                  if (editingBandIdx !== null) {
+                    setBrackets(brackets.map((b, i) => (i === editingBandIdx ? row : b)));
+                    setEditingBandIdx(null);
+                  } else {
+                    setBrackets([...brackets, row]);
+                  }
+                  setNewBandUpTo("");
+                  setNewBandRate("");
+                  setNewBandRemaining(false);
+                }}
+                className="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="size-3" /> {editingBandIdx !== null ? "Update Band" : "Add Band"}
+              </button>
+              {editingBandIdx !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingBandIdx(null);
+                    setNewBandUpTo("");
+                    setNewBandRate("");
+                    setNewBandRemaining(false);
+                  }}
+                  className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-semibold"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Live PAYE Calculator Preview */}
+          <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center gap-2 text-indigo-950">
+            <Calculator className="size-4 text-indigo-700 shrink-0" />
+            <span>On a salary of GHS</span>
+            <input
+              type="number"
+              value={sampleSalary}
+              onChange={(e) => setSampleSalary(e.target.value)}
+              className="w-24 px-2 py-1 border border-indigo-300 rounded-md bg-white font-bold text-indigo-950"
+            />
+            <span>
+              the PAYE is <strong>GHS {liveSample.paye.toFixed(2)}</strong>
+            </span>
+            <span className="text-[11px] text-indigo-700">
+              (SSNIT: GHS {liveSample.ssnitEmp.toFixed(2)}, Tier 3: GHS {liveSample.tier3Emp.toFixed(2)}, Taxable: GHS {liveSample.taxable.toFixed(2)})
+            </span>
+          </div>
+        </div>
+
         {canManage && (
           <button
             type="button"
             onClick={async () => {
               try {
-                const parsed = JSON.parse(payeJson || "[]");
                 await adminApi.patch("/hr/payroll/settings", {
                   ssnitEmployeePct: Number(ssnitEmp) || 0,
                   ssnitEmployerPct: Number(ssnitEr) || 0,
-                  payeBrackets: parsed,
+                  ssnitTier1Pct: Number(ssnitTier1) || 0,
+                  ssnitTier2Pct: Number(ssnitTier2) || 0,
+                  ssnitTier3EmployeePct: Number(ssnitTier3Emp) || 0,
+                  ssnitTier3EmployerPct: Number(ssnitTier3Er) || 0,
+                  ssnitTier3ReliefLimitPct: Number(ssnitTier3Limit) || 0,
+                  effectiveFrom,
+                  sourceNote,
+                  payeBrackets: brackets,
                 });
-                notify("success", "Payroll tax & SSNIT rates saved.");
+                notify("success", "Payroll rates saved and new immutable rate version recorded.");
                 load();
               } catch (err: any) {
-                notify("error", err?.message || "Invalid PAYE JSON or failed to save.");
+                notify("error", err?.message || "Failed to save payroll settings.");
               }
             }}
             className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer"
@@ -246,57 +560,121 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
             Save Tax &amp; SSNIT Settings
           </button>
         )}
+
+        {rateVersions.length > 0 && (
+          <div className="pt-2 space-y-2">
+            <div className="font-bold text-slate-700 flex items-center gap-1.5">
+              <History className="size-3.5" /> Saved Rate Versions (Immutable History)
+            </div>
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-3 py-1.5">Effective</th>
+                    <th className="px-3 py-1.5">Emp SSNIT</th>
+                    <th className="px-3 py-1.5">Er SSNIT (T1/T2)</th>
+                    <th className="px-3 py-1.5">Tier 3 (Emp/Er/Limit)</th>
+                    <th className="px-3 py-1.5">Source / Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rateVersions.map((v) => (
+                    <tr key={v.id}>
+                      <td className="px-3 py-1.5 font-bold">{v.effective_from}</td>
+                      <td className="px-3 py-1.5">{Number(v.ssnit_employee_pct)}%</td>
+                      <td className="px-3 py-1.5">{Number(v.ssnit_employer_pct)}% ({Number(v.ssnit_tier1_pct)}% / {Number(v.ssnit_tier2_pct)}%)</td>
+                      <td className="px-3 py-1.5">{Number(v.ssnit_tier3_employee_pct)}% / {Number(v.ssnit_tier3_employer_pct)}% / {Number(v.ssnit_tier3_relief_limit_pct)}%</td>
+                      <td className="px-3 py-1.5 text-slate-600">{v.source_note || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 2. Employee Compensation */}
-      <div className="p-5 rounded-2xl border border-slate-200 space-y-3">
-        <h3 className="font-bold text-sm text-slate-900">Employee Compensation &amp; Payout Details</h3>
+      {/* 2. Employee Compensation & Payout Details */}
+      <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-3">
+        <h3 className="font-bold text-sm text-slate-900">Employee Compensation, Bank / MoMo &amp; Pay Components</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-left min-w-[650px]">
+          <table className="w-full text-left min-w-[780px]">
             <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
               <tr>
                 <th className="py-2">Employee</th>
                 <th className="py-2">Basic Salary</th>
-                <th className="py-2">Bank Account</th>
-                <th className="py-2">MoMo Number</th>
-                <th className="py-2 text-right">Action</th>
+                <th className="py-2">Allowances / Deductions</th>
+                <th className="py-2">Payment Method &amp; Account</th>
+                <th className="py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {comps.length === 0 ? (
                 <tr><td colSpan={5} className="py-6 text-center text-slate-400">No active employees yet.</td></tr>
-              ) : comps.map((c) => (
-                <tr key={c.employeeId}>
-                  <td className="py-2.5 font-bold text-slate-900">{c.fullName}</td>
-                  <td className="py-2.5">{canViewSalaries ? `${c.currency} ${Number(c.basicSalary).toFixed(2)}` : "Restricted"}</td>
-                  <td className="py-2.5 font-mono">{c.accountNumber || "-"}</td>
-                  <td className="py-2.5 font-mono">{c.momoNumber || "-"}</td>
-                  <td className="py-2.5 text-right">
-                    {canManage && canViewSalaries && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingComp(c);
-                          setCompSalary(String(c.basicSalary || 0));
-                          setCompBank(c.bankName || "");
-                          setCompAcct(c.accountNumber || "");
-                          setCompMomo(c.momoNumber || "");
-                        }}
-                        className="px-2.5 py-1 bg-slate-100 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit2 className="size-3" /> Edit
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              ) : comps.map((c) => {
+                const allowCount = (c.payComponents || []).filter((p: any) => p.type === "ALLOWANCE").length;
+                const dedCount = (c.payComponents || []).filter((p: any) => p.type === "DEDUCTION").length;
+                return (
+                  <tr key={c.employeeId}>
+                    <td className="py-2.5">
+                      <div className="font-bold text-slate-900">{c.fullName}</div>
+                      <div className="text-[10px] text-slate-500">
+                        SSNIT: {c.ssnitNumber || "—"} · TIN/Card: {c.tinOrGhanaCard || "—"}
+                      </div>
+                    </td>
+                    <td className="py-2.5 font-semibold">
+                      {canViewSalaries ? `${c.currency} ${Number(c.basicSalary).toFixed(2)}` : "Restricted"}
+                    </td>
+                    <td className="py-2.5">
+                      {canViewSalaries ? `${allowCount} allowance(s) · ${dedCount} deduction(s)` : "Restricted"}
+                    </td>
+                    <td className="py-2.5 font-mono text-[11px]">
+                      {c.paymentMethod === "MOMO"
+                        ? `MoMo (${c.momoNetwork || "—"}): ${c.momoNumber || "—"}`
+                        : `${c.bankName || "Bank"} (${c.bankBranch || "—"}): ${c.accountNumber || "—"}`}
+                    </td>
+                    <td className="py-2.5 text-right space-x-1.5">
+                      {canManage && canViewSalaries && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCompModalEmp(c)}
+                            className="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="size-3" /> Components
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingComp(c);
+                              setCompSalary(String(c.basicSalary || 0));
+                              setCompMethod(c.paymentMethod === "MOMO" ? "MOMO" : "BANK_TRANSFER");
+                              setCompBank(c.bankName || "");
+                              setCompBranch(c.bankBranch || "");
+                              setCompAcctName(c.accountName || c.fullName || "");
+                              setCompAcct(c.accountNumber || "");
+                              setCompMomoNet(c.momoNetwork || "MTN MoMo");
+                              setCompMomo(c.momoNumber || "");
+                              setCompSsnitNo(c.ssnitNumber || "");
+                              setCompTinNo(c.tinOrGhanaCard || "");
+                            }}
+                            className="px-2.5 py-1 bg-slate-100 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit2 className="size-3" /> Edit
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
       {/* 3. Monthly Payroll Runs */}
-      <div className="p-5 rounded-2xl border border-slate-200 space-y-4">
+      <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="font-bold text-sm text-slate-900">Monthly Payroll Runs (Draft → Approved → Paid)</h3>
           {canManage && (
@@ -305,6 +683,10 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
               <button
                 type="button"
                 onClick={async () => {
+                  if (settingsEmpty) {
+                    notify("error", "Payroll settings are empty. Configure PAYE tax bands and SSNIT rates above first.");
+                    return;
+                  }
                   try {
                     await adminApi.post("/hr/payroll/runs", { periodMonth });
                     notify("success", `Draft payroll generated for ${periodMonth}.`);
@@ -360,7 +742,7 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!confirm(`Delete DRAFT payroll ${run.period_month}?`)) return;
+                            if (!confirm(`Are you sure you want to delete DRAFT payroll ${run.period_month}?`)) return;
                             try {
                               await adminApi.delete(`/hr/payroll/runs/${run.id}`);
                               notify("success", "Draft deleted.");
@@ -432,12 +814,14 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                 </div>
 
                 <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
-                  <table className="w-full text-left min-w-[650px]">
+                  <table className="w-full text-left min-w-[740px]">
                     <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
                       <tr>
                         <th className="px-3 py-2">Employee</th>
                         <th className="px-3 py-2">Gross</th>
+                        <th className="px-3 py-2">Taxable</th>
                         <th className="px-3 py-2">SSNIT (Emp)</th>
+                        <th className="px-3 py-2">Tier 3 (Emp)</th>
                         <th className="px-3 py-2">PAYE</th>
                         <th className="px-3 py-2">Net Pay</th>
                         <th className="px-3 py-2 text-right">Payslip</th>
@@ -448,7 +832,9 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                         <tr key={it.id}>
                           <td className="px-3 py-2 font-semibold">{it.employee_name}</td>
                           <td className="px-3 py-2">{canViewSalaries ? Number(it.gross_pay).toFixed(2) : "—"}</td>
+                          <td className="px-3 py-2">{canViewSalaries ? Number(it.taxable_income || 0).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2">{canViewSalaries ? Number(it.ssnit_employee).toFixed(2) : "—"}</td>
+                          <td className="px-3 py-2">{canViewSalaries ? Number(it.ssnit_tier3_employee || 0).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2">{canViewSalaries ? Number(it.paye_tax).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2 font-bold">{canViewSalaries ? Number(it.net_pay).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2 text-right">
@@ -473,7 +859,7 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
         )}
       </div>
 
-      {/* Edit Compensation Modal */}
+      {/* Edit Compensation & Bank/MoMo Modal */}
       {editingComp && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form
@@ -482,29 +868,209 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
               try {
                 await adminApi.patch(`/hr/payroll/compensations/${editingComp.employeeId}`, {
                   basicSalary: Number(compSalary) || 0,
+                  paymentMethod: compMethod,
                   bankName: compBank,
+                  bankBranch: compBranch,
+                  accountName: compAcctName,
                   accountNumber: compAcct,
+                  momoNetwork: compMomoNet,
                   momoNumber: compMomo,
+                  ssnitNumber: compSsnitNo,
+                  tinOrGhanaCard: compTinNo,
                 });
-                notify("success", "Compensation updated.");
+                notify("success", "Compensation & payment details updated.");
                 setEditingComp(null);
                 load();
               } catch (err: any) {
                 notify("error", err?.message || "Failed to update compensation.");
               }
             }}
-            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3"
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 max-h-[90vh] overflow-y-auto"
           >
             <h3 className="font-bold text-sm">Edit Compensation: {editingComp.fullName}</h3>
-            <input type="number" step="0.01" value={compSalary} onChange={(e) => setCompSalary(e.target.value)} placeholder="Basic Salary" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            <input value={compBank} onChange={(e) => setCompBank(e.target.value)} placeholder="Bank Name" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            <input value={compAcct} onChange={(e) => setCompAcct(e.target.value)} placeholder="Bank Account Number" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            <input value={compMomo} onChange={(e) => setCompMomo(e.target.value)} placeholder="MoMo Number" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            <div className="flex justify-end gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">Basic Salary (GHS)</label>
+                <input type="number" step="0.01" value={compSalary} onChange={(e) => setCompSalary(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">Payment Method</label>
+                <select value={compMethod} onChange={(e) => setCompMethod(e.target.value as any)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="MOMO">Mobile Money (MoMo)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">SSNIT Number</label>
+                <input value={compSsnitNo} onChange={(e) => setCompSsnitNo(e.target.value)} placeholder="e.g. C0123456789" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">TIN / Ghana Card Number</label>
+                <input value={compTinNo} onChange={(e) => setCompTinNo(e.target.value)} placeholder="e.g. GHA-000000000-0" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+            </div>
+
+            {compMethod === "BANK_TRANSFER" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Bank Name</label>
+                  <input value={compBank} onChange={(e) => setCompBank(e.target.value)} placeholder="e.g. Ecobank Ghana" className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Branch</label>
+                  <input value={compBranch} onChange={(e) => setCompBranch(e.target.value)} placeholder="e.g. Tema Community 25" className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Account Name</label>
+                  <input value={compAcctName} onChange={(e) => setCompAcctName(e.target.value)} placeholder="Full account name" className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Account Number</label>
+                  <input value={compAcct} onChange={(e) => setCompAcct(e.target.value)} placeholder="Account number" className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">MoMo Network</label>
+                  <select value={compMomoNet} onChange={(e) => setCompMomoNet(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value="MTN MoMo">MTN MoMo</option>
+                    <option value="Telecel Cash">Telecel Cash</option>
+                    <option value="AT Money">AT Money</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">MoMo Number</label>
+                  <input value={compMomo} onChange={(e) => setCompMomo(e.target.value)} placeholder="024XXXXXXX" className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingComp(null)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
               <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold">Save</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Allowances & Deductions Modal */}
+      {compModalEmp && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">Allowances &amp; Deductions: {compModalEmp.fullName}</h3>
+              <button type="button" onClick={() => { setCompModalEmp(null); setEditingPayCompId(null); }} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {(compModalEmp.payComponents || []).length === 0 ? (
+                <p className="text-slate-400 py-2">No recurring allowances or deductions yet.</p>
+              ) : (
+                (compModalEmp.payComponents || []).map((pc: any) => (
+                  <div key={pc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold mr-2 ${pc.type === "ALLOWANCE" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                        {pc.type}
+                      </span>
+                      <span className="font-bold">{pc.name}</span>
+                      <span className="ml-2 text-slate-600">GHS {Number(pc.amount).toFixed(2)}</span>
+                      <span className="ml-2 text-[10px] text-slate-500">{pc.isTaxable ? "Taxable" : "Non-taxable"}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPayCompId(pc.id);
+                          setNewCompType(pc.type);
+                          setNewCompName(pc.name);
+                          setNewCompAmount(String(pc.amount));
+                          setNewCompTaxable(Boolean(pc.isTaxable));
+                        }}
+                        className="px-2 py-1 bg-white border border-slate-200 rounded font-bold cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Are you sure you want to delete "${pc.name}"?`)) return;
+                          try {
+                            await adminApi.delete(`/hr/payroll/components/${pc.id}`);
+                            notify("success", "Component deleted.");
+                            load();
+                          } catch (err: any) {
+                            notify("error", err?.message || "Failed to delete component.");
+                          }
+                        }}
+                        className="px-2 py-1 bg-rose-50 text-rose-600 rounded font-bold cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  if (editingPayCompId) {
+                    await adminApi.patch(`/hr/payroll/components/${editingPayCompId}`, {
+                      name: newCompName,
+                      amount: Number(newCompAmount) || 0,
+                      isTaxable: newCompTaxable,
+                    });
+                    notify("success", "Component updated.");
+                  } else {
+                    await adminApi.post(`/hr/payroll/compensations/${compModalEmp.employeeId}/components`, {
+                      type: newCompType,
+                      name: newCompName,
+                      amount: Number(newCompAmount) || 0,
+                      isTaxable: newCompTaxable,
+                    });
+                    notify("success", "Component added.");
+                  }
+                  setEditingPayCompId(null);
+                  setNewCompName("");
+                  setNewCompAmount("");
+                  setNewCompTaxable(true);
+                  load();
+                } catch (err: any) {
+                  notify("error", err?.message || "Failed to save component.");
+                }
+              }}
+              className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+            >
+              <div className="font-bold text-slate-800">{editingPayCompId ? "Edit Component" : "Add Allowance or Deduction"}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select disabled={Boolean(editingPayCompId)} value={newCompType} onChange={(e) => setNewCompType(e.target.value as any)} className="px-2.5 py-2 border border-slate-200 rounded-xl bg-white">
+                  <option value="ALLOWANCE">Allowance</option>
+                  <option value="DEDUCTION">Deduction</option>
+                </select>
+                <input required value={newCompName} onChange={(e) => setNewCompName(e.target.value)} placeholder="e.g. Transport, Loan" className="px-2.5 py-2 border border-slate-200 rounded-xl bg-white" />
+                <input required type="number" step="0.01" min="0" value={newCompAmount} onChange={(e) => setNewCompAmount(e.target.value)} placeholder="Amount (GHS)" className="px-2.5 py-2 border border-slate-200 rounded-xl bg-white" />
+              </div>
+              <label className="inline-flex items-center gap-2 text-slate-700 font-semibold">
+                <input type="checkbox" checked={newCompTaxable} onChange={(e) => setNewCompTaxable(e.target.checked)} />
+                Taxable (applies to PAYE calculation)
+              </label>
+              <div className="flex justify-end gap-2">
+                {editingPayCompId && (
+                  <button type="button" onClick={() => { setEditingPayCompId(null); setNewCompName(""); setNewCompAmount(""); }} className="px-3 py-1.5 border border-slate-200 rounded-lg font-bold">
+                    Cancel Edit
+                  </button>
+                )}
+                <button type="submit" className="px-4 py-1.5 bg-[#0A0060] text-white rounded-lg font-bold cursor-pointer">
+                  {editingPayCompId ? "Update" : "Add"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
@@ -515,6 +1081,7 @@ export function HrPerformanceTab({ employees, notify }: { employees: any[]; noti
   const { checkPermission } = useRole();
   const canManage = checkPermission("hr.performance.manage");
   const [cycles, setCycles] = useState<any[]>([]);
+  const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -545,25 +1112,42 @@ export function HrPerformanceTab({ employees, notify }: { employees: any[]; noti
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                await adminApi.post("/hr/performance/cycles", { title, startDate, endDate });
-                notify("success", "Review cycle created.");
+                if (editingCycleId) {
+                  await adminApi.patch(`/hr/performance/cycles/${editingCycleId}`, { title, startDate, endDate });
+                  notify("success", "Review cycle updated.");
+                } else {
+                  await adminApi.post("/hr/performance/cycles", { title, startDate, endDate });
+                  notify("success", "Review cycle created.");
+                }
+                setEditingCycleId(null);
                 setTitle("");
                 setStartDate("");
                 setEndDate("");
                 load();
               } catch (err: any) {
-                notify("error", err?.message || "Failed to create review cycle.");
+                notify("error", err?.message || "Failed to save review cycle.");
               }
             }}
-            className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
+            className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"
           >
-            <h3 className="font-bold text-sm flex items-center gap-1.5"><TrendingUp className="size-4 text-[#0A0060]" /> New Review Cycle</h3>
+            <h3 className="font-bold text-sm flex items-center gap-1.5">
+              <TrendingUp className="size-4 text-[#0A0060]" /> {editingCycleId ? "Edit Review Cycle" : "New Review Cycle"}
+            </h3>
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Cycle Title (e.g. Q1 2027)" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
             <div className="grid grid-cols-2 gap-2">
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
               <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
             </div>
-            <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Create Cycle</button>
+            <div className="flex gap-2">
+              <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                {editingCycleId ? "Update Cycle" : "Create Cycle"}
+              </button>
+              {editingCycleId && (
+                <button type="button" onClick={() => { setEditingCycleId(null); setTitle(""); setStartDate(""); setEndDate(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <form
@@ -582,7 +1166,7 @@ export function HrPerformanceTab({ employees, notify }: { employees: any[]; noti
                 notify("error", err?.message || "Failed to assign goals.");
               }
             }}
-            className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
+            className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"
           >
             <h3 className="font-bold text-sm">Assign Employee Goals</h3>
             <div className="grid grid-cols-2 gap-2">
@@ -604,33 +1188,127 @@ export function HrPerformanceTab({ employees, notify }: { employees: any[]; noti
         <p className="text-slate-400 py-6 text-center">No review cycles yet.</p>
       ) : (
         cycles.map((c) => (
-          <div key={c.id} className="p-5 rounded-2xl border border-slate-200 space-y-3">
-            <div className="font-bold text-sm text-slate-900">{c.title} ({c.start_date?.slice(0, 10)} → {c.end_date?.slice(0, 10)})</div>
-            {(c.reviews || []).map((rv: any) => (
-              <div key={rv.id} className="p-3 rounded-xl bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <span className="font-bold">{rv.employee?.full_name}</span> · <span className="text-slate-500">{rv.status}</span>
-                  {rv.self_rating && <span className="ml-2 text-blue-700">Self: {rv.self_rating}/5</span>}
-                  {rv.manager_rating && <span className="ml-2 text-emerald-700">Manager: {rv.manager_rating}/5</span>}
-                </div>
-                {canManage && (
+          <div key={c.id} className="p-5 rounded-2xl border border-slate-200 bg-white space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-sm text-slate-900">
+                {c.title} ({c.start_date?.slice(0, 10)} → {c.end_date?.slice(0, 10)})
+              </div>
+              {canManage && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCycleId(c.id);
+                      setTitle(c.title);
+                      setStartDate(c.start_date?.slice(0, 10) || "");
+                      setEndDate(c.end_date?.slice(0, 10) || "");
+                    }}
+                    className="px-2.5 py-1 bg-slate-100 rounded-lg font-bold cursor-pointer"
+                  >
+                    Edit
+                  </button>
                   <button
                     type="button"
                     onClick={async () => {
-                      const rating = Number(prompt("Manager rating (1-5):", String(rv.manager_rating || 4)));
-                      if (!rating) return;
-                      const comments = prompt("Manager comments:", rv.manager_comments || "") || "";
-                      await adminApi.patch(`/hr/performance/reviews/${rv.id}/manager`, {
-                        managerRating: rating,
-                        managerComments: comments,
-                      });
-                      notify("success", "Manager review saved.");
-                      load();
+                      if (!confirm(`Are you sure you want to delete review cycle "${c.title}"?`)) return;
+                      try {
+                        await adminApi.delete(`/hr/performance/cycles/${c.id}`);
+                        notify("success", "Review cycle deleted.");
+                        load();
+                      } catch (err: any) {
+                        notify("error", err?.message || "Failed to delete cycle.");
+                      }
                     }}
-                    className="px-3 py-1 bg-[#0A0060] text-white font-bold rounded-lg cursor-pointer self-start"
+                    className="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg font-bold cursor-pointer"
                   >
-                    Rate &amp; Comment
+                    Delete
                   </button>
+                </div>
+              )}
+            </div>
+            {(c.reviews || []).map((rv: any) => (
+              <div key={rv.id} className="p-3 rounded-xl bg-slate-50 space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold">{rv.employee?.full_name}</span> · <span className="text-slate-500">{rv.status}</span>
+                    {rv.self_rating && <span className="ml-2 text-blue-700">Self: {rv.self_rating}/5</span>}
+                    {rv.manager_rating && <span className="ml-2 text-emerald-700">Manager: {rv.manager_rating}/5</span>}
+                  </div>
+                  {canManage && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const gText = prompt("Add a goal:", "");
+                          if (!gText?.trim()) return;
+                          const nextGoals = [...(Array.isArray(rv.goals) ? rv.goals : []), { title: gText.trim() }];
+                          await adminApi.patch(`/hr/performance/reviews/${rv.id}/goals`, { goals: nextGoals });
+                          notify("success", "Goal added.");
+                          load();
+                        }}
+                        className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg font-bold cursor-pointer"
+                      >
+                        + Goal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const rating = Number(prompt("Manager rating (1-5):", String(rv.manager_rating || 4)));
+                          if (!rating) return;
+                          const comments = prompt("Manager comments:", rv.manager_comments || "") || "";
+                          await adminApi.patch(`/hr/performance/reviews/${rv.id}/manager`, {
+                            managerRating: rating,
+                            managerComments: comments,
+                          });
+                          notify("success", "Manager review saved.");
+                          load();
+                        }}
+                        className="px-3 py-1 bg-[#0A0060] text-white font-bold rounded-lg cursor-pointer"
+                      >
+                        Rate &amp; Comment
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {Array.isArray(rv.goals) && rv.goals.length > 0 && (
+                  <div className="space-y-1 pl-2 border-l-2 border-slate-200">
+                    {rv.goals.map((g: any, gIdx: number) => (
+                      <div key={gIdx} className="flex items-center justify-between gap-2 text-[11px]">
+                        <span>{g.title}</span>
+                        {canManage && (
+                          <span className="space-x-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextTitle = prompt("Edit goal:", g.title);
+                                if (!nextTitle?.trim()) return;
+                                const nextGoals = rv.goals.map((x: any, i: number) => (i === gIdx ? { ...x, title: nextTitle.trim() } : x));
+                                await adminApi.patch(`/hr/performance/reviews/${rv.id}/goals`, { goals: nextGoals });
+                                notify("success", "Goal updated.");
+                                load();
+                              }}
+                              className="text-indigo-700 font-bold cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm(`Are you sure you want to delete goal "${g.title}"?`)) return;
+                                const nextGoals = rv.goals.filter((_: any, i: number) => i !== gIdx);
+                                await adminApi.patch(`/hr/performance/reviews/${rv.id}/goals`, { goals: nextGoals });
+                                notify("success", "Goal deleted.");
+                                load();
+                              }}
+                              className="text-rose-600 font-bold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             ))}
@@ -653,26 +1331,26 @@ export function HrInsightsTab() {
   return (
     <div className="space-y-6 text-xs">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl border border-slate-200">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white">
           <div className="text-[11px] font-bold text-slate-500">Active Headcount</div>
           <div className="text-2xl font-extrabold text-[#0A0060] mt-1">{data.activeHeadcount}</div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white">
           <div className="text-[11px] font-bold text-slate-500">Leavers (LEFT)</div>
           <div className="text-2xl font-extrabold text-slate-700 mt-1">{data.leaversCount}</div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white">
           <div className="text-[11px] font-bold text-slate-500">Open Roles</div>
           <div className="text-2xl font-extrabold text-emerald-700 mt-1">{data.openRoles}</div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white">
           <div className="text-[11px] font-bold text-slate-500">Total Applicants</div>
           <div className="text-2xl font-extrabold text-[#EA580C] mt-1">{data.totalApplicants}</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
           <h4 className="font-bold text-sm flex items-center gap-1.5"><BarChart3 className="size-4 text-[#0A0060]" /> Headcount by Department</h4>
           {data.headcountByDepartment.length === 0 ? (
             <p className="text-slate-400">No data yet</p>
@@ -683,7 +1361,7 @@ export function HrInsightsTab() {
           ))}
         </div>
 
-        <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
           <h4 className="font-bold text-sm">Approved Leave Taken</h4>
           {data.leaveTakenByType.length === 0 ? (
             <p className="text-slate-400">No data yet</p>
@@ -694,7 +1372,7 @@ export function HrInsightsTab() {
           ))}
         </div>
 
-        <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+        <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
           <h4 className="font-bold text-sm">Monthly Payroll Employer Cost</h4>
           {data.payrollByMonth.length === 0 ? (
             <p className="text-slate-400">No data yet</p>

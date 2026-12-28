@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Briefcase,
   Users,
@@ -21,9 +22,14 @@ import {
   DollarSign,
   TrendingUp,
   BarChart3,
+  Edit2,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
+import {
+  AdminTileMenu,
+  AdminTileBackHeader,
+} from "@/components/AdminTileMenu";
 import {
   PrivateAttachmentsField,
   PrivateAttachmentMeta,
@@ -35,8 +41,9 @@ import {
   HrInsightsTab,
 } from "@/components/hr/HrAdvancedTabs";
 
-type HrTab =
+export type HrTab =
   | "me"
+  | "payslips"
   | "people"
   | "leave"
   | "operations"
@@ -48,7 +55,27 @@ type HrTab =
   | "insights"
   | "settings";
 
-export default function HrPage() {
+const VALID_HR_TABS: HrTab[] = [
+  "me",
+  "payslips",
+  "people",
+  "leave",
+  "operations",
+  "policies",
+  "knowledge",
+  "hiring",
+  "payroll",
+  "performance",
+  "insights",
+  "settings",
+];
+
+export default function HrPage({ initialSection }: { initialSection?: HrTab } = {}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const legacyTabParam = searchParams?.get("tab") as HrTab | null;
+  const resolvedInitial: HrTab | null =
+    initialSection || (legacyTabParam && VALID_HR_TABS.includes(legacyTabParam) ? legacyTabParam : null);
   const { checkPermission } = useRole();
   const canViewPeople = checkPermission("hr.people.view");
   const canManagePeople = checkPermission("hr.people.manage");
@@ -66,7 +93,16 @@ export default function HrPage() {
   const canViewInsights = checkPermission("hr.insights.view");
   const canManageSettings = checkPermission("hr.settings.manage");
 
-  const [tab, setTab] = useState<HrTab>("me");
+  const [tab, setTab] = useState<HrTab | null>(resolvedInitial);
+  useEffect(() => {
+    if (initialSection) {
+      setTab(initialSection);
+    } else if (legacyTabParam && VALID_HR_TABS.includes(legacyTabParam)) {
+      setTab(legacyTabParam);
+    } else {
+      setTab(null);
+    }
+  }, [initialSection, legacyTabParam]);
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -105,7 +141,16 @@ export default function HrPage() {
   const [empStart, setEmpStart] = useState("");
   const [empEmergName, setEmpEmergName] = useState("");
   const [empEmergPhone, setEmpEmergPhone] = useState("");
+  const [empSsnitNo, setEmpSsnitNo] = useState("");
+  const [empTinNo, setEmpTinNo] = useState("");
+  const [editingEmpId, setEditingEmpId] = useState<string | null>(null);
   const [empDocs, setEmpDocs] = useState<PrivateAttachmentMeta[]>([]);
+
+  const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
+  const [editingKbId, setEditingKbId] = useState<string | null>(null);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
+  const [docReqEmpId, setDocReqEmpId] = useState("");
+  const [docReqTitle, setDocReqTitle] = useState("");
 
   const [offboardTarget, setOffboardTarget] = useState<any>(null);
   const [leavingDate, setLeavingDate] = useState("");
@@ -230,10 +275,10 @@ export default function HrPage() {
     }
   };
 
-  const handleCreateEmployee = async (e: React.FormEvent) => {
+  const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await adminApi.post("/hr/employees", {
+      const payload = {
         fullName: empName,
         workEmail: empEmail,
         phone: empPhone,
@@ -243,18 +288,29 @@ export default function HrPage() {
         startDate: empStart || undefined,
         emergencyContactName: empEmergName,
         emergencyContactPhone: empEmergPhone,
+        ssnitNumber: empSsnitNo,
+        tinOrGhanaCard: empTinNo,
         documents: empDocs,
-      });
-      notify("success", "Employee profile added.");
+      };
+      if (editingEmpId) {
+        await adminApi.patch(`/hr/employees/${editingEmpId}`, payload);
+        notify("success", "Employee profile updated.");
+      } else {
+        await adminApi.post("/hr/employees", payload);
+        notify("success", "Employee profile added.");
+      }
       setEmpModalOpen(false);
+      setEditingEmpId(null);
       setEmpName("");
       setEmpEmail("");
       setEmpPhone("");
       setEmpTitle("");
+      setEmpSsnitNo("");
+      setEmpTinNo("");
       setEmpDocs([]);
       loadTab();
     } catch (err: any) {
-      notify("error", err?.message || "Failed to add employee.");
+      notify("error", err?.message || "Failed to save employee.");
     }
   };
 
@@ -297,38 +353,25 @@ export default function HrPage() {
     }
   };
 
-  const tabs: Array<{ id: HrTab; label: string; icon: any; show: boolean }> = [
-    { id: "me", label: "My HR & Leave", icon: Briefcase, show: true },
-    { id: "people", label: "People", icon: Users, show: canViewPeople },
-    { id: "leave", label: "Time & Leave", icon: Calendar, show: canViewLeave },
-    { id: "operations", label: "HR Operations", icon: CheckSquare, show: canViewOps },
-    { id: "policies", label: "Policies", icon: FileText, show: true },
-    { id: "knowledge", label: "Knowledge Hub", icon: BookOpen, show: true },
-    { id: "hiring", label: "Hiring", icon: UserPlus, show: canViewHiring },
-    { id: "payroll", label: "Payroll", icon: DollarSign, show: canViewPayroll },
-    { id: "performance", label: "Performance", icon: TrendingUp, show: canViewPerformance },
-    { id: "insights", label: "Insights", icon: BarChart3, show: canViewInsights },
-    { id: "settings", label: "HR Settings", icon: Settings, show: canManageSettings },
+  const tabs: Array<{ id: HrTab; label: string; description: string; icon: any; show: boolean }> = [
+    { id: "me", label: "My HR & Leave", description: "My profile & leave requests", icon: Briefcase, show: true },
+    { id: "payslips", label: "My Payslips", description: "Your own payslips & performance reviews", icon: DollarSign, show: true },
+    { id: "people", label: "People", description: "Employee directory & statutory IDs", icon: Users, show: canViewPeople },
+    { id: "leave", label: "Time & Leave", description: "Leave approvals & team calendar", icon: Calendar, show: canViewLeave },
+    { id: "operations", label: "HR Operations", description: "Onboarding, offboarding & document requests", icon: CheckSquare, show: canViewOps },
+    { id: "policies", label: "Policies", description: "Company policies & acknowledgements", icon: FileText, show: true },
+    { id: "knowledge", label: "Knowledge Hub", description: "Internal guides & SOP articles", icon: BookOpen, show: true },
+    { id: "hiring", label: "Hiring", description: "Job openings & applicant pipeline", icon: UserPlus, show: canViewHiring },
+    { id: "payroll", label: "Payroll", description: "PAYE, SSNIT, salaries & payslip runs", icon: DollarSign, show: canViewPayroll },
+    { id: "performance", label: "Performance", description: "Review cycles & employee goals", icon: TrendingUp, show: canViewPerformance },
+    { id: "insights", label: "Insights", description: "Headcount, leave & payroll analytics", icon: BarChart3, show: canViewInsights },
+    { id: "settings", label: "HR Settings", description: "Departments, leave types & public holidays", icon: Settings, show: canManageSettings },
   ];
+
+  const activeTabMeta = tabs.find((t) => t.id === tab) || null;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-slate-900">People &amp; HR</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Employee directory, leave &amp; holidays, onboarding/offboarding, policies, knowledge hub, and hiring.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={loadTab}
-          className="px-3.5 py-2 text-xs font-bold border border-slate-200 bg-white rounded-xl hover:bg-slate-50 inline-flex items-center gap-1.5 self-start cursor-pointer"
-        >
-          <RefreshCw className="size-3.5" /> Refresh
-        </button>
-      </div>
-
       {toast && (
         <div
           className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between ${
@@ -342,31 +385,44 @@ export default function HrPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="flex items-center gap-5 px-6 pt-5 border-b border-slate-100 overflow-x-auto">
-          {tabs.filter((t) => t.show).map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`pb-3.5 text-xs font-bold inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap cursor-pointer ${
-                  tab === t.id ? "border-[#0A0060] text-[#0A0060]" : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                <Icon className="size-3.5" />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
+      {!tab ? (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6">
+          <AdminTileMenu
+            title="People & HR"
+            subtitle="Choose a workspace below to manage your HR profile, staff directory, payroll, policies, and hiring."
+            tiles={tabs
+              .filter((t) => t.show)
+              .map((t) => ({
+                id: t.id,
+                label: t.label,
+                description: t.description,
+                icon: t.icon,
+                href: `/hr/${t.id}`,
+              }))}
+          />
         </div>
+      ) : (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 space-y-6">
+          <AdminTileBackHeader
+            title={activeTabMeta?.label || "People & HR"}
+            subtitle={activeTabMeta?.description}
+            backHref="/hr"
+            rightSlot={
+              <button
+                type="button"
+                onClick={loadTab}
+                className="px-3.5 py-2 text-xs font-bold border border-slate-200 bg-white rounded-xl hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="size-3.5" /> Refresh
+              </button>
+            }
+          />
 
-        <div className="p-6">
-          {loading ? (
-            <div className="py-12 text-center text-xs text-slate-500">Loading HR workspace...</div>
-          ) : (
-            <>
+          <div>
+            {loading ? (
+              <div className="py-12 text-center text-xs text-slate-500">Loading HR workspace...</div>
+            ) : (
+              <>
               {/* TAB: MY HR & LEAVE */}
               {tab === "me" && (
                 <div className="space-y-6">
@@ -420,6 +476,9 @@ export default function HrPage() {
                 </div>
               )}
 
+              {/* TAB: MY PAYSLIPS & REVIEWS */}
+              {tab === "payslips" && <HrMyPayslipsAndReviews notify={notify} />}
+
               {/* TAB: PEOPLE DIRECTORY */}
               {tab === "people" && canViewPeople && (
                 <div className="space-y-4">
@@ -434,7 +493,25 @@ export default function HrPage() {
                       />
                     </div>
                     {canManagePeople && (
-                      <button onClick={() => setEmpModalOpen(true)} className="px-4 py-2 text-xs font-bold bg-[#0A0060] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer self-start">
+                      <button
+                        onClick={() => {
+                          setEditingEmpId(null);
+                          setEmpName("");
+                          setEmpEmail("");
+                          setEmpPhone("");
+                          setEmpTitle("");
+                          setEmpDeptId("");
+                          setEmpType("FULL_TIME");
+                          setEmpStart("");
+                          setEmpEmergName("");
+                          setEmpEmergPhone("");
+                          setEmpSsnitNo("");
+                          setEmpTinNo("");
+                          setEmpDocs([]);
+                          setEmpModalOpen(true);
+                        }}
+                        className="px-4 py-2 text-xs font-bold bg-[#0A0060] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer self-start"
+                      >
                         <Plus className="size-3.5" /> Add Employee
                       </button>
                     )}
@@ -473,6 +550,29 @@ export default function HrPage() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right space-x-1.5">
+                              {canManagePeople && (
+                                <button
+                                  onClick={() => {
+                                    setEditingEmpId(emp.id);
+                                    setEmpName(emp.full_name || "");
+                                    setEmpEmail(emp.work_email || "");
+                                    setEmpPhone(emp.phone || "");
+                                    setEmpTitle(emp.job_title || "");
+                                    setEmpDeptId(emp.department_id || "");
+                                    setEmpType(emp.employment_type || "FULL_TIME");
+                                    setEmpStart(emp.start_date ? emp.start_date.slice(0, 10) : "");
+                                    setEmpEmergName(emp.emergency_contact_name || "");
+                                    setEmpEmergPhone(emp.emergency_contact_phone || "");
+                                    setEmpSsnitNo(emp.ssnit_number || "");
+                                    setEmpTinNo(emp.tin_or_ghana_card || "");
+                                    setEmpDocs(Array.isArray(emp.documents) ? emp.documents : []);
+                                    setEmpModalOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit2 className="size-3" /> Edit
+                                </button>
+                              )}
                               {canManagePeople && emp.status !== "LEFT" && (
                                 <button
                                   onClick={() => setOffboardTarget(emp)}
@@ -586,29 +686,156 @@ export default function HrPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {(opsData.checklists || []).map((cl) => (
                       <div key={cl.id} className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-slate-900">{cl.title}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">{cl.type}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">{cl.type}</span>
+                            {canManageOps && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const t = prompt("New task title:");
+                                    if (!t?.trim()) return;
+                                    try {
+                                      await adminApi.post(`/hr/operations/checklists/${cl.id}/tasks`, { title: t.trim() });
+                                      notify("success", "Task added.");
+                                      loadTab();
+                                    } catch (err: any) {
+                                      notify("error", err?.message || "Failed to add task.");
+                                    }
+                                  }}
+                                  className="px-2 py-0.5 bg-slate-100 rounded text-[10px] font-bold cursor-pointer"
+                                >
+                                  + Task
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!confirm(`Are you sure you want to delete checklist "${cl.title}"?`)) return;
+                                    try {
+                                      await adminApi.delete(`/hr/operations/checklists/${cl.id}`);
+                                      notify("success", "Checklist deleted.");
+                                      loadTab();
+                                    } catch (err: any) {
+                                      notify("error", err?.message || "Failed to delete checklist.");
+                                    }
+                                  }}
+                                  className="text-rose-500 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                         <div className="text-[11px] text-slate-500">{cl.employee?.full_name}</div>
                         <div className="space-y-1 pt-2">
                           {(cl.tasks || []).map((task: any) => (
-                            <label key={task.id} className="flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={task.is_completed}
-                                disabled={!canManageOps}
-                                onChange={async (e) => {
-                                  await adminApi.patch(`/hr/operations/tasks/${task.id}`, { isCompleted: e.target.checked });
-                                  loadTab();
-                                }}
-                              />
-                              <span className={task.is_completed ? "line-through text-slate-400" : "text-slate-700"}>{task.title}</span>
-                            </label>
+                            <div key={task.id} className="flex items-center justify-between gap-2">
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={task.is_completed}
+                                  disabled={!canManageOps}
+                                  onChange={async (e) => {
+                                    await adminApi.patch(`/hr/operations/tasks/${task.id}`, { isCompleted: e.target.checked });
+                                    loadTab();
+                                  }}
+                                />
+                                <span className={task.is_completed ? "line-through text-slate-400" : "text-slate-700"}>{task.title}</span>
+                              </label>
+                              {canManageOps && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!confirm(`Are you sure you want to delete task "${task.title}"?`)) return;
+                                    await adminApi.delete(`/hr/operations/tasks/${task.id}`);
+                                    notify("success", "Task deleted.");
+                                    loadTab();
+                                  }}
+                                  className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3" />
+                                </button>
+                              )}
+                            </div>
                           ))}
                         </div>
                       </div>
                     ))}
+                  </div>
+
+                  {/* Document Requests */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <h3 className="font-bold text-sm">Employee Document Requests</h3>
+                    {canManageOps && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!docReqEmpId || !docReqTitle.trim()) return;
+                          try {
+                            await adminApi.post("/hr/operations/doc-requests", {
+                              employeeId: docReqEmpId,
+                              documentName: docReqTitle.trim(),
+                            });
+                            notify("success", "Document request created.");
+                            setDocReqTitle("");
+                            loadTab();
+                          } catch (err: any) {
+                            notify("error", err?.message || "Failed to create document request.");
+                          }
+                        }}
+                        className="flex flex-wrap gap-2"
+                      >
+                        <select value={docReqEmpId} onChange={(e) => setDocReqEmpId(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                          <option value="">Employee...</option>
+                          {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+                        </select>
+                        <input value={docReqTitle} onChange={(e) => setDocReqTitle(e.target.value)} placeholder="Requested document (e.g. Passport copy)" required className="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl" />
+                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Request</button>
+                      </form>
+                    )}
+                    <div className="space-y-1.5">
+                      {(opsData.docRequests || []).length === 0 ? (
+                        <p className="text-slate-400">No document requests yet.</p>
+                      ) : (opsData.docRequests || []).map((dr: any) => (
+                        <div key={dr.id} className="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-slate-900">{dr.document_name}</span> · <span className="text-slate-500">{dr.employee?.full_name}</span> · <span className="font-semibold">{dr.status}</span>
+                          </div>
+                          {canManageOps && (
+                            <div className="flex items-center gap-1.5">
+                              {dr.status !== "SUBMITTED" && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await adminApi.patch(`/hr/operations/doc-requests/${dr.id}`, { status: "SUBMITTED" });
+                                    notify("success", "Marked submitted.");
+                                    loadTab();
+                                  }}
+                                  className="px-2 py-1 bg-emerald-50 text-emerald-700 rounded font-bold cursor-pointer"
+                                >
+                                  Mark Submitted
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!confirm(`Are you sure you want to delete request "${dr.document_name}"?`)) return;
+                                  await adminApi.delete(`/hr/operations/doc-requests/${dr.id}`);
+                                  notify("success", "Document request deleted.");
+                                  loadTab();
+                                }}
+                                className="text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -620,32 +847,54 @@ export default function HrPage() {
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        if (!policyFiles[0]) {
+                        if (!editingPolicyId && !policyFiles[0]) {
                           notify("error", "Upload a policy PDF first.");
                           return;
                         }
-                        await adminApi.post("/hr/policies", {
-                          title: policyTitle,
-                          version: policyVersion,
-                          effectiveDate: policyDate,
-                          attachment: policyFiles[0],
-                        });
-                        notify("success", "Policy published.");
+                        if (editingPolicyId) {
+                          await adminApi.patch(`/hr/policies/${editingPolicyId}`, {
+                            title: policyTitle,
+                            version: policyVersion,
+                            effectiveDate: policyDate,
+                          });
+                          notify("success", "Policy updated.");
+                        } else {
+                          await adminApi.post("/hr/policies", {
+                            title: policyTitle,
+                            version: policyVersion,
+                            effectiveDate: policyDate,
+                            attachment: policyFiles[0],
+                          });
+                          notify("success", "Policy published.");
+                        }
+                        setEditingPolicyId(null);
                         setPolicyTitle("");
+                        setPolicyVersion("1.0");
                         setPolicyDate("");
                         setPolicyFiles([]);
                         loadTab();
                       }}
                       className="p-4 rounded-2xl border border-slate-200 space-y-3"
                     >
-                      <h3 className="font-bold text-sm">Upload Policy (PDF)</h3>
+                      <h3 className="font-bold text-sm">{editingPolicyId ? "Edit Policy" : "Upload Policy (PDF)"}</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} placeholder="Policy Title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
                         <input value={policyVersion} onChange={(e) => setPolicyVersion(e.target.value)} placeholder="Version (e.g. 1.0)" className="px-3 py-2 border border-slate-200 rounded-xl" />
                         <input type="date" value={policyDate} onChange={(e) => setPolicyDate(e.target.value)} required className="px-3 py-2 border border-slate-200 rounded-xl" />
                       </div>
-                      <PrivateAttachmentsField entityType="HR_POLICY" value={policyFiles} onChange={setPolicyFiles} label="Policy PDF (Private Bucket)" />
-                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Publish Policy</button>
+                      {!editingPolicyId && (
+                        <PrivateAttachmentsField entityType="HR_POLICY" value={policyFiles} onChange={setPolicyFiles} label="Policy PDF (Private Bucket)" />
+                      )}
+                      <div className="flex gap-2">
+                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                          {editingPolicyId ? "Update Policy" : "Publish Policy"}
+                        </button>
+                        {editingPolicyId && (
+                          <button type="button" onClick={() => { setEditingPolicyId(null); setPolicyTitle(""); setPolicyDate(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
+                            Cancel
+                          </button>
+                        )}
+                      </div>
                     </form>
                   )}
 
@@ -668,14 +917,29 @@ export default function HrPage() {
                           {p.acknowledgedAt && (
                             <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold">Acknowledged</span>
                           )}
+                          {canManagePolicies && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPolicyId(p.id);
+                                setPolicyTitle(p.title || "");
+                                setPolicyVersion(p.version || "1.0");
+                                setPolicyDate(p.effective_date?.slice(0, 10) || "");
+                              }}
+                              className="px-2.5 py-1.5 bg-slate-100 text-slate-700 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Edit2 className="size-3" /> Edit
+                            </button>
+                          )}
                           {canManagePolicies && p.is_active && (
                             <button
                               onClick={async () => {
+                                if (!confirm(`Are you sure you want to archive policy "${p.title}"?`)) return;
                                 await adminApi.post(`/hr/policies/${p.id}/archive`, {});
                                 notify("success", "Policy archived.");
                                 loadTab();
                               }}
-                              className="px-2.5 py-1.5 bg-slate-100 text-slate-700 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 bg-amber-50 text-amber-800 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Archive className="size-3" /> Archive
                             </button>
@@ -699,21 +963,36 @@ export default function HrPage() {
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        await adminApi.post("/hr/knowledge", { title: kbTitle, category: kbCategory, content: kbContent });
-                        notify("success", "Article published.");
+                        if (editingKbId) {
+                          await adminApi.patch(`/hr/knowledge/${editingKbId}`, { title: kbTitle, category: kbCategory, content: kbContent });
+                          notify("success", "Article updated.");
+                        } else {
+                          await adminApi.post("/hr/knowledge", { title: kbTitle, category: kbCategory, content: kbContent });
+                          notify("success", "Article published.");
+                        }
+                        setEditingKbId(null);
                         setKbTitle("");
                         setKbContent("");
                         loadTab();
                       }}
                       className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
                     >
-                      <h3 className="font-bold text-sm">New Knowledge Article</h3>
+                      <h3 className="font-bold text-sm">{editingKbId ? "Edit Knowledge Article" : "New Knowledge Article"}</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input value={kbTitle} onChange={(e) => setKbTitle(e.target.value)} placeholder="Title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
                         <input value={kbCategory} onChange={(e) => setKbCategory(e.target.value)} placeholder="Category (e.g. Ticketing, Visa)" className="px-3 py-2 border border-slate-200 rounded-xl" />
                       </div>
                       <textarea rows={3} value={kbContent} onChange={(e) => setKbContent(e.target.value)} placeholder="Guide steps..." required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Publish Article</button>
+                      <div className="flex gap-2">
+                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                          {editingKbId ? "Update Article" : "Publish Article"}
+                        </button>
+                        {editingKbId && (
+                          <button type="button" onClick={() => { setEditingKbId(null); setKbTitle(""); setKbContent(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
+                            Cancel
+                          </button>
+                        )}
+                      </div>
                     </form>
                   )}
 
@@ -725,15 +1004,32 @@ export default function HrPage() {
                         <div className="flex items-center justify-between">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">{a.category}</span>
                           {canManageKnowledge && (
-                            <button
-                              onClick={async () => {
-                                await adminApi.delete(`/hr/knowledge/${a.id}`);
-                                loadTab();
-                              }}
-                              className="text-rose-500 cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingKbId(a.id);
+                                  setKbTitle(a.title || "");
+                                  setKbCategory(a.category || "Operations");
+                                  setKbContent(a.content || "");
+                                }}
+                                className="text-indigo-700 font-bold cursor-pointer"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!confirm(`Are you sure you want to delete article "${a.title}"?`)) return;
+                                  await adminApi.delete(`/hr/knowledge/${a.id}`);
+                                  notify("success", "Article deleted.");
+                                  loadTab();
+                                }}
+                                className="text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
                           )}
                         </div>
                         <h4 className="font-bold text-sm text-slate-900">{a.title}</h4>
@@ -751,32 +1047,72 @@ export default function HrPage() {
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        await adminApi.post("/hr/hiring/jobs", { title: jobTitleInput, description: jobDesc });
-                        notify("success", "Job opening posted.");
+                        if (editingJobId) {
+                          await adminApi.patch(`/hr/hiring/jobs/${editingJobId}`, { title: jobTitleInput, description: jobDesc });
+                          notify("success", "Job opening updated.");
+                        } else {
+                          await adminApi.post("/hr/hiring/jobs", { title: jobTitleInput, description: jobDesc });
+                          notify("success", "Job opening posted.");
+                        }
+                        setEditingJobId(null);
                         setJobTitleInput("");
                         setJobDesc("");
                         loadTab();
                       }}
                       className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
                     >
-                      <h3 className="font-bold text-sm">New Job Opening</h3>
+                      <h3 className="font-bold text-sm">{editingJobId ? "Edit Job Opening" : "New Job Opening"}</h3>
                       <input value={jobTitleInput} onChange={(e) => setJobTitleInput(e.target.value)} placeholder="Job Title" required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
                       <textarea rows={2} value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Description..." required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Create Opening</button>
+                      <div className="flex gap-2">
+                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                          {editingJobId ? "Update Opening" : "Create Opening"}
+                        </button>
+                        {editingJobId && (
+                          <button type="button" onClick={() => { setEditingJobId(null); setJobTitleInput(""); setJobDesc(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
+                            Cancel
+                          </button>
+                        )}
+                      </div>
                     </form>
                   )}
 
                   {jobs.map((job) => (
                     <div key={job.id} className="p-5 rounded-2xl border border-slate-200 space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h4 className="font-bold text-sm text-slate-900">{job.title}</h4>
-                          <p className="text-slate-500">{job.location} · {job.applicants?.length || 0} applicant(s)</p>
+                          <p className="text-slate-500">{job.location} · {job.status} · {job.applicants?.length || 0} applicant(s)</p>
                         </div>
                         {canManageHiring && (
-                          <button onClick={() => setApplicantModalJob(job)} className="px-3 py-1.5 bg-[#0A0060] text-white font-bold rounded-lg cursor-pointer">
-                            + Add Applicant
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingJobId(job.id);
+                                setJobTitleInput(job.title || "");
+                                setJobDesc(job.description || "");
+                              }}
+                              className="px-2.5 py-1.5 bg-slate-100 text-slate-700 font-bold rounded-lg cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm(`Are you sure you want to delete/close "${job.title}"?`)) return;
+                                await adminApi.delete(`/hr/hiring/jobs/${job.id}`);
+                                notify("success", "Job opening removed/closed.");
+                                loadTab();
+                              }}
+                              className="px-2.5 py-1.5 bg-rose-50 text-rose-600 font-bold rounded-lg cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                            <button onClick={() => setApplicantModalJob(job)} className="px-3 py-1.5 bg-[#0A0060] text-white font-bold rounded-lg cursor-pointer">
+                              + Add Applicant
+                            </button>
+                          </div>
                         )}
                       </div>
                       <div className="space-y-2">
@@ -785,20 +1121,40 @@ export default function HrPage() {
                             <div>
                               <span className="font-bold text-slate-900">{ap.full_name}</span> ({ap.email})
                             </div>
-                            <select
-                              disabled={!canManageHiring}
-                              value={ap.stage}
-                              onChange={async (e) => {
-                                await adminApi.patch(`/hr/hiring/applicants/${ap.id}/stage`, { stage: e.target.value });
-                                notify("success", e.target.value === "HIRED" ? "Applicant hired and employee profile created!" : "Stage updated.");
-                                loadTab();
-                              }}
-                              className="px-2.5 py-1 border border-slate-200 rounded-lg bg-white font-bold"
-                            >
-                              {["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"].map((st) => (
-                                <option key={st} value={st}>{st}</option>
-                              ))}
-                            </select>
+                            <div className="flex items-center gap-2">
+                              <select
+                                disabled={!canManageHiring}
+                                value={ap.stage}
+                                onChange={async (e) => {
+                                  await adminApi.patch(`/hr/hiring/applicants/${ap.id}/stage`, { stage: e.target.value });
+                                  notify("success", e.target.value === "HIRED" ? "Applicant hired and employee profile created!" : "Stage updated.");
+                                  loadTab();
+                                }}
+                                className="px-2.5 py-1 border border-slate-200 rounded-lg bg-white font-bold"
+                              >
+                                {["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED", "REJECTED"].map((st) => (
+                                  <option key={st} value={st}>{st}</option>
+                                ))}
+                              </select>
+                              {canManageHiring && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!confirm(`Are you sure you want to delete applicant "${ap.full_name}"?`)) return;
+                                    try {
+                                      await adminApi.delete(`/hr/hiring/applicants/${ap.id}`);
+                                      notify("success", "Applicant deleted.");
+                                      loadTab();
+                                    } catch (err: any) {
+                                      notify("error", err?.message || "Failed to delete applicant.");
+                                    }
+                                  }}
+                                  className="text-rose-500 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -867,14 +1223,49 @@ export default function HrPage() {
                         Add
                       </button>
                     </form>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="space-y-1.5">
                       {(hrSettings.departments || []).length === 0 ? (
                         <span className="text-slate-400">No departments yet.</span>
                       ) : (
                         (hrSettings.departments || []).map((d: any) => (
-                          <span key={d.id} className="px-2.5 py-1 rounded-full bg-slate-100 font-semibold">
-                            {d.name}
-                          </span>
+                          <div key={d.id} className="flex items-center justify-between py-1 border-b border-slate-100">
+                            <span className="font-semibold">{d.name}</span>
+                            <span className="space-x-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextName = prompt("Rename department:", d.name);
+                                  if (!nextName?.trim()) return;
+                                  try {
+                                    await adminApi.patch(`/hr/settings/departments/${d.id}`, { name: nextName.trim() });
+                                    notify("success", "Department updated.");
+                                    await loadTab();
+                                  } catch (err: any) {
+                                    notify("error", err?.message || "Failed to update department.");
+                                  }
+                                }}
+                                className="text-indigo-700 font-bold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!confirm(`Are you sure you want to delete department "${d.name}"?`)) return;
+                                  try {
+                                    await adminApi.delete(`/hr/settings/departments/${d.id}`);
+                                    notify("success", "Department deleted.");
+                                    await loadTab();
+                                  } catch (err: any) {
+                                    notify("error", err?.message || "Failed to delete department.");
+                                  }
+                                }}
+                                className="text-rose-500 font-bold cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </span>
+                          </div>
                         ))
                       )}
                     </div>
@@ -958,10 +1349,51 @@ export default function HrPage() {
                     </form>
                     <div className="space-y-1">
                       {(hrSettings.leaveTypes || []).map((lt: any) => (
-                        <div key={lt.id} className="flex items-center justify-between py-1 border-b border-slate-100">
-                          <span className="font-semibold text-slate-800">{lt.name}</span>
-                          <span className="text-slate-500">
-                            {lt.days_per_year}d/yr · {lt.is_paid ? "Paid" : "Unpaid"}
+                        <div key={lt.id} className="flex items-center justify-between py-1 border-b border-slate-100 gap-2">
+                          <div>
+                            <span className="font-semibold text-slate-800">{lt.name}</span>{" "}
+                            <span className="text-slate-500">({lt.days_per_year}d/yr · {lt.is_paid ? "Paid" : "Unpaid"})</span>
+                          </div>
+                          <span className="space-x-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const days = prompt(`Days per year for "${lt.name}":`, String(lt.days_per_year));
+                                if (days === null) return;
+                                try {
+                                  await adminApi.post("/hr/settings/leave-types", {
+                                    id: lt.id,
+                                    name: lt.name,
+                                    code: lt.code,
+                                    daysPerYear: Number(days) || 0,
+                                    isPaid: lt.is_paid,
+                                  });
+                                  notify("success", "Leave type updated.");
+                                  await loadTab();
+                                } catch (err: any) {
+                                  notify("error", err?.message || "Failed to update leave type.");
+                                }
+                              }}
+                              className="text-indigo-700 font-bold cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm(`Are you sure you want to delete leave type "${lt.name}"?`)) return;
+                                try {
+                                  await adminApi.delete(`/hr/settings/leave-types/${lt.id}`);
+                                  notify("success", "Leave type deleted.");
+                                  await loadTab();
+                                } catch (err: any) {
+                                  notify("error", err?.message || "Failed to delete leave type.");
+                                }
+                              }}
+                              className="text-rose-500 font-bold cursor-pointer"
+                            >
+                              Delete
+                            </button>
                           </span>
                         </div>
                       ))}
@@ -1031,21 +1463,41 @@ export default function HrPage() {
                         (hrSettings.holidays || []).map((h: any) => (
                           <div key={h.id} className="flex items-center justify-between py-1 border-b border-slate-100">
                             <span><strong>{h.name}</strong> ({h.holiday_date?.slice(0, 10)})</span>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await adminApi.delete(`/hr/settings/holidays/${h.id}`);
-                                  notify("success", "Public holiday removed.");
-                                  await loadTab();
-                                } catch (err: any) {
-                                  notify("error", err?.message || "Failed to remove holiday.");
-                                }
-                              }}
-                              className="text-rose-500 cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                            <span className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextName = prompt("Holiday name:", h.name);
+                                  if (!nextName?.trim()) return;
+                                  try {
+                                    await adminApi.patch(`/hr/settings/holidays/${h.id}`, { name: nextName.trim() });
+                                    notify("success", "Holiday updated.");
+                                    await loadTab();
+                                  } catch (err: any) {
+                                    notify("error", err?.message || "Failed to update holiday.");
+                                  }
+                                }}
+                                className="text-indigo-700 font-bold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!confirm(`Are you sure you want to delete holiday "${h.name}"?`)) return;
+                                  try {
+                                    await adminApi.delete(`/hr/settings/holidays/${h.id}`);
+                                    notify("success", "Public holiday removed.");
+                                    await loadTab();
+                                  } catch (err: any) {
+                                    notify("error", err?.message || "Failed to remove holiday.");
+                                  }
+                                }}
+                                className="text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </span>
                           </div>
                         ))
                       )}
@@ -1057,18 +1509,19 @@ export default function HrPage() {
           )}
         </div>
       </div>
+      )}
 
-      {/* Add Employee Modal */}
+      {/* Add / Edit Employee Modal */}
       {empModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={handleCreateEmployee} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
+          <form onSubmit={handleSaveEmployee} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-              <h3 className="font-bold text-sm">Add Employee Profile</h3>
+              <h3 className="font-bold text-sm">{editingEmpId ? "Edit Employee Profile" : "Add Employee Profile"}</h3>
               <button type="button" onClick={() => setEmpModalOpen(false)}><X className="size-4" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input value={empName} onChange={(e) => setEmpName(e.target.value)} placeholder="Full Name *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input type="email" value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} placeholder="Work Email *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input type="email" disabled={Boolean(editingEmpId)} value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} placeholder="Work Email *" required className="px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-50" />
               <input value={empTitle} onChange={(e) => setEmpTitle(e.target.value)} placeholder="Job Title *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
               <input value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} placeholder="Phone" className="px-3 py-2 border border-slate-200 rounded-xl" />
               <select value={empDeptId} onChange={(e) => setEmpDeptId(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
@@ -1082,6 +1535,8 @@ export default function HrPage() {
                 <option value="INTERN">Intern</option>
               </select>
               <input type="date" value={empStart} onChange={(e) => setEmpStart(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empSsnitNo} onChange={(e) => setEmpSsnitNo(e.target.value)} placeholder="SSNIT Number" className="px-3 py-2 border border-slate-200 rounded-xl" />
+              <input value={empTinNo} onChange={(e) => setEmpTinNo(e.target.value)} placeholder="TIN / Ghana Card Number" className="px-3 py-2 border border-slate-200 rounded-xl" />
               <input value={empEmergName} onChange={(e) => setEmpEmergName(e.target.value)} placeholder="Emergency Contact Name" className="px-3 py-2 border border-slate-200 rounded-xl" />
               <input value={empEmergPhone} onChange={(e) => setEmpEmergPhone(e.target.value)} placeholder="Emergency Contact Phone" className="px-3 py-2 border border-slate-200 rounded-xl sm:col-span-2" />
             </div>

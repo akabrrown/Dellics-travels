@@ -1316,6 +1316,8 @@ model HrEmployee {
   emergency_contact_relation String?
   documents                  Json                      @default("[]")
   notes                      String?
+  ssnit_number               String?
+  tin_or_ghana_card          String?
   created_at                 DateTime                  @default(now())
   updated_at                 DateTime                  @default(now()) @updatedAt
   leave_requests             HrLeaveRequest[]
@@ -1324,6 +1326,7 @@ model HrEmployee {
   policy_acknowledgements    HrPolicyAcknowledgement[]
   hired_from_applicants      HrJobApplicant[]
   compensation               HrEmployeeCompensation?
+  pay_components             HrEmployeePayComponent[]
   payroll_items              HrPayrollItem[]
   performance_reviews        HrPerformanceReview[]
 
@@ -1503,15 +1506,42 @@ model HrJobApplicant {
 }
 
 model HrPayrollSettings {
-  id                 String   @id @default("default")
-  currency           String   @default("GHS")
-  ssnit_employee_pct Decimal  @default(0) @db.Decimal(6, 3)
-  ssnit_employer_pct Decimal  @default(0) @db.Decimal(6, 3)
-  paye_brackets      Json     @default("[]")
-  updated_by         String?
-  updated_at         DateTime @default(now()) @updatedAt
+  id                           String   @id @default("default")
+  currency                     String   @default("GHS")
+  ssnit_employee_pct           Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_employer_pct           Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_tier1_pct              Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_tier2_pct              Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_employee_pct     Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_employer_pct     Decimal  @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_relief_limit_pct Decimal  @default(0) @db.Decimal(6, 3)
+  paye_brackets                Json     @default("[]")
+  effective_from               String?
+  source_note                  String?
+  updated_by                   String?
+  updated_at                   DateTime @default(now()) @updatedAt
 
   @@map("hr_payroll_settings")
+}
+
+model HrPayrollRateVersion {
+  id                           String         @id @default(uuid())
+  currency                     String         @default("GHS")
+  ssnit_employee_pct           Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_employer_pct           Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_tier1_pct              Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_tier2_pct              Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_employee_pct     Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_employer_pct     Decimal        @default(0) @db.Decimal(6, 3)
+  ssnit_tier3_relief_limit_pct Decimal        @default(0) @db.Decimal(6, 3)
+  paye_brackets                Json           @default("[]")
+  effective_from               String
+  source_note                  String?
+  created_by                   String?
+  created_at                   DateTime       @default(now())
+  payroll_runs                 HrPayrollRun[]
+
+  @@map("hr_payroll_rate_versions")
 }
 
 model HrEmployeeCompensation {
@@ -1524,7 +1554,10 @@ model HrEmployeeCompensation {
   default_deductions Json       @default("[]")
   payment_method     String     @default("BANK_TRANSFER")
   bank_name          String?
+  bank_branch        String?
+  account_name       String?
   account_number     String?
+  momo_network       String?
   momo_number        String?
   updated_by         String?
   updated_at         DateTime   @default(now()) @updatedAt
@@ -1532,51 +1565,75 @@ model HrEmployeeCompensation {
   @@map("hr_employee_compensations")
 }
 
+model HrEmployeePayComponent {
+  id          String     @id @default(uuid())
+  employee_id String
+  employee    HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  type        String
+  name        String
+  amount      Decimal    @default(0) @db.Decimal(12, 2)
+  is_taxable  Boolean    @default(true)
+  is_active   Boolean    @default(true)
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @default(now()) @updatedAt
+
+  @@index([employee_id, type, is_active])
+  @@map("hr_employee_pay_components")
+}
+
 model HrPayrollRun {
-  id                   String          @id @default(uuid())
-  period_month         String          @unique
-  currency             String          @default("GHS")
-  status               String          @default("DRAFT")
-  total_gross          Decimal         @default(0) @db.Decimal(12, 2)
-  total_ssnit_employee Decimal         @default(0) @db.Decimal(12, 2)
-  total_ssnit_employer Decimal         @default(0) @db.Decimal(12, 2)
-  total_paye           Decimal         @default(0) @db.Decimal(12, 2)
-  total_deductions     Decimal         @default(0) @db.Decimal(12, 2)
-  total_net            Decimal         @default(0) @db.Decimal(12, 2)
-  finance_entry_id     String?         @unique
+  id                   String                @id @default(uuid())
+  period_month         String                @unique
+  currency             String                @default("GHS")
+  status               String                @default("DRAFT")
+  rate_version_id      String?
+  rate_version         HrPayrollRateVersion? @relation(fields: [rate_version_id], references: [id], onDelete: Restrict)
+  total_gross          Decimal               @default(0) @db.Decimal(12, 2)
+  total_ssnit_employee Decimal               @default(0) @db.Decimal(12, 2)
+  total_ssnit_employer Decimal               @default(0) @db.Decimal(12, 2)
+  total_paye           Decimal               @default(0) @db.Decimal(12, 2)
+  total_deductions     Decimal               @default(0) @db.Decimal(12, 2)
+  total_net            Decimal               @default(0) @db.Decimal(12, 2)
+  finance_entry_id     String?               @unique
   approved_by          String?
   approved_at          DateTime?
   paid_by              String?
   paid_at              DateTime?
   created_by           String?
-  created_at           DateTime        @default(now())
-  updated_at           DateTime        @default(now()) @updatedAt
+  created_at           DateTime              @default(now())
+  updated_at           DateTime              @default(now()) @updatedAt
   items                HrPayrollItem[]
 
   @@map("hr_payroll_runs")
 }
 
 model HrPayrollItem {
-  id                String       @id @default(uuid())
-  run_id            String
-  run               HrPayrollRun @relation(fields: [run_id], references: [id], onDelete: Restrict)
-  employee_id       String
-  employee          HrEmployee   @relation(fields: [employee_id], references: [id], onDelete: Restrict)
-  employee_name     String
-  work_email        String
-  basic_salary      Decimal      @default(0) @db.Decimal(12, 2)
-  allowances_total  Decimal      @default(0) @db.Decimal(12, 2)
-  allowances_detail Json         @default("[]")
-  deductions_total  Decimal      @default(0) @db.Decimal(12, 2)
-  deductions_detail Json         @default("[]")
-  ssnit_employee    Decimal      @default(0) @db.Decimal(12, 2)
-  ssnit_employer    Decimal      @default(0) @db.Decimal(12, 2)
-  paye_tax          Decimal      @default(0) @db.Decimal(12, 2)
-  gross_pay         Decimal      @default(0) @db.Decimal(12, 2)
-  net_pay           Decimal      @default(0) @db.Decimal(12, 2)
-  payslip_sent_at   DateTime?
-  created_at        DateTime     @default(now())
-  updated_at        DateTime     @default(now()) @updatedAt
+  id                   String       @id @default(uuid())
+  run_id               String
+  run                  HrPayrollRun @relation(fields: [run_id], references: [id], onDelete: Restrict)
+  employee_id          String
+  employee             HrEmployee   @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  employee_name        String
+  work_email           String
+  basic_salary         Decimal      @default(0) @db.Decimal(12, 2)
+  allowances_total     Decimal      @default(0) @db.Decimal(12, 2)
+  allowances_detail    Json         @default("[]")
+  deductions_total     Decimal      @default(0) @db.Decimal(12, 2)
+  deductions_detail    Json         @default("[]")
+  taxable_income       Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_employee       Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_employer       Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_tier1          Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_tier2          Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_tier3_employee Decimal      @default(0) @db.Decimal(12, 2)
+  ssnit_tier3_employer Decimal      @default(0) @db.Decimal(12, 2)
+  paye_tax             Decimal      @default(0) @db.Decimal(12, 2)
+  gross_pay            Decimal      @default(0) @db.Decimal(12, 2)
+  net_pay              Decimal      @default(0) @db.Decimal(12, 2)
+  payment_snapshot     Json         @default("{}")
+  payslip_sent_at      DateTime?
+  created_at           DateTime     @default(now())
+  updated_at           DateTime     @default(now()) @updatedAt
 
   @@unique([run_id, employee_id])
   @@map("hr_payroll_items")

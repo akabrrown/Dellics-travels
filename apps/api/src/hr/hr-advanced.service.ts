@@ -34,6 +34,14 @@ interface PayeBracket {
   ratePct: number;
 }
 
+interface PayComponentLine {
+  id?: string;
+  name?: string;
+  label?: string;
+  amount: number;
+  is_taxable?: boolean;
+}
+
 @Injectable()
 export class HrAdvancedService {
   private cachedLogoBuffer: Buffer | null | undefined;
@@ -116,28 +124,52 @@ export class HrAdvancedService {
 
   private calculateItemFigures(params: {
     basicSalary: number;
-    allowances: Array<{ label: string; amount: number }>;
-    deductions: Array<{ label: string; amount: number }>;
+    allowances: PayComponentLine[];
+    deductions: PayComponentLine[];
     ssnitEmpPct: number;
     ssnitErPct: number;
+    ssnitTier1Pct?: number;
+    ssnitTier2Pct?: number;
+    ssnitTier3EmpPct?: number;
+    ssnitTier3ErPct?: number;
+    ssnitTier3ReliefLimitPct?: number;
     payeBrackets: PayeBracket[];
   }) {
     const basicCents = Math.max(0, toCents(params.basicSalary));
     const allowancesCents = (params.allowances || []).reduce((s, a) => s + Math.max(0, toCents(a.amount)), 0);
+    const taxableAllowancesCents = (params.allowances || []).reduce(
+      (s, a) => (a.is_taxable === false ? s : s + Math.max(0, toCents(a.amount))),
+      0,
+    );
     const deductionsCents = (params.deductions || []).reduce((s, d) => s + Math.max(0, toCents(d.amount)), 0);
     const grossCents = basicCents + allowancesCents;
+
     const ssnitEmpCents = Math.round((basicCents * Number(params.ssnitEmpPct || 0)) / 100);
     const ssnitErCents = Math.round((basicCents * Number(params.ssnitErPct || 0)) / 100);
-    const taxableCents = Math.max(0, grossCents - ssnitEmpCents);
+    const tier1Cents = Math.round((basicCents * Number(params.ssnitTier1Pct || 0)) / 100);
+    const tier2Cents = Math.round((basicCents * Number(params.ssnitTier2Pct || 0)) / 100);
+    const tier3EmpCents = Math.round((basicCents * Number(params.ssnitTier3EmpPct || 0)) / 100);
+    const tier3ErCents = Math.round((basicCents * Number(params.ssnitTier3ErPct || 0)) / 100);
+
+    const reliefLimitPct = Number(params.ssnitTier3ReliefLimitPct || 0);
+    const maxTier3ReliefCents = reliefLimitPct > 0 ? Math.round((basicCents * reliefLimitPct) / 100) : 0;
+    const tier3ReliefCents = reliefLimitPct > 0 ? Math.min(tier3EmpCents, maxTier3ReliefCents) : 0;
+
+    const taxableCents = Math.max(0, basicCents + taxableAllowancesCents - ssnitEmpCents - tier3ReliefCents);
     const payeCents = this.computePayeCents(taxableCents, params.payeBrackets);
-    const netCents = Math.max(0, grossCents - ssnitEmpCents - payeCents - deductionsCents);
+    const netCents = Math.max(0, grossCents - ssnitEmpCents - tier3EmpCents - payeCents - deductionsCents);
 
     return {
       basic_salary: centsToNum(basicCents),
       allowances_total: centsToNum(allowancesCents),
       deductions_total: centsToNum(deductionsCents),
+      taxable_income: centsToNum(taxableCents),
       ssnit_employee: centsToNum(ssnitEmpCents),
       ssnit_employer: centsToNum(ssnitErCents),
+      ssnit_tier1: centsToNum(tier1Cents),
+      ssnit_tier2: centsToNum(tier2Cents),
+      ssnit_tier3_employee: centsToNum(tier3EmpCents),
+      ssnit_tier3_employer: centsToNum(tier3ErCents),
       paye_tax: centsToNum(payeCents),
       gross_pay: centsToNum(grossCents),
       net_pay: centsToNum(netCents),
@@ -177,7 +209,7 @@ export class HrAdvancedService {
   }
 
   // ==========================================
-  // PAYROLL SETTINGS (No hardcoded tax/SSNIT)
+  // PAYROLL SETTINGS & IMMUTABLE RATE VERSIONS
   // ==========================================
   async getPayrollSettings() {
     let settings = await this.prisma.hrPayrollSettings.findUnique({ where: { id: 'default' } });
@@ -188,44 +220,104 @@ export class HrAdvancedService {
           currency: 'GHS',
           ssnit_employee_pct: 0,
           ssnit_employer_pct: 0,
+          ssnit_tier1_pct: 0,
+          ssnit_tier2_pct: 0,
+          ssnit_tier3_employee_pct: 0,
+          ssnit_tier3_employer_pct: 0,
+          ssnit_tier3_relief_limit_pct: 0,
           paye_brackets: [],
         },
       });
     }
-    return { status: 'success', data: settings };
+    const rateVersions = await this.prisma.hrPayrollRateVersion.findMany({
+      orderBy: [{ effective_from: 'desc' }, { created_at: 'desc' }],
+      take: 30,
+    });
+    return { status: 'success', data: settings, rateVersions };
   }
 
   async updatePayrollSettings(body: any, adminUser: any) {
     await this.getPayrollSettings();
+    const ssnitEmpPct = body.ssnitEmployeePct !== undefined ? Number(body.ssnitEmployeePct) || 0 : undefined;
+    const ssnitErPct = body.ssnitEmployerPct !== undefined ? Number(body.ssnitEmployerPct) || 0 : undefined;
+    const tier1Pct = body.ssnitTier1Pct !== undefined ? Number(body.ssnitTier1Pct) || 0 : undefined;
+    const tier2Pct = body.ssnitTier2Pct !== undefined ? Number(body.ssnitTier2Pct) || 0 : undefined;
+    const tier3EmpPct = body.ssnitTier3EmployeePct !== undefined ? Number(body.ssnitTier3EmployeePct) || 0 : undefined;
+    const tier3ErPct = body.ssnitTier3EmployerPct !== undefined ? Number(body.ssnitTier3EmployerPct) || 0 : undefined;
+    const tier3LimitPct = body.ssnitTier3ReliefLimitPct !== undefined ? Number(body.ssnitTier3ReliefLimitPct) || 0 : undefined;
+    const effectiveFrom = body.effectiveFrom !== undefined ? (String(body.effectiveFrom).trim() || null) : undefined;
+    const sourceNote = body.sourceNote !== undefined ? (String(body.sourceNote).trim() || null) : undefined;
+
     const updated = await this.prisma.hrPayrollSettings.update({
       where: { id: 'default' },
       data: {
         ...(body.currency ? { currency: body.currency } : {}),
-        ...(body.ssnitEmployeePct !== undefined
-          ? { ssnit_employee_pct: Number(body.ssnitEmployeePct) || 0 }
-          : {}),
-        ...(body.ssnitEmployerPct !== undefined
-          ? { ssnit_employer_pct: Number(body.ssnitEmployerPct) || 0 }
-          : {}),
+        ...(ssnitEmpPct !== undefined ? { ssnit_employee_pct: ssnitEmpPct } : {}),
+        ...(ssnitErPct !== undefined ? { ssnit_employer_pct: ssnitErPct } : {}),
+        ...(tier1Pct !== undefined ? { ssnit_tier1_pct: tier1Pct } : {}),
+        ...(tier2Pct !== undefined ? { ssnit_tier2_pct: tier2Pct } : {}),
+        ...(tier3EmpPct !== undefined ? { ssnit_tier3_employee_pct: tier3EmpPct } : {}),
+        ...(tier3ErPct !== undefined ? { ssnit_tier3_employer_pct: tier3ErPct } : {}),
+        ...(tier3LimitPct !== undefined ? { ssnit_tier3_relief_limit_pct: tier3LimitPct } : {}),
+        ...(effectiveFrom !== undefined ? { effective_from: effectiveFrom } : {}),
+        ...(sourceNote !== undefined ? { source_note: sourceNote } : {}),
         ...(Array.isArray(body.payeBrackets) ? { paye_brackets: body.payeBrackets } : {}),
         updated_by: adminUser?.name || adminUser?.email || 'HR',
       },
     });
+
+    const brackets = Array.isArray(updated.paye_brackets) ? (updated.paye_brackets as any[]) : [];
+    const hasRates =
+      brackets.length > 0 ||
+      Number(updated.ssnit_employee_pct) > 0 ||
+      Number(updated.ssnit_employer_pct) > 0 ||
+      Number(updated.ssnit_tier3_employee_pct) > 0;
+
+    let createdVersion: any = null;
+    if (hasRates) {
+      const month = updated.effective_from || new Date().toISOString().slice(0, 7);
+      createdVersion = await this.prisma.hrPayrollRateVersion.create({
+        data: {
+          currency: updated.currency,
+          ssnit_employee_pct: updated.ssnit_employee_pct,
+          ssnit_employer_pct: updated.ssnit_employer_pct,
+          ssnit_tier1_pct: updated.ssnit_tier1_pct,
+          ssnit_tier2_pct: updated.ssnit_tier2_pct,
+          ssnit_tier3_employee_pct: updated.ssnit_tier3_employee_pct,
+          ssnit_tier3_employer_pct: updated.ssnit_tier3_employer_pct,
+          ssnit_tier3_relief_limit_pct: updated.ssnit_tier3_relief_limit_pct,
+          paye_brackets: brackets,
+          effective_from: month,
+          source_note: updated.source_note,
+          created_by: adminUser?.name || adminUser?.email || 'HR',
+        },
+      });
+    }
+
     await this.logAudit(adminUser, 'HR_PAYROLL_SETTINGS_UPDATED', null, {
       ssnitEmployeePct: updated.ssnit_employee_pct,
       ssnitEmployerPct: updated.ssnit_employer_pct,
+      effectiveFrom: updated.effective_from,
+      rateVersionId: createdVersion?.id || null,
     });
-    return { status: 'success', data: updated };
+    const rateVersions = await this.prisma.hrPayrollRateVersion.findMany({
+      orderBy: [{ effective_from: 'desc' }, { created_at: 'desc' }],
+      take: 30,
+    });
+    return { status: 'success', data: updated, rateVersions };
   }
 
   // ==========================================
-  // EMPLOYEE COMPENSATION (MASKED WITHOUT PERM)
+  // EMPLOYEE COMPENSATION & PAY COMPONENTS
   // ==========================================
   async listCompensations(adminUser: any) {
     const canSeeSalaries = await this.canViewSalaries(adminUser);
     const employees = await this.prisma.hrEmployee.findMany({
       where: { status: { not: 'LEFT' } },
-      include: { compensation: true },
+      include: {
+        compensation: true,
+        pay_components: { where: { is_active: true }, orderBy: [{ type: 'asc' }, { created_at: 'asc' }] },
+      },
       orderBy: { full_name: 'asc' },
     });
 
@@ -233,17 +325,31 @@ export class HrAdvancedService {
       const c = e.compensation;
       return {
         employeeId: e.id,
+        employeeCode: e.employee_code || '',
         fullName: e.full_name,
         workEmail: e.work_email,
         jobTitle: e.job_title,
         departmentName: e.department_name,
+        ssnitNumber: e.ssnit_number || '',
+        tinOrGhanaCard: e.tin_or_ghana_card || '',
         currency: c?.currency || 'GHS',
         basicSalary: canSeeSalaries ? Number(c?.basic_salary?.toString() || 0) : null,
-        defaultAllowances: canSeeSalaries ? (c?.default_allowances || []) : [],
-        defaultDeductions: canSeeSalaries ? (c?.default_deductions || []) : [],
+        payComponents: canSeeSalaries
+          ? (e.pay_components || []).map((p) => ({
+              id: p.id,
+              type: p.type,
+              name: p.name,
+              amount: Number(p.amount.toString()),
+              isTaxable: p.is_taxable,
+              isActive: p.is_active,
+            }))
+          : [],
         paymentMethod: c?.payment_method || 'BANK_TRANSFER',
         bankName: c?.bank_name || '',
+        bankBranch: c?.bank_branch || '',
+        accountName: c?.account_name || '',
         accountNumber: canSeeSalaries ? (c?.account_number || '') : maskLast4(c?.account_number),
+        momoNetwork: c?.momo_network || '',
         momoNumber: canSeeSalaries ? (c?.momo_number || '') : maskLast4(c?.momo_number),
       };
     });
@@ -255,6 +361,16 @@ export class HrAdvancedService {
     const emp = await this.prisma.hrEmployee.findUnique({ where: { id: employeeId } });
     if (!emp) throw new NotFoundException('Employee not found.');
 
+    if (body.ssnitNumber !== undefined || body.tinOrGhanaCard !== undefined) {
+      await this.prisma.hrEmployee.update({
+        where: { id: employeeId },
+        data: {
+          ...(body.ssnitNumber !== undefined ? { ssnit_number: body.ssnitNumber?.trim() || null } : {}),
+          ...(body.tinOrGhanaCard !== undefined ? { tin_or_ghana_card: body.tinOrGhanaCard?.trim() || null } : {}),
+        },
+      });
+    }
+
     const saved = await this.prisma.hrEmployeeCompensation.upsert({
       where: { employee_id: employeeId },
       update: {
@@ -264,7 +380,10 @@ export class HrAdvancedService {
         default_deductions: Array.isArray(body.defaultDeductions) ? body.defaultDeductions : [],
         payment_method: body.paymentMethod || 'BANK_TRANSFER',
         bank_name: body.bankName?.trim() || null,
+        bank_branch: body.bankBranch?.trim() || null,
+        account_name: body.accountName?.trim() || null,
         account_number: body.accountNumber?.trim() || null,
+        momo_network: body.momoNetwork?.trim() || null,
         momo_number: body.momoNumber?.trim() || null,
         updated_by: adminUser?.name || adminUser?.email || 'HR',
       },
@@ -276,7 +395,10 @@ export class HrAdvancedService {
         default_deductions: Array.isArray(body.defaultDeductions) ? body.defaultDeductions : [],
         payment_method: body.paymentMethod || 'BANK_TRANSFER',
         bank_name: body.bankName?.trim() || null,
+        bank_branch: body.bankBranch?.trim() || null,
+        account_name: body.accountName?.trim() || null,
         account_number: body.accountNumber?.trim() || null,
+        momo_network: body.momoNetwork?.trim() || null,
         momo_number: body.momoNumber?.trim() || null,
         updated_by: adminUser?.name || adminUser?.email || 'HR',
       },
@@ -285,8 +407,82 @@ export class HrAdvancedService {
     await this.logAudit(adminUser, 'HR_COMPENSATION_UPDATED', emp.work_email, {
       employeeId,
       currency: saved.currency,
+      paymentMethod: saved.payment_method,
     });
     return { status: 'success', data: saved };
+  }
+
+  async createPayComponent(employeeId: string, body: any, adminUser: any) {
+    const emp = await this.prisma.hrEmployee.findUnique({ where: { id: employeeId } });
+    if (!emp) throw new NotFoundException('Employee not found.');
+    const type = String(body.type || '').toUpperCase();
+    if (type !== 'ALLOWANCE' && type !== 'DEDUCTION') {
+      throw new BadRequestException('Component type must be ALLOWANCE or DEDUCTION.');
+    }
+    if (!body.name?.trim()) {
+      throw new BadRequestException('Component name is required.');
+    }
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new BadRequestException('Amount must be 0 or greater.');
+    }
+
+    const created = await this.prisma.hrEmployeePayComponent.create({
+      data: {
+        employee_id: employeeId,
+        type,
+        name: body.name.trim(),
+        amount,
+        is_taxable: body.isTaxable !== undefined ? Boolean(body.isTaxable) : true,
+        is_active: true,
+      },
+    });
+    await this.logAudit(adminUser, 'HR_PAY_COMPONENT_CREATED', emp.work_email, {
+      componentId: created.id,
+      type,
+      name: created.name,
+      amount,
+    });
+    return { status: 'success', data: created };
+  }
+
+  async updatePayComponent(componentId: string, body: any, adminUser: any) {
+    const existing = await this.prisma.hrEmployeePayComponent.findUnique({
+      where: { id: componentId },
+      include: { employee: true },
+    });
+    if (!existing) throw new NotFoundException('Pay component not found.');
+
+    const updated = await this.prisma.hrEmployeePayComponent.update({
+      where: { id: componentId },
+      data: {
+        ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+        ...(body.amount !== undefined ? { amount: Math.max(0, Number(body.amount) || 0) } : {}),
+        ...(body.isTaxable !== undefined ? { is_taxable: Boolean(body.isTaxable) } : {}),
+        ...(body.isActive !== undefined ? { is_active: Boolean(body.isActive) } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_PAY_COMPONENT_UPDATED', existing.employee.work_email, {
+      componentId,
+      name: updated.name,
+    });
+    return { status: 'success', data: updated };
+  }
+
+  async deletePayComponent(componentId: string, adminUser: any) {
+    const existing = await this.prisma.hrEmployeePayComponent.findUnique({
+      where: { id: componentId },
+      include: { employee: true },
+    });
+    if (!existing) throw new NotFoundException('Pay component not found.');
+
+    await this.prisma.hrEmployeePayComponent.delete({ where: { id: componentId } });
+    await this.logAudit(adminUser, 'HR_PAY_COMPONENT_DELETED', existing.employee.work_email, {
+      componentId,
+      name: existing.name,
+      type: existing.type,
+    });
+    return { status: 'success', message: 'Pay component deleted.' };
   }
 
   // ==========================================
@@ -295,7 +491,10 @@ export class HrAdvancedService {
   async listPayrollRuns(adminUser: any) {
     const canSeeSalaries = await this.canViewSalaries(adminUser);
     const runs = await this.prisma.hrPayrollRun.findMany({
-      include: { items: { orderBy: { employee_name: 'asc' } } },
+      include: {
+        rate_version: true,
+        items: { orderBy: { employee_name: 'asc' } },
+      },
       orderBy: { period_month: 'desc' },
     });
 
@@ -308,8 +507,13 @@ export class HrAdvancedService {
             basic_salary: null,
             allowances_total: null,
             deductions_total: null,
+            taxable_income: null,
             ssnit_employee: null,
             ssnit_employer: null,
+            ssnit_tier1: null,
+            ssnit_tier2: null,
+            ssnit_tier3_employee: null,
+            ssnit_tier3_employer: null,
             paye_tax: null,
             gross_pay: null,
             net_pay: null,
@@ -329,9 +533,36 @@ export class HrAdvancedService {
     }
 
     const settings = (await this.getPayrollSettings()).data;
+    const settingsBrackets = Array.isArray(settings.paye_brackets) ? (settings.paye_brackets as any[]) : [];
+    const settingsHasRates =
+      settingsBrackets.length > 0 ||
+      Number(settings.ssnit_employee_pct) > 0 ||
+      Number(settings.ssnit_employer_pct) > 0 ||
+      Number(settings.ssnit_tier3_employee_pct) > 0;
+
+    if (!settingsHasRates) {
+      throw new BadRequestException(
+        'Payroll settings are empty. Please configure GRA PAYE tax bands and SSNIT rates in Payroll > Settings before generating a run.',
+      );
+    }
+
+    // Pick rate version effective for periodMonth (latest with effective_from <= periodMonth)
+    const rateVersion =
+      (await this.prisma.hrPayrollRateVersion.findFirst({
+        where: { effective_from: { lte: periodMonth } },
+        orderBy: [{ effective_from: 'desc' }, { created_at: 'desc' }],
+      })) ||
+      (await this.prisma.hrPayrollRateVersion.findFirst({
+        orderBy: [{ created_at: 'desc' }],
+      }));
+
+    const activeRates = rateVersion || settings;
     const employees = await this.prisma.hrEmployee.findMany({
       where: { status: { not: 'LEFT' } },
-      include: { compensation: true },
+      include: {
+        compensation: true,
+        pay_components: { where: { is_active: true }, orderBy: { created_at: 'asc' } },
+      },
       orderBy: { full_name: 'asc' },
     });
     if (employees.length === 0) {
@@ -341,30 +572,77 @@ export class HrAdvancedService {
     const run = await this.prisma.hrPayrollRun.create({
       data: {
         period_month: periodMonth,
-        currency: settings.currency || 'GHS',
+        currency: activeRates.currency || 'GHS',
         status: 'DRAFT',
+        rate_version_id: rateVersion?.id || null,
         created_by: adminUser?.name || adminUser?.email || 'HR',
       },
     });
 
-    const payeBrackets = Array.isArray(settings.paye_brackets)
-      ? (settings.paye_brackets as unknown as PayeBracket[])
+    const payeBrackets = Array.isArray(activeRates.paye_brackets)
+      ? (activeRates.paye_brackets as unknown as PayeBracket[])
       : [];
-    const ssnitEmpPct = Number(settings.ssnit_employee_pct.toString());
-    const ssnitErPct = Number(settings.ssnit_employer_pct.toString());
+    const ssnitEmpPct = Number(activeRates.ssnit_employee_pct.toString());
+    const ssnitErPct = Number(activeRates.ssnit_employer_pct.toString());
+    const ssnitTier1Pct = Number(activeRates.ssnit_tier1_pct.toString());
+    const ssnitTier2Pct = Number(activeRates.ssnit_tier2_pct.toString());
+    const ssnitTier3EmpPct = Number(activeRates.ssnit_tier3_employee_pct.toString());
+    const ssnitTier3ErPct = Number(activeRates.ssnit_tier3_employer_pct.toString());
+    const ssnitTier3ReliefLimitPct = Number(activeRates.ssnit_tier3_relief_limit_pct.toString());
 
     for (const emp of employees) {
       const comp = emp.compensation;
-      const allowances = Array.isArray(comp?.default_allowances) ? (comp.default_allowances as any[]) : [];
-      const deductions = Array.isArray(comp?.default_deductions) ? (comp.default_deductions as any[]) : [];
+      const compRows = emp.pay_components || [];
+      const allowances: PayComponentLine[] =
+        compRows.length > 0
+          ? compRows
+              .filter((p) => p.type === 'ALLOWANCE')
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                amount: Number(p.amount.toString()),
+                is_taxable: p.is_taxable,
+              }))
+          : Array.isArray(comp?.default_allowances)
+          ? (comp.default_allowances as any[])
+          : [];
+      const deductions: PayComponentLine[] =
+        compRows.length > 0
+          ? compRows
+              .filter((p) => p.type === 'DEDUCTION')
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                amount: Number(p.amount.toString()),
+                is_taxable: p.is_taxable,
+              }))
+          : Array.isArray(comp?.default_deductions)
+          ? (comp.default_deductions as any[])
+          : [];
+
       const figs = this.calculateItemFigures({
         basicSalary: Number(comp?.basic_salary?.toString() || 0),
         allowances,
         deductions,
         ssnitEmpPct,
         ssnitErPct,
+        ssnitTier1Pct,
+        ssnitTier2Pct,
+        ssnitTier3EmpPct,
+        ssnitTier3ErPct,
+        ssnitTier3ReliefLimitPct,
         payeBrackets,
       });
+
+      const paymentSnapshot = {
+        paymentMethod: comp?.payment_method || 'BANK_TRANSFER',
+        bankName: comp?.bank_name || '',
+        bankBranch: comp?.bank_branch || '',
+        accountName: comp?.account_name || '',
+        accountNumberMasked: maskLast4(comp?.account_number),
+        momoNetwork: comp?.momo_network || '',
+        momoNumberMasked: maskLast4(comp?.momo_number),
+      };
 
       await this.prisma.hrPayrollItem.create({
         data: {
@@ -372,8 +650,9 @@ export class HrAdvancedService {
           employee_id: emp.id,
           employee_name: emp.full_name,
           work_email: emp.work_email,
-          allowances_detail: allowances,
-          deductions_detail: deductions,
+          allowances_detail: allowances as any,
+          deductions_detail: deductions as any,
+          payment_snapshot: paymentSnapshot as any,
           ...figs,
         },
       });
@@ -383,6 +662,7 @@ export class HrAdvancedService {
     await this.logAudit(adminUser, 'HR_PAYROLL_GENERATED', null, {
       runId: run.id,
       periodMonth,
+      rateVersionId: rateVersion?.id || null,
       employeeCount: employees.length,
     });
     return { status: 'success', data: fullRun };
@@ -391,7 +671,7 @@ export class HrAdvancedService {
   async updatePayrollItem(itemId: string, body: any, adminUser: any) {
     const item = await this.prisma.hrPayrollItem.findUnique({
       where: { id: itemId },
-      include: { run: true },
+      include: { run: { include: { rate_version: true } } },
     });
     if (!item) throw new NotFoundException('Payroll item not found.');
     if (item.run.status !== 'DRAFT') {
@@ -400,7 +680,7 @@ export class HrAdvancedService {
       );
     }
 
-    const settings = (await this.getPayrollSettings()).data;
+    const settings = item.run.rate_version || (await this.getPayrollSettings()).data;
     const payeBrackets = Array.isArray(settings.paye_brackets)
       ? (settings.paye_brackets as unknown as PayeBracket[])
       : [];
@@ -417,6 +697,11 @@ export class HrAdvancedService {
       deductions,
       ssnitEmpPct: Number(settings.ssnit_employee_pct.toString()),
       ssnitErPct: Number(settings.ssnit_employer_pct.toString()),
+      ssnitTier1Pct: Number(settings.ssnit_tier1_pct.toString()),
+      ssnitTier2Pct: Number(settings.ssnit_tier2_pct.toString()),
+      ssnitTier3EmpPct: Number(settings.ssnit_tier3_employee_pct.toString()),
+      ssnitTier3ErPct: Number(settings.ssnit_tier3_employer_pct.toString()),
+      ssnitTier3ReliefLimitPct: Number(settings.ssnit_tier3_relief_limit_pct.toString()),
       payeBrackets,
     });
 
@@ -622,7 +907,10 @@ export class HrAdvancedService {
   async buildPayslipPdf(itemId: string): Promise<{ filename: string; buffer: Buffer; item: any }> {
     const item = await this.prisma.hrPayrollItem.findUnique({
       where: { id: itemId },
-      include: { run: true, employee: true },
+      include: {
+        run: true,
+        employee: { include: { compensation: true } },
+      },
     });
     if (!item) throw new NotFoundException('Payslip not found.');
 
@@ -632,58 +920,130 @@ export class HrAdvancedService {
     const slate = '#334155';
     const muted = '#64748B';
 
-    pdf.rect(0, 0, 595.28, 96, navy);
+    pdf.rect(0, 0, 595.28, 92, navy);
     const logoBuf = this.getLogoBuffer();
     if (logoBuf) {
-      pdf.box(45, 20, 54, 54, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
-      pdf.jpegImage(logoBuf, 48, 23, 48, 48);
+      pdf.box(45, 18, 54, 54, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
+      pdf.jpegImage(logoBuf, 48, 21, 48, 48);
     }
     const textX = logoBuf ? 112 : 45;
-    pdf.text('DELLICS TRAVELS', textX, 34, { size: 15, bold: true, color: '#FFFFFF' });
-    pdf.text(DELLICS_SHARED.hq.address, textX, 50, { size: 8, color: '#CBD5E1' });
+    pdf.text('DELLICS TRAVELS', textX, 32, { size: 15, bold: true, color: '#FFFFFF' });
+    pdf.text(DELLICS_SHARED.hq.address, textX, 48, { size: 8, color: '#CBD5E1' });
     pdf.text(
       `Postal: ${DELLICS_SHARED.hq.postalAddress} | ${DELLICS_SHARED.phones.primary}`,
       textX,
-      62,
+      60,
       { size: 8, color: '#CBD5E1' },
     );
-    pdf.text('PAYSLIP', 45, 36, { size: 18, bold: true, color: orange, alignRightWidth: 505 });
-    pdf.text(`Period: ${item.run.period_month}`, 45, 56, { size: 10, bold: true, color: '#FFFFFF', alignRightWidth: 505 });
+    pdf.text('PAYSLIP', 45, 34, { size: 18, bold: true, color: orange, alignRightWidth: 505 });
+    pdf.text(`Pay Month: ${item.run.period_month}`, 45, 54, { size: 10, bold: true, color: '#FFFFFF', alignRightWidth: 505 });
 
-    pdf.text('Employee Details', 45, 120, { size: 11, bold: true, color: navy });
-    pdf.text(`Name: ${item.employee_name}`, 45, 138, { size: 10, color: slate });
-    pdf.text(`Email: ${item.work_email}`, 45, 153, { size: 9, color: muted });
-    pdf.text(`Job Title: ${item.employee.job_title}`, 45, 167, { size: 9, color: muted });
-    pdf.text(`Status: ${item.run.status}`, 45, 138, { size: 10, bold: true, color: navy, alignRightWidth: 505 });
+    // Employee Details
+    pdf.text('Employee Details', 45, 114, { size: 10, bold: true, color: navy });
+    pdf.text(`Name: ${item.employee_name}`, 45, 130, { size: 9.5, color: slate });
+    pdf.text(`Staff ID: ${item.employee.employee_code || '—'}`, 45, 144, { size: 9, color: muted });
+    pdf.text(`Job Title: ${item.employee.job_title}`, 45, 158, { size: 9, color: muted });
+    pdf.text(`Department: ${item.employee.department_name || '—'}`, 45, 172, { size: 9, color: muted });
 
-    pdf.line(45, 190, 550, 190, '#E2E8F0', 1);
+    pdf.text(`Status: ${item.run.status}`, 320, 130, { size: 9.5, bold: true, color: navy, alignRightWidth: 230 });
+    pdf.text(`SSNIT No: ${item.employee.ssnit_number || '—'}`, 320, 144, { size: 9, color: muted, alignRightWidth: 230 });
+    pdf.text(`TIN / Ghana Card: ${item.employee.tin_or_ghana_card || '—'}`, 320, 158, { size: 9, color: muted, alignRightWidth: 230 });
+    pdf.text(`Email: ${item.work_email}`, 320, 172, { size: 8.5, color: muted, alignRightWidth: 230 });
+
+    pdf.line(45, 184, 550, 184, '#E2E8F0', 1);
 
     const cur = item.run.currency;
-    const rows: Array<[string, string]> = [
-      ['Basic Salary', `${cur} ${Number(item.basic_salary).toFixed(2)}`],
-      ['Allowances', `${cur} ${Number(item.allowances_total).toFixed(2)}`],
-      ['Gross Pay', `${cur} ${Number(item.gross_pay).toFixed(2)}`],
-      ['SSNIT (Employee)', `- ${cur} ${Number(item.ssnit_employee).toFixed(2)}`],
-      ['PAYE Income Tax', `- ${cur} ${Number(item.paye_tax).toFixed(2)}`],
-      ['Other Deductions', `- ${cur} ${Number(item.deductions_total).toFixed(2)}`],
-      ['SSNIT (Employer Contribution)', `${cur} ${Number(item.ssnit_employer).toFixed(2)}`],
-    ];
+    const allowances = Array.isArray(item.allowances_detail) ? (item.allowances_detail as any[]) : [];
+    const deductions = Array.isArray(item.deductions_detail) ? (item.deductions_detail as any[]) : [];
 
-    let y = 212;
-    for (const [label, val] of rows) {
-      pdf.text(label, 50, y, { size: 10, color: slate });
-      pdf.text(val, 50, y, { size: 10, bold: true, color: slate, alignRightWidth: 495 });
-      y += 22;
+    // Earnings section
+    let y = 204;
+    pdf.text('EARNINGS', 45, y, { size: 9.5, bold: true, color: navy });
+    y += 16;
+    pdf.text('Basic Salary', 50, y, { size: 9.5, color: slate });
+    pdf.text(`${cur} ${Number(item.basic_salary).toFixed(2)}`, 50, y, { size: 9.5, bold: true, color: slate, alignRightWidth: 495 });
+    y += 16;
+
+    for (const a of allowances) {
+      const label = a.name || a.label || 'Allowance';
+      const tag = a.is_taxable === false ? ' (Non-taxable)' : '';
+      pdf.text(`${label}${tag}`, 50, y, { size: 9.5, color: slate });
+      pdf.text(`${cur} ${Number(a.amount || 0).toFixed(2)}`, 50, y, { size: 9.5, color: slate, alignRightWidth: 495 });
+      y += 15;
     }
 
-    pdf.box(45, y + 8, 505, 36, { fillHex: '#F0FDF4', strokeHex: '#16A34A', lineWidth: 1 });
-    pdf.text('NET PAY', 60, y + 30, { size: 12, bold: true, color: '#166534' });
-    pdf.text(`${cur} ${Number(item.net_pay).toFixed(2)}`, 60, y + 30, {
+    pdf.line(45, y - 4, 550, y - 4, '#CBD5E1', 0.7);
+    y += 10;
+    pdf.text('Gross Pay', 50, y, { size: 10, bold: true, color: navy });
+    pdf.text(`${cur} ${Number(item.gross_pay).toFixed(2)}`, 50, y, { size: 10, bold: true, color: navy, alignRightWidth: 495 });
+    y += 22;
+
+    // Deductions section
+    pdf.text('DEDUCTIONS & TAX', 45, y, { size: 9.5, bold: true, color: navy });
+    y += 16;
+    pdf.text('SSNIT (Employee)', 50, y, { size: 9.5, color: slate });
+    pdf.text(`- ${cur} ${Number(item.ssnit_employee).toFixed(2)}`, 50, y, { size: 9.5, color: slate, alignRightWidth: 495 });
+    y += 15;
+
+    if (Number(item.ssnit_tier3_employee || 0) > 0) {
+      pdf.text('Tier 3 / Provident Fund (Employee)', 50, y, { size: 9.5, color: slate });
+      pdf.text(`- ${cur} ${Number(item.ssnit_tier3_employee).toFixed(2)}`, 50, y, { size: 9.5, color: slate, alignRightWidth: 495 });
+      y += 15;
+    }
+
+    pdf.text('PAYE Income Tax', 50, y, { size: 9.5, color: slate });
+    pdf.text(`- ${cur} ${Number(item.paye_tax).toFixed(2)}`, 50, y, { size: 9.5, color: slate, alignRightWidth: 495 });
+    y += 15;
+
+    for (const d of deductions) {
+      const label = d.name || d.label || 'Deduction';
+      pdf.text(label, 50, y, { size: 9.5, color: slate });
+      pdf.text(`- ${cur} ${Number(d.amount || 0).toFixed(2)}`, 50, y, { size: 9.5, color: slate, alignRightWidth: 495 });
+      y += 15;
+    }
+
+    y += 4;
+    pdf.text('Taxable Income', 50, y, { size: 9.5, color: muted });
+    pdf.text(`${cur} ${Number(item.taxable_income || 0).toFixed(2)}`, 50, y, { size: 9.5, bold: true, color: muted, alignRightWidth: 495 });
+    y += 14;
+
+    // NET PAY box
+    pdf.box(45, y, 505, 34, { fillHex: '#F0FDF4', strokeHex: '#16A34A', lineWidth: 1 });
+    pdf.text('NET PAY', 60, y + 21, { size: 12, bold: true, color: '#166534' });
+    pdf.text(`${cur} ${Number(item.net_pay).toFixed(2)}`, 60, y + 21, {
       size: 13,
       bold: true,
       color: '#166534',
       alignRightWidth: 475,
     });
+    y += 48;
+
+    // Employer SSNIT (Information)
+    pdf.box(45, y, 505, 44, { fillHex: '#F8FAFC', strokeHex: '#E2E8F0', lineWidth: 0.7 });
+    pdf.text('EMPLOYER CONTRIBUTIONS (FOR INFORMATION)', 55, y + 15, { size: 8, bold: true, color: muted });
+    const erText = `Employer SSNIT Total: ${cur} ${Number(item.ssnit_employer).toFixed(2)}   |   Tier 1: ${cur} ${Number(item.ssnit_tier1 || 0).toFixed(2)}   |   Tier 2: ${cur} ${Number(item.ssnit_tier2 || 0).toFixed(2)}${
+      Number(item.ssnit_tier3_employer || 0) > 0 ? `   |   Tier 3: ${cur} ${Number(item.ssnit_tier3_employer).toFixed(2)}` : ''
+    }`;
+    pdf.text(erText, 55, y + 31, { size: 8.5, color: slate });
+    y += 56;
+
+    // Payment Details (masked)
+    const snap = (item.payment_snapshot && typeof item.payment_snapshot === 'object' ? item.payment_snapshot : {}) as any;
+    const comp = item.employee.compensation;
+    const method = snap.paymentMethod || comp?.payment_method || 'BANK_TRANSFER';
+    pdf.box(45, y, 505, 46, { fillHex: '#F8FAFC', strokeHex: '#E2E8F0', lineWidth: 0.7 });
+    pdf.text('PAYMENT DETAILS', 55, y + 15, { size: 8, bold: true, color: muted });
+    if (method === 'MOMO') {
+      const netw = snap.momoNetwork || comp?.momo_network || 'MoMo';
+      const num = snap.momoNumberMasked || maskLast4(comp?.momo_number) || '—';
+      pdf.text(`Mobile Money: ${netw}   |   Number: ${num}`, 55, y + 31, { size: 9, color: slate });
+    } else {
+      const bName = snap.bankName || comp?.bank_name || '—';
+      const bBranch = snap.bankBranch || comp?.bank_branch || '—';
+      const accName = snap.accountName || comp?.account_name || item.employee_name;
+      const accNum = snap.accountNumberMasked || maskLast4(comp?.account_number) || '—';
+      pdf.text(`Bank: ${bName} (${bBranch})   |   Account: ${accName} — ${accNum}`, 55, y + 31, { size: 9, color: slate });
+    }
 
     return {
       filename: `Payslip-${item.run.period_month}-${item.employee_name.replace(/[^a-z0-9]+/gi, '-')}.pdf`,
@@ -780,6 +1140,50 @@ export class HrAdvancedService {
     });
     await this.logAudit(adminUser, 'HR_REVIEW_CYCLE_CREATED', null, { cycleId: created.id, title: created.title });
     return { status: 'success', data: created };
+  }
+
+  async updateReviewCycle(cycleId: string, body: any, adminUser: any) {
+    const existing = await this.prisma.hrReviewCycle.findUnique({ where: { id: cycleId } });
+    if (!existing) throw new NotFoundException('Review cycle not found.');
+    const updated = await this.prisma.hrReviewCycle.update({
+      where: { id: cycleId },
+      data: {
+        ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+        ...(body.startDate ? { start_date: new Date(`${body.startDate.slice(0, 10)}T00:00:00.000Z`) } : {}),
+        ...(body.endDate ? { end_date: new Date(`${body.endDate.slice(0, 10)}T00:00:00.000Z`) } : {}),
+        ...(body.status ? { status: body.status } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_REVIEW_CYCLE_UPDATED', null, { cycleId, title: updated.title });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteReviewCycle(cycleId: string, adminUser: any) {
+    const existing = await this.prisma.hrReviewCycle.findUnique({
+      where: { id: cycleId },
+      include: { _count: { select: { reviews: true } } },
+    });
+    if (!existing) throw new NotFoundException('Review cycle not found.');
+    if (existing._count.reviews > 0) {
+      throw new BadRequestException('Cannot delete a review cycle that already has employee reviews. Close it instead.');
+    }
+    await this.prisma.hrReviewCycle.delete({ where: { id: cycleId } });
+    await this.logAudit(adminUser, 'HR_REVIEW_CYCLE_DELETED', null, { cycleId, title: existing.title });
+    return { status: 'success', message: 'Review cycle deleted.' };
+  }
+
+  async updateReviewGoals(reviewId: string, body: { goals: any[] }, adminUser: any) {
+    const review = await this.prisma.hrPerformanceReview.findUnique({
+      where: { id: reviewId },
+      include: { employee: true },
+    });
+    if (!review) throw new NotFoundException('Review not found.');
+    const updated = await this.prisma.hrPerformanceReview.update({
+      where: { id: reviewId },
+      data: { goals: Array.isArray(body.goals) ? body.goals : [] },
+    });
+    await this.logAudit(adminUser, 'HR_REVIEW_GOALS_UPDATED', review.employee.work_email, { reviewId });
+    return { status: 'success', data: updated };
   }
 
   async assignReviewGoals(cycleId: string, body: { employeeId: string; goals: any[] }, adminUser: any) {

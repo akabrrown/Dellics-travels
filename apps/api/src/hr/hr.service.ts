@@ -365,6 +365,8 @@ export class HrService {
         emergency_contact_relation: body.emergencyContactRelation?.trim() || null,
         documents: Array.isArray(body.documents) ? body.documents : [],
         notes: body.notes?.trim() || null,
+        ssnit_number: body.ssnitNumber?.trim() || null,
+        tin_or_ghana_card: body.tinOrGhanaCard?.trim() || null,
       },
     });
 
@@ -418,6 +420,9 @@ export class HrService {
             : existing.emergency_contact_relation,
         documents: Array.isArray(body.documents) ? body.documents : existing.documents,
         notes: body.notes !== undefined ? body.notes?.trim() || null : existing.notes,
+        ssnit_number: body.ssnitNumber !== undefined ? body.ssnitNumber?.trim() || null : existing.ssnit_number,
+        tin_or_ghana_card:
+          body.tinOrGhanaCard !== undefined ? body.tinOrGhanaCard?.trim() || null : existing.tin_or_ghana_card,
       },
     });
 
@@ -996,6 +1001,202 @@ export class HrService {
   async deleteHoliday(id: string, adminUser: any) {
     await this.prisma.hrPublicHoliday.delete({ where: { id } });
     await this.logAudit(adminUser, 'HR_HOLIDAY_DELETED', null, { holidayId: id });
+    return { status: 'success' };
+  }
+
+  async updateHoliday(id: string, body: { name?: string; holidayDate?: string }, adminUser: any) {
+    const existing = await this.prisma.hrPublicHoliday.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Holiday not found.');
+    const updated = await this.prisma.hrPublicHoliday.update({
+      where: { id },
+      data: {
+        ...(body.name?.trim() ? { name: body.name.trim() } : {}),
+        ...(body.holidayDate ? { holiday_date: new Date(`${body.holidayDate.slice(0, 10)}T00:00:00.000Z`) } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_HOLIDAY_UPDATED', null, { holidayId: id, name: updated.name });
+    return { status: 'success', data: updated };
+  }
+
+  async updateDepartment(id: string, body: { name?: string; description?: string }, adminUser: any) {
+    const existing = await this.prisma.hrDepartment.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Department not found.');
+    const updated = await this.prisma.hrDepartment.update({
+      where: { id },
+      data: {
+        ...(body.name?.trim() ? { name: body.name.trim() } : {}),
+        ...(body.description !== undefined ? { description: body.description?.trim() || null } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_DEPARTMENT_UPDATED', null, { departmentId: id, name: updated.name });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteDepartment(id: string, adminUser: any) {
+    const existing = await this.prisma.hrDepartment.findUnique({
+      where: { id },
+      include: { _count: { select: { employees: true } } },
+    });
+    if (!existing) throw new NotFoundException('Department not found.');
+    if (existing._count.employees > 0) {
+      throw new BadRequestException(`Cannot delete department with ${existing._count.employees} assigned employee(s).`);
+    }
+    await this.prisma.hrDepartment.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_DEPARTMENT_DELETED', null, { departmentId: id, name: existing.name });
+    return { status: 'success' };
+  }
+
+  async updateJobTitle(id: string, body: { title?: string; departmentId?: string }, adminUser: any) {
+    const existing = await this.prisma.hrJobTitle.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Job title not found.');
+    const updated = await this.prisma.hrJobTitle.update({
+      where: { id },
+      data: {
+        ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+        ...(body.departmentId !== undefined ? { department_id: body.departmentId || null } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_JOB_TITLE_UPDATED', null, { jobTitleId: id, title: updated.title });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteJobTitle(id: string, adminUser: any) {
+    const existing = await this.prisma.hrJobTitle.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Job title not found.');
+    await this.prisma.hrJobTitle.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_JOB_TITLE_DELETED', null, { jobTitleId: id, title: existing.title });
+    return { status: 'success' };
+  }
+
+  async deleteLeaveType(id: string, adminUser: any) {
+    const existing = await this.prisma.hrLeaveType.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Leave type not found.');
+    const reqCount = await this.prisma.hrLeaveRequest.count({ where: { leave_type_id: id } });
+    if (reqCount > 0) {
+      throw new BadRequestException('Cannot delete a leave type that has leave requests.');
+    }
+    await this.prisma.hrLeaveType.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_LEAVE_TYPE_DELETED', null, { leaveTypeId: id, name: existing.name });
+    return { status: 'success' };
+  }
+
+  async updatePolicy(id: string, body: any, adminUser: any) {
+    const existing = await this.prisma.hrPolicy.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Policy not found.');
+    const updated = await this.prisma.hrPolicy.update({
+      where: { id },
+      data: {
+        ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+        ...(body.version?.trim() ? { version: body.version.trim() } : {}),
+        ...(body.effectiveDate ? { effective_date: new Date(`${body.effectiveDate.slice(0, 10)}T00:00:00.000Z`) } : {}),
+        ...(body.description !== undefined ? { description: body.description?.trim() || null } : {}),
+        ...(body.requiresAck !== undefined ? { requires_ack: Boolean(body.requiresAck) } : {}),
+        ...(body.fileUrl !== undefined ? { file_url: body.fileUrl } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_POLICY_UPDATED', null, { policyId: id, title: updated.title });
+    return { status: 'success', data: updated };
+  }
+
+  async updateJobOpening(id: string, body: any, adminUser: any) {
+    const existing = await this.prisma.hrJobOpening.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Job opening not found.');
+    const updated = await this.prisma.hrJobOpening.update({
+      where: { id },
+      data: {
+        ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+        ...(body.departmentName !== undefined ? { department_name: body.departmentName?.trim() || null } : {}),
+        ...(body.location !== undefined ? { location: body.location?.trim() || null } : {}),
+        ...(body.employmentType ? { employment_type: body.employmentType } : {}),
+        ...(body.description !== undefined ? { description: body.description?.trim() || null } : {}),
+        ...(body.status ? { status: body.status } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_JOB_UPDATED', null, { jobId: id, title: updated.title });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteJobOpening(id: string, adminUser: any) {
+    const existing = await this.prisma.hrJobOpening.findUnique({
+      where: { id },
+      include: { _count: { select: { applicants: true } } },
+    });
+    if (!existing) throw new NotFoundException('Job opening not found.');
+    if (existing._count.applicants > 0) {
+      const closed = await this.prisma.hrJobOpening.update({ where: { id }, data: { status: 'CLOSED' } });
+      await this.logAudit(adminUser, 'HR_JOB_CLOSED', null, { jobId: id, title: existing.title });
+      return { status: 'success', data: closed, archived: true };
+    }
+    await this.prisma.hrJobOpening.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_JOB_DELETED', null, { jobId: id, title: existing.title });
+    return { status: 'success' };
+  }
+
+  async updateApplicant(id: string, body: any, adminUser: any) {
+    const existing = await this.prisma.hrJobApplicant.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Applicant not found.');
+    const updated = await this.prisma.hrJobApplicant.update({
+      where: { id },
+      data: {
+        ...(body.fullName?.trim() ? { full_name: body.fullName.trim() } : {}),
+        ...(body.email?.trim() ? { email: body.email.trim().toLowerCase() } : {}),
+        ...(body.phone !== undefined ? { phone: body.phone?.trim() || null } : {}),
+        ...(body.interviewNotes !== undefined ? { interview_notes: body.interviewNotes?.trim() || null } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_APPLICANT_UPDATED', updated.email, { applicantId: id });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteApplicant(id: string, adminUser: any) {
+    const existing = await this.prisma.hrJobApplicant.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Applicant not found.');
+    if (existing.hired_employee_id) {
+      throw new BadRequestException('Cannot delete a hired applicant linked to an employee profile.');
+    }
+    await this.prisma.hrJobApplicant.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_APPLICANT_DELETED', existing.email, { applicantId: id });
+    return { status: 'success' };
+  }
+
+  async addChecklistTask(checklistId: string, body: { title: string; ownerName?: string; dueDate?: string }, adminUser: any) {
+    if (!body.title?.trim()) throw new BadRequestException('Task title is required.');
+    const created = await this.prisma.hrChecklistTask.create({
+      data: {
+        checklist_id: checklistId,
+        title: body.title.trim(),
+        owner_name: body.ownerName?.trim() || null,
+        due_date: body.dueDate ? new Date(`${body.dueDate.slice(0, 10)}T00:00:00.000Z`) : null,
+      },
+    });
+    await this.logAudit(adminUser, 'HR_CHECKLIST_TASK_ADDED', null, { checklistId, taskId: created.id });
+    return { status: 'success', data: created };
+  }
+
+  async deleteChecklistTask(taskId: string, adminUser: any) {
+    const existing = await this.prisma.hrChecklistTask.findUnique({ where: { id: taskId } });
+    if (!existing) throw new NotFoundException('Checklist task not found.');
+    await this.prisma.hrChecklistTask.delete({ where: { id: taskId } });
+    await this.logAudit(adminUser, 'HR_CHECKLIST_TASK_DELETED', null, { taskId });
+    return { status: 'success' };
+  }
+
+  async deleteChecklist(id: string, adminUser: any) {
+    const existing = await this.prisma.hrChecklist.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Checklist not found.');
+    await this.prisma.$transaction([
+      this.prisma.hrChecklistTask.deleteMany({ where: { checklist_id: id } }),
+      this.prisma.hrChecklist.delete({ where: { id } }),
+    ]);
+    await this.logAudit(adminUser, 'HR_CHECKLIST_DELETED', null, { checklistId: id });
+    return { status: 'success' };
+  }
+
+  async deleteDocumentRequest(id: string, adminUser: any) {
+    const existing = await this.prisma.hrDocumentRequest.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Document request not found.');
+    await this.prisma.hrDocumentRequest.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_DOC_REQUEST_DELETED', null, { docRequestId: id });
     return { status: 'success' };
   }
 }

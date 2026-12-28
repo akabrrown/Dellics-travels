@@ -151,6 +151,20 @@ export class HrController {
     return this.hrService.createChecklist(body, req.user);
   }
 
+  @Post('operations/checklists/:checklistId/tasks')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.operations.manage')
+  async addChecklistTask(@Param('checklistId') checklistId: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.addChecklistTask(checklistId, body, req.user);
+  }
+
+  @Delete('operations/checklists/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.operations.manage')
+  async deleteChecklist(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteChecklist(id, req.user);
+  }
+
   @Patch('operations/tasks/:taskId')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.operations.manage')
@@ -160,6 +174,13 @@ export class HrController {
     @Req() req: any,
   ) {
     return this.hrService.toggleChecklistTask(taskId, Boolean(body.isCompleted), req.user);
+  }
+
+  @Delete('operations/tasks/:taskId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.operations.manage')
+  async deleteChecklistTask(@Param('taskId') taskId: string, @Req() req: any) {
+    return this.hrService.deleteChecklistTask(taskId, req.user);
   }
 
   @Post('operations/doc-requests')
@@ -174,6 +195,13 @@ export class HrController {
   @RequirePermissions('hr.operations.manage')
   async updateDocumentRequest(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     return this.hrService.updateDocumentRequest(id, body, req.user);
+  }
+
+  @Delete('operations/doc-requests/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.operations.manage')
+  async deleteDocumentRequest(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteDocumentRequest(id, req.user);
   }
 
   // ==========================================
@@ -191,6 +219,13 @@ export class HrController {
   @RequirePermissions('hr.policies.manage')
   async createPolicy(@Body() body: any, @Req() req: any) {
     return this.hrService.createPolicy(body, req.user);
+  }
+
+  @Patch('policies/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.policies.manage')
+  async updatePolicy(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updatePolicy(id, body, req.user);
   }
 
   @Post('policies/:id/archive')
@@ -262,6 +297,34 @@ export class HrController {
     return this.hrService.updateApplicantStage(id, body, req.user);
   }
 
+  @Patch('hiring/jobs/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.hiring.manage')
+  async updateJobOpening(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateJobOpening(id, body, req.user);
+  }
+
+  @Delete('hiring/jobs/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.hiring.manage')
+  async deleteJobOpening(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteJobOpening(id, req.user);
+  }
+
+  @Patch('hiring/applicants/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.hiring.manage')
+  async updateApplicant(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateApplicant(id, body, req.user);
+  }
+
+  @Delete('hiring/applicants/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.hiring.manage')
+  async deleteApplicant(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteApplicant(id, req.user);
+  }
+
   // ==========================================
   // WORKSPACE SETTINGS (HR)
   // ==========================================
@@ -286,11 +349,39 @@ export class HrController {
     return this.hrService.createDepartment(body, req.user);
   }
 
+  @Patch('settings/departments/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async updateDepartment(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateDepartment(id, body, req.user);
+  }
+
+  @Delete('settings/departments/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async deleteDepartment(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteDepartment(id, req.user);
+  }
+
   @Post('settings/job-titles')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.settings.manage')
   async createJobTitle(@Body() body: any, @Req() req: any) {
     return this.hrService.createJobTitle(body, req.user);
+  }
+
+  @Patch('settings/job-titles/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async updateJobTitle(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateJobTitle(id, body, req.user);
+  }
+
+  @Delete('settings/job-titles/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async deleteJobTitle(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteJobTitle(id, req.user);
   }
 
   @Post('settings/leave-types')
@@ -300,11 +391,25 @@ export class HrController {
     return this.hrService.upsertLeaveType(body, req.user);
   }
 
+  @Delete('settings/leave-types/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async deleteLeaveType(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteLeaveType(id, req.user);
+  }
+
   @Post('settings/holidays')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.settings.manage')
   async createHoliday(@Body() body: any, @Req() req: any) {
     return this.hrService.createHoliday(body, req.user);
+  }
+
+  @Patch('settings/holidays/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async updateHoliday(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateHoliday(id, body, req.user);
   }
 
   @Delete('settings/holidays/:id')
@@ -343,6 +448,27 @@ export class HrController {
   @RequirePermissions('hr.payroll.manage')
   async upsertCompensation(@Param('employeeId') employeeId: string, @Body() body: any, @Req() req: any) {
     return this.hrAdvanced.upsertCompensation(employeeId, body, req.user);
+  }
+
+  @Post('payroll/compensations/:employeeId/components')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async createPayComponent(@Param('employeeId') employeeId: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.createPayComponent(employeeId, body, req.user);
+  }
+
+  @Patch('payroll/components/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async updatePayComponent(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updatePayComponent(id, body, req.user);
+  }
+
+  @Delete('payroll/components/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async deletePayComponent(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.deletePayComponent(id, req.user);
   }
 
   @Get('payroll/runs')
@@ -428,11 +554,32 @@ export class HrController {
     return this.hrAdvanced.createReviewCycle(body, req.user);
   }
 
+  @Patch('performance/cycles/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async updateReviewCycle(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updateReviewCycle(id, body, req.user);
+  }
+
+  @Delete('performance/cycles/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async deleteReviewCycle(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.deleteReviewCycle(id, req.user);
+  }
+
   @Post('performance/cycles/:id/reviews')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.performance.manage')
   async assignReviewGoals(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     return this.hrAdvanced.assignReviewGoals(id, body, req.user);
+  }
+
+  @Patch('performance/reviews/:id/goals')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.performance.manage')
+  async updateReviewGoals(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAdvanced.updateReviewGoals(id, body, req.user);
   }
 
   @Patch('performance/reviews/:id/manager')
