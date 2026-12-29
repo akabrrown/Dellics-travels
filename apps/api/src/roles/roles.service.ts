@@ -69,6 +69,9 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'team.view': true,
       'invoices.view': true,
       'partners.view': true,
+      'crm.enquiries.view': true,
+      'crm.enquiries.manage': true,
+      'sales.view': true,
     },
   },
   {
@@ -93,6 +96,10 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'invoices.record_payment': true,
       'invoices.email': true,
       'partners.view': true,
+      'crm.enquiries.view': true,
+      'crm.enquiries.manage': true,
+      'sales.view': true,
+      'sales.manage_costs': true,
     },
   },
   {
@@ -110,6 +117,8 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'support.reply': true,
       'reviews.manage': true,
       'refunds.view': true,
+      'crm.enquiries.view': true,
+      'crm.enquiries.manage': true,
     },
   },
   {
@@ -134,6 +143,11 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'invoices.void': true,
       'invoices.delete_draft': true,
       'partners.view': true,
+      'sales.view': true,
+      'sales.view_profit': true,
+      'sales.manage_costs': true,
+      'expenses.view': true,
+      'expenses.manage': true,
     },
   },
   {

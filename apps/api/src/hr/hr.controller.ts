@@ -384,6 +384,27 @@ export class HrController {
     return this.hrService.deleteJobTitle(id, req.user);
   }
 
+  @Post('settings/job-grades')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async createJobGrade(@Body() body: any, @Req() req: any) {
+    return this.hrService.createJobGrade(body, req.user);
+  }
+
+  @Patch('settings/job-grades/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async updateJobGrade(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrService.updateJobGrade(id, body, req.user);
+  }
+
+  @Delete('settings/job-grades/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.settings.manage')
+  async deleteJobGrade(@Param('id') id: string, @Req() req: any) {
+    return this.hrService.deleteJobGrade(id, req.user);
+  }
+
   @Post('settings/leave-types')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.settings.manage')

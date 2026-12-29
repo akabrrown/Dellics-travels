@@ -46,8 +46,15 @@ export class InquiriesService {
 
     // Auto-create LeadPipeline and CustomerInteraction in Dellics Travels CRM
     try {
-      const user = await this.prisma.user.findUnique({
-        where: { email: dto.email.trim().toLowerCase() },
+      const emailNorm = dto.email.trim().toLowerCase();
+      const phoneNorm = dto.phone?.trim() || null;
+      const user = await this.prisma.user.findFirst({
+        where: {
+          OR: [
+            { email: emailNorm },
+            ...(phoneNorm ? [{ phone: phoneNorm }] : []),
+          ],
+        },
       });
 
       let source: any = 'TOUR_INQUIRY';
@@ -85,14 +92,31 @@ export class InquiriesService {
       else if (destLower.includes('esim') || msgLower.includes('airalo'))
         source = 'ESIM_ORDER';
 
-      await this.prisma.leadPipeline.create({
+      const createdLead = await this.prisma.leadPipeline.create({
         data: {
           user_id: user?.id || null,
           inquiry_id: record.id,
           stage: 'NEW',
           source,
+          source_channel: 'WEBSITE',
+          business: 'TRAVELS',
+          contact_name: dto.name,
+          contact_email: emailNorm,
+          contact_phone: phoneNorm,
+          destination: dto.destination || null,
+          travel_dates: dto.travelDate || null,
           notes: `Auto-created from inquiry: ${dto.message.slice(0, 300)}`,
           currency: 'GHS',
+        },
+      });
+
+      await this.prisma.leadStageHistory.create({
+        data: {
+          lead_id: createdLead.id,
+          from_stage: null,
+          to_stage: 'NEW',
+          moved_by: 'Website',
+          note: 'Auto-created from Travels website form',
         },
       });
 

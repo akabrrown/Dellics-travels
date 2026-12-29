@@ -61,6 +61,48 @@ export class ConsultationsService {
 
     this.logger.log(`Created consultation request reference=${reference} email=${dto.email}`);
 
+    // Auto-create LeadPipeline entry in Enquiry Pipeline (Consult) without duplicating customer
+    try {
+      const emailNorm = dto.email.trim().toLowerCase();
+      const phoneNorm = dto.phone?.trim() || null;
+      const existingUser = await this.prisma.user.findFirst({
+        where: {
+          OR: [
+            { email: emailNorm },
+            ...(phoneNorm ? [{ phone: phoneNorm }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+      const lead = await this.prisma.leadPipeline.create({
+        data: {
+          user_id: existingUser?.id || null,
+          stage: 'NEW',
+          source: 'DIRECT_SIGNUP',
+          source_channel: 'WEBSITE_CONSULT',
+          business: 'CONSULT',
+          contact_name: `${dto.firstName} ${dto.lastName}`.trim(),
+          contact_email: emailNorm,
+          contact_phone: phoneNorm,
+          interest: 'study_abroad',
+          destination: dto.preferredDestination,
+          notes: `Consultation ${reference}: ${dto.desiredProgram}`,
+          currency: 'GHS',
+        },
+      });
+      await this.prisma.leadStageHistory.create({
+        data: {
+          lead_id: lead.id,
+          from_stage: null,
+          to_stage: 'NEW',
+          moved_by: 'Website',
+          note: `Auto-created from Consult form (${reference})`,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(`Consult LeadPipeline auto-create failed: ${err}`);
+    }
+
     return {
       success: true,
       reference: created.reference,

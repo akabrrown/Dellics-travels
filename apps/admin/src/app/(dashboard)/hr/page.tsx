@@ -30,6 +30,7 @@ import {
   AdminTileMenu,
   AdminTileBackHeader,
 } from "@/components/AdminTileMenu";
+import { StepWizardModal, FormLabel } from "@/components/CrmFormModals";
 import {
   PrivateAttachmentsField,
   PrivateAttachmentMeta,
@@ -184,7 +185,29 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
   const [leaveTypePaid, setLeaveTypePaid] = useState(true);
   const [holidayName, setHolidayName] = useState("");
   const [holidayDate, setHolidayDate] = useState("");
+  const [gradeName, setGradeName] = useState("");
+  const [gradeMin, setGradeMin] = useState("");
+  const [gradeMax, setGradeMax] = useState("");
+  const [editingGradeId, setEditingGradeId] = useState<string | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
+
+  // 4-step Employee Wizard state
+  const [empStep, setEmpStep] = useState(0);
+  const [empFirstName, setEmpFirstName] = useState("");
+  const [empLastName, setEmpLastName] = useState("");
+  const [empDob, setEmpDob] = useState("");
+  const [empGender, setEmpGender] = useState("");
+  const [empMarital, setEmpMarital] = useState("");
+  const [empGradeId, setEmpGradeId] = useState("");
+  const [empManagerId, setEmpManagerId] = useState("");
+  const [empSalary, setEmpSalary] = useState("");
+  const [empPayMethod, setEmpPayMethod] = useState<"BANK_TRANSFER" | "MOMO">("BANK_TRANSFER");
+  const [empBankName, setEmpBankName] = useState("");
+  const [empBankBranch, setEmpBankBranch] = useState("");
+  const [empAcctName, setEmpAcctName] = useState("");
+  const [empAcctNo, setEmpAcctNo] = useState("");
+  const [empMomoNet, setEmpMomoNet] = useState("MTN MoMo");
+  const [empMomoNo, setEmpMomoNo] = useState("");
 
   const notify = (type: "success" | "error", text: string) => setToast({ type, text });
 
@@ -275,21 +298,39 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
     }
   };
 
-  const handleSaveEmployee = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveEmployee = async () => {
     try {
+      const combinedName =
+        empFirstName.trim() || empLastName.trim()
+          ? `${empFirstName.trim()} ${empLastName.trim()}`.trim()
+          : empName.trim();
       const payload = {
-        fullName: empName,
+        fullName: combinedName,
+        firstName: empFirstName.trim() || undefined,
+        lastName: empLastName.trim() || undefined,
+        dateOfBirth: empDob || undefined,
+        gender: empGender || undefined,
+        maritalStatus: empMarital || undefined,
         workEmail: empEmail,
         phone: empPhone,
         jobTitle: empTitle,
         departmentId: empDeptId || undefined,
+        jobGradeId: empGradeId || undefined,
+        managerId: empManagerId || undefined,
         employmentType: empType,
         startDate: empStart || undefined,
         emergencyContactName: empEmergName,
         emergencyContactPhone: empEmergPhone,
         ssnitNumber: empSsnitNo,
         tinOrGhanaCard: empTinNo,
+        basicSalary: empSalary ? Number(empSalary) : undefined,
+        paymentMethod: empPayMethod,
+        bankName: empBankName,
+        bankBranch: empBankBranch,
+        accountName: empAcctName,
+        accountNumber: empAcctNo,
+        momoNetwork: empMomoNet,
+        momoNumber: empMomoNo,
         documents: empDocs,
       };
       if (editingEmpId) {
@@ -301,7 +342,10 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
       }
       setEmpModalOpen(false);
       setEditingEmpId(null);
+      setEmpStep(0);
       setEmpName("");
+      setEmpFirstName("");
+      setEmpLastName("");
       setEmpEmail("");
       setEmpPhone("");
       setEmpTitle("");
@@ -1503,6 +1547,93 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
                       )}
                     </div>
                   </div>
+
+                  {/* Job Grades (Optional Salary Ranges) */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-3 lg:col-span-3">
+                    <h3 className="font-bold text-sm">Job Grades (Optional Salary Pre-fill)</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!gradeName.trim()) return;
+                        try {
+                          if (editingGradeId) {
+                            await adminApi.patch(`/hr/settings/job-grades/${editingGradeId}`, {
+                              name: gradeName.trim(),
+                              minSalary: Number(gradeMin) || 0,
+                              maxSalary: Number(gradeMax) || 0,
+                            });
+                            notify("success", "Job grade updated.");
+                          } else {
+                            await adminApi.post("/hr/settings/job-grades", {
+                              name: gradeName.trim(),
+                              minSalary: Number(gradeMin) || 0,
+                              maxSalary: Number(gradeMax) || 0,
+                            });
+                            notify("success", "Job grade added.");
+                          }
+                          setEditingGradeId(null);
+                          setGradeName("");
+                          setGradeMin("");
+                          setGradeMax("");
+                          await loadTab();
+                        } catch (err: any) {
+                          notify("error", err?.message || "Failed to save job grade.");
+                        }
+                      }}
+                      className="flex flex-wrap gap-2"
+                    >
+                      <input value={gradeName} onChange={(e) => setGradeName(e.target.value)} placeholder="Grade Name (e.g. Grade B - Officer)" className="flex-1 min-w-[180px] px-3 py-2 border border-slate-200 rounded-xl" />
+                      <input type="number" step="0.01" value={gradeMin} onChange={(e) => setGradeMin(e.target.value)} placeholder="Min Salary (GHS)" className="w-36 px-3 py-2 border border-slate-200 rounded-xl" />
+                      <input type="number" step="0.01" value={gradeMax} onChange={(e) => setGradeMax(e.target.value)} placeholder="Max Salary (GHS)" className="w-36 px-3 py-2 border border-slate-200 rounded-xl" />
+                      <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
+                        {editingGradeId ? "Update" : "Add Grade"}
+                      </button>
+                      {editingGradeId && (
+                        <button type="button" onClick={() => { setEditingGradeId(null); setGradeName(""); setGradeMin(""); setGradeMax(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
+                          Cancel
+                        </button>
+                      )}
+                    </form>
+                    <div className="flex flex-wrap gap-2">
+                      {(hrSettings.jobGrades || []).length === 0 ? (
+                        <span className="text-slate-400">No job grades added yet.</span>
+                      ) : (
+                        (hrSettings.jobGrades || []).map((g: any) => (
+                          <div key={g.id} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 font-semibold">
+                            <span>{g.name} ({g.currency} {Number(g.min_salary).toFixed(0)}–{Number(g.max_salary).toFixed(0)})</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingGradeId(g.id);
+                                setGradeName(g.name);
+                                setGradeMin(String(g.min_salary));
+                                setGradeMax(String(g.max_salary));
+                              }}
+                              className="text-indigo-700 font-bold cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm(`Are you sure you want to delete job grade "${g.name}"?`)) return;
+                                try {
+                                  await adminApi.delete(`/hr/settings/job-grades/${g.id}`);
+                                  notify("success", "Job grade deleted.");
+                                  await loadTab();
+                                } catch (err: any) {
+                                  notify("error", err?.message || "Failed to delete job grade.");
+                                }
+                              }}
+                              className="text-rose-500 cursor-pointer"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </>
@@ -1511,43 +1642,169 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
       </div>
       )}
 
-      {/* Add / Edit Employee Modal */}
-      {empModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveEmployee} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-              <h3 className="font-bold text-sm">{editingEmpId ? "Edit Employee Profile" : "Add Employee Profile"}</h3>
-              <button type="button" onClick={() => setEmpModalOpen(false)}><X className="size-4" /></button>
+      {/* 4-Step Add / Edit Employee Wizard */}
+      <StepWizardModal
+        open={empModalOpen}
+        title={editingEmpId ? "Edit Employee Profile" : "Add Employee Profile"}
+        description="Complete personal, employment, statutory & payout details."
+        steps={[
+          { id: "personal", label: "Personal" },
+          { id: "employment", label: "Employment" },
+          { id: "statutory", label: "Statutory & Payout" },
+          { id: "review", label: "Review" },
+        ]}
+        currentStep={empStep}
+        onStepChange={setEmpStep}
+        onClose={() => {
+          setEmpModalOpen(false);
+          setEmpStep(0);
+        }}
+        canContinue={
+          empStep === 0
+            ? Boolean((empFirstName.trim() || empName.trim()) && empEmail.trim())
+            : empStep === 1
+            ? Boolean(empTitle.trim())
+            : true
+        }
+        onSubmit={handleSaveEmployee}
+        submitLabel={editingEmpId ? "Save Changes" : "Create Employee"}
+      >
+        {empStep === 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><FormLabel label="First Name" required /><input value={empFirstName} onChange={(e) => setEmpFirstName(e.target.value)} placeholder="e.g. Ama" className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            <div><FormLabel label="Last Name" /><input value={empLastName} onChange={(e) => setEmpLastName(e.target.value)} placeholder="e.g. Mensah" className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            <div><FormLabel label="Work Email" required /><input type="email" disabled={Boolean(editingEmpId)} value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} placeholder="name@dellicstravels.com" className="w-full px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-50" /></div>
+            <div><FormLabel label="Phone" /><input value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} placeholder="+233..." className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            <div><FormLabel label="Date of Birth" /><input type="date" value={empDob} onChange={(e) => setEmpDob(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            <div>
+              <FormLabel label="Gender" />
+              <select value={empGender} onChange={(e) => setEmpGender(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="">Select...</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input value={empName} onChange={(e) => setEmpName(e.target.value)} placeholder="Full Name *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input type="email" disabled={Boolean(editingEmpId)} value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} placeholder="Work Email *" required className="px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-50" />
-              <input value={empTitle} onChange={(e) => setEmpTitle(e.target.value)} placeholder="Job Title *" required className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} placeholder="Phone" className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <select value={empDeptId} onChange={(e) => setEmpDeptId(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+            <div>
+              <FormLabel label="Marital Status" />
+              <select value={empMarital} onChange={(e) => setEmpMarital(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="">Select...</option>
+                <option value="Single">Single</option>
+                <option value="Married">Married</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {empStep === 1 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <FormLabel label="Department" />
+              <select value={empDeptId} onChange={(e) => setEmpDeptId(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 <option value="">Department...</option>
                 {(hrSettings?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
-              <select value={empType} onChange={(e) => setEmpType(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white">
+            </div>
+            <div>
+              <FormLabel label="Job Title" required />
+              <input value={empTitle} onChange={(e) => setEmpTitle(e.target.value)} list="hr-job-titles-list" placeholder="e.g. Travel Consultant" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              <datalist id="hr-job-titles-list">
+                {(hrSettings?.jobTitles || [])
+                  .filter((jt: any) => !empDeptId || !jt.department_id || jt.department_id === empDeptId)
+                  .map((jt: any) => <option key={jt.id} value={jt.title} />)}
+              </datalist>
+            </div>
+            <div>
+              <FormLabel label="Job Grade (Optional)" />
+              <select
+                value={empGradeId}
+                onChange={(e) => {
+                  const gid = e.target.value;
+                  setEmpGradeId(gid);
+                  const g = (hrSettings?.jobGrades || []).find((x: any) => x.id === gid);
+                  if (g && Number(g.min_salary) > 0 && !empSalary) {
+                    setEmpSalary(String(g.min_salary));
+                  }
+                }}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="">None</option>
+                {(hrSettings?.jobGrades || []).map((g: any) => (
+                  <option key={g.id} value={g.id}>{g.name} ({g.currency} {Number(g.min_salary)}–{Number(g.max_salary)})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <FormLabel label="Line Manager" />
+              <select value={empManagerId} onChange={(e) => setEmpManagerId(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="">None</option>
+                {employees.filter((x) => x.id !== editingEmpId).map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
+              </select>
+            </div>
+            <div><FormLabel label="Start Date" /><input type="date" value={empStart} onChange={(e) => setEmpStart(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            <div>
+              <FormLabel label="Contract Type" />
+              <select value={empType} onChange={(e) => setEmpType(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 <option value="FULL_TIME">Full-time</option>
                 <option value="PART_TIME">Part-time</option>
                 <option value="CONTRACT">Contract</option>
                 <option value="INTERN">Intern</option>
               </select>
-              <input type="date" value={empStart} onChange={(e) => setEmpStart(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input value={empSsnitNo} onChange={(e) => setEmpSsnitNo(e.target.value)} placeholder="SSNIT Number" className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input value={empTinNo} onChange={(e) => setEmpTinNo(e.target.value)} placeholder="TIN / Ghana Card Number" className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input value={empEmergName} onChange={(e) => setEmpEmergName(e.target.value)} placeholder="Emergency Contact Name" className="px-3 py-2 border border-slate-200 rounded-xl" />
-              <input value={empEmergPhone} onChange={(e) => setEmpEmergPhone(e.target.value)} placeholder="Emergency Contact Phone" className="px-3 py-2 border border-slate-200 rounded-xl sm:col-span-2" />
             </div>
+            {!editingEmpId && (
+              <div className="sm:col-span-2">
+                <FormLabel label="Monthly Basic Salary (GHS)" />
+                <input type="number" step="0.01" value={empSalary} onChange={(e) => setEmpSalary(e.target.value)} placeholder="0.00" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {empStep === 2 && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><FormLabel label="SSNIT Number" /><input value={empSsnitNo} onChange={(e) => setEmpSsnitNo(e.target.value)} placeholder="e.g. C0123456789" className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><FormLabel label="TIN / Ghana Card Number" /><input value={empTinNo} onChange={(e) => setEmpTinNo(e.target.value)} placeholder="GHA-000000000-0" className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><FormLabel label="Emergency Contact Name" /><input value={empEmergName} onChange={(e) => setEmpEmergName(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><FormLabel label="Emergency Contact Phone" /><input value={empEmergPhone} onChange={(e) => setEmpEmergPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+            </div>
+            {!editingEmpId && (
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <FormLabel label="Payment Method" />
+                <select value={empPayMethod} onChange={(e) => setEmpPayMethod(e.target.value as any)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="MOMO">Mobile Money (MoMo)</option>
+                </select>
+                {empPayMethod === "BANK_TRANSFER" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input value={empBankName} onChange={(e) => setEmpBankName(e.target.value)} placeholder="Bank Name" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                    <input value={empBankBranch} onChange={(e) => setEmpBankBranch(e.target.value)} placeholder="Branch" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                    <input value={empAcctName} onChange={(e) => setEmpAcctName(e.target.value)} placeholder="Account Name" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                    <input value={empAcctNo} onChange={(e) => setEmpAcctNo(e.target.value)} placeholder="Account Number" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input value={empMomoNet} onChange={(e) => setEmpMomoNet(e.target.value)} placeholder="MoMo Network" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                    <input value={empMomoNo} onChange={(e) => setEmpMomoNo(e.target.value)} placeholder="MoMo Number" className="px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                  </div>
+                )}
+              </div>
+            )}
             <PrivateAttachmentsField entityType="HR_DOCUMENT" value={empDocs} onChange={setEmpDocs} label="Employee Documents (Contract, ID, Certificates)" />
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEmpModalOpen(false)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
-              <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold">Save Employee</button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+        )}
+
+        {empStep === 3 && (
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div className="font-bold text-slate-900">Review Employee Details</div>
+            <div>Name: <strong>{`${empFirstName} ${empLastName}`.trim() || empName}</strong> · Email: <strong>{empEmail}</strong></div>
+            <div>Job Title: <strong>{empTitle}</strong> · Contract: <strong>{empType}</strong></div>
+            <div>SSNIT: <strong>{empSsnitNo || "—"}</strong> · TIN / Ghana Card: <strong>{empTinNo || "—"}</strong></div>
+            {!editingEmpId && empSalary && <div>Monthly Basic Salary: <strong>GHS {Number(empSalary).toFixed(2)}</strong></div>}
+          </div>
+        )}
+      </StepWizardModal>
 
       {/* Offboard Modal */}
       {offboardTarget && (

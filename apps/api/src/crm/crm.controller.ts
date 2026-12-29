@@ -8,16 +8,22 @@ import {
   Param,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CrmService } from './crm.service';
+import { EnquiriesService } from './enquiries.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('crm')
 export class CrmController {
-  constructor(private readonly crmService: CrmService) {}
+  constructor(
+    private readonly crmService: CrmService,
+    private readonly enquiriesService: EnquiriesService,
+  ) {}
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('travelers.view')
@@ -231,5 +237,86 @@ export class CrmController {
   @Get('stats')
   async getStats() {
     return this.crmService.getStats();
+  }
+
+  // ==========================================
+  // ENQUIRY PIPELINE & QUOTATIONS
+  // ==========================================
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.view')
+  @Get('enquiries')
+  async getEnquiryBoard(
+    @Query('tab') tab?: string,
+    @Query('service') service?: string,
+    @Query('source') source?: string,
+    @Query('staff') staff?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('search') search?: string,
+    @Req() req?: any,
+  ) {
+    return this.enquiriesService.getEnquiryBoard({
+      tab,
+      service,
+      source,
+      staff,
+      from,
+      to,
+      search,
+      currentUserEmail: req?.user?.email,
+      currentUserName: req?.user?.name,
+    });
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Post('enquiries')
+  async createEnquiry(@Body() body: any, @Req() req: any) {
+    return this.enquiriesService.createEnquiry(body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Patch('enquiries/:id/stage')
+  async moveEnquiryStage(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.moveEnquiryStage(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Post('enquiries/:id/quotations')
+  async createQuotation(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.createQuotation(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.view')
+  @Get('quotations/:quoteId/pdf')
+  async downloadQuotationPdf(@Param('quoteId') quoteId: string, @Res() res: Response) {
+    const { filename, buffer } = await this.enquiriesService.buildQuotationPdf(quoteId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Post('quotations/:quoteId/email')
+  async emailQuotation(@Param('quoteId') quoteId: string, @Req() req: any) {
+    return this.enquiriesService.emailQuotation(quoteId, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Post('enquiries/:id/convert-booking')
+  async convertEnquiryToBooking(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.convertEnquiryToBooking(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.delete')
+  @Delete('enquiries/:id')
+  async deleteEnquiry(@Param('id') id: string, @Req() req: any) {
+    return this.enquiriesService.deleteEnquiry(id, req.user);
   }
 }

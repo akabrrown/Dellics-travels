@@ -75,6 +75,9 @@ enum InteractionChannel {
 enum LeadStage {
   NEW
   CONTACTED
+  QUOTATION_SENT
+  CONFIRMED
+  CLOSED_DEALS
   QUALIFIED
   PROPOSAL_SENT
   NEGOTIATING
@@ -193,8 +196,15 @@ model Booking {
   attachments  Json          @default("[]")
   linked_invoice_id String?
   linked_receipt_id String?
-  void_reason  String?
-  voided_at    DateTime?
+  void_reason       String?
+  voided_at         DateTime?
+  business          String        @default("TRAVELS")
+  assigned_staff    String?
+  selling_amount    Decimal?      @db.Decimal(12, 2)
+  currency          String        @default("GHS")
+  cost_amount       Decimal?      @db.Decimal(12, 2)
+  supplier_name     String?
+  commission_amount Decimal       @default(0) @db.Decimal(12, 2)
 
   payments Payment[]
   rewards  RewardsLedger[]
@@ -444,6 +454,12 @@ model LeadPipeline {
   status          String     @default("ACTIVE")
   void_reason     String?
   voided_at       DateTime?
+  business        String     @default("TRAVELS")
+  destination     String?
+  travel_dates    String?
+  people_count    Int        @default(1)
+  stage_history   LeadStageHistory[]
+  quotations      Quotation[]
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -1043,6 +1059,12 @@ model ManualInvoice {
   sent_at           DateTime?
   voided_at         DateTime?
   created_by        String?
+  business          String                 @default("TRAVELS")
+  service_type      String                 @default("OTHER")
+  assigned_staff    String?
+  cost_amount       Decimal?               @db.Decimal(12, 2)
+  supplier_name     String?
+  commission_amount Decimal                @default(0) @db.Decimal(12, 2)
   created_at        DateTime               @default(now())
   updated_at        DateTime               @updatedAt
   items             ManualInvoiceItem[]
@@ -1120,6 +1142,12 @@ model StandaloneReceipt {
   void_reason       String?
   voided_at         DateTime?
   sent_at           DateTime?
+  business          String                  @default("TRAVELS")
+  service_type      String                  @default("OTHER")
+  assigned_staff    String?
+  cost_amount       Decimal?                @db.Decimal(12, 2)
+  supplier_name     String?
+  commission_amount Decimal                 @default(0) @db.Decimal(12, 2)
   created_at        DateTime                @default(now())
   updated_at        DateTime                @updatedAt
   items             StandaloneReceiptItem[]
@@ -1318,6 +1346,13 @@ model HrEmployee {
   notes                      String?
   ssnit_number               String?
   tin_or_ghana_card          String?
+  first_name                 String?
+  last_name                  String?
+  date_of_birth              DateTime?                 @db.Date
+  gender                     String?
+  marital_status             String?
+  job_grade_id               String?
+  job_grade                  HrJobGrade?               @relation(fields: [job_grade_id], references: [id], onDelete: SetNull)
   created_at                 DateTime                  @default(now())
   updated_at                 DateTime                  @default(now()) @updatedAt
   leave_requests             HrLeaveRequest[]
@@ -1672,6 +1707,80 @@ model HrPerformanceReview {
 
   @@unique([cycle_id, employee_id])
   @@map("hr_performance_reviews")
+}
+
+model LeadStageHistory {
+  id         String       @id @default(uuid())
+  lead_id    String
+  lead       LeadPipeline @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  from_stage String?
+  to_stage   String
+  moved_by   String?
+  note       String?
+  created_at DateTime     @default(now())
+
+  @@index([lead_id, created_at(sort: Desc)])
+  @@map("lead_stage_history")
+}
+
+model Quotation {
+  id             String          @id @default(uuid())
+  quote_number   String          @unique
+  lead_id        String
+  lead           LeadPipeline    @relation(fields: [lead_id], references: [id], onDelete: Restrict)
+  customer_id    String?
+  customer_name  String
+  customer_email String?
+  customer_phone String?
+  currency       String          @default("GHS")
+  subtotal       Decimal         @default(0) @db.Decimal(12, 2)
+  total          Decimal         @default(0) @db.Decimal(12, 2)
+  valid_until    DateTime?       @db.Date
+  status         String          @default("DRAFT")
+  notes          String?
+  sent_at        DateTime?
+  created_by     String?
+  created_at     DateTime        @default(now())
+  updated_at     DateTime        @default(now()) @updatedAt
+  items          QuotationItem[]
+
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id           String    @id @default(uuid())
+  quotation_id String
+  quotation    Quotation @relation(fields: [quotation_id], references: [id], onDelete: Cascade)
+  item_type    String    @default("FLIGHT")
+  description  String
+  quantity     Int       @default(1)
+  unit_price   Decimal   @default(0) @db.Decimal(12, 2)
+  line_total   Decimal   @default(0) @db.Decimal(12, 2)
+  sort_order   Int       @default(0)
+
+  @@map("quotation_items")
+}
+
+model ExpenseCategory {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("expense_categories")
+}
+
+model HrJobGrade {
+  id         String       @id @default(uuid())
+  name       String       @unique
+  currency   String       @default("GHS")
+  min_salary Decimal      @default(0) @db.Decimal(12, 2)
+  max_salary Decimal      @default(0) @db.Decimal(12, 2)
+  is_active  Boolean      @default(true)
+  created_at DateTime     @default(now())
+  employees  HrEmployee[]
+
+  @@map("hr_job_grades")
 }
 
 

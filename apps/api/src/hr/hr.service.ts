@@ -367,8 +367,50 @@ export class HrService {
         notes: body.notes?.trim() || null,
         ssnit_number: body.ssnitNumber?.trim() || null,
         tin_or_ghana_card: body.tinOrGhanaCard?.trim() || null,
+        first_name: body.firstName?.trim() || null,
+        last_name: body.lastName?.trim() || null,
+        date_of_birth: body.dateOfBirth ? new Date(`${body.dateOfBirth.slice(0, 10)}T00:00:00.000Z`) : null,
+        gender: body.gender?.trim() || null,
+        marital_status: body.maritalStatus?.trim() || null,
+        job_grade_id: body.jobGradeId || null,
       },
     });
+
+    if (
+      body.basicSalary !== undefined ||
+      body.paymentMethod ||
+      body.bankName ||
+      body.accountNumber ||
+      body.momoNumber
+    ) {
+      await this.prisma.hrEmployeeCompensation.upsert({
+        where: { employee_id: created.id },
+        update: {
+          basic_salary: Number(body.basicSalary) || 0,
+          payment_method: body.paymentMethod || 'BANK_TRANSFER',
+          bank_name: body.bankName?.trim() || null,
+          bank_branch: body.bankBranch?.trim() || null,
+          account_name: body.accountName?.trim() || null,
+          account_number: body.accountNumber?.trim() || null,
+          momo_network: body.momoNetwork?.trim() || null,
+          momo_number: body.momoNumber?.trim() || null,
+          updated_by: adminUser?.name || adminUser?.email || 'HR',
+        },
+        create: {
+          employee_id: created.id,
+          currency: 'GHS',
+          basic_salary: Number(body.basicSalary) || 0,
+          payment_method: body.paymentMethod || 'BANK_TRANSFER',
+          bank_name: body.bankName?.trim() || null,
+          bank_branch: body.bankBranch?.trim() || null,
+          account_name: body.accountName?.trim() || null,
+          account_number: body.accountNumber?.trim() || null,
+          momo_network: body.momoNetwork?.trim() || null,
+          momo_number: body.momoNumber?.trim() || null,
+          updated_by: adminUser?.name || adminUser?.email || 'HR',
+        },
+      });
+    }
 
     await this.logAudit(adminUser, 'HR_EMPLOYEE_CREATED', email, {
       employeeId: created.id,
@@ -423,6 +465,18 @@ export class HrService {
         ssnit_number: body.ssnitNumber !== undefined ? body.ssnitNumber?.trim() || null : existing.ssnit_number,
         tin_or_ghana_card:
           body.tinOrGhanaCard !== undefined ? body.tinOrGhanaCard?.trim() || null : existing.tin_or_ghana_card,
+        first_name: body.firstName !== undefined ? body.firstName?.trim() || null : existing.first_name,
+        last_name: body.lastName !== undefined ? body.lastName?.trim() || null : existing.last_name,
+        date_of_birth:
+          body.dateOfBirth !== undefined
+            ? body.dateOfBirth
+              ? new Date(`${body.dateOfBirth.slice(0, 10)}T00:00:00.000Z`)
+              : null
+            : existing.date_of_birth,
+        gender: body.gender !== undefined ? body.gender?.trim() || null : existing.gender,
+        marital_status:
+          body.maritalStatus !== undefined ? body.maritalStatus?.trim() || null : existing.marital_status,
+        job_grade_id: body.jobGradeId !== undefined ? body.jobGradeId || null : existing.job_grade_id,
       },
     });
 
@@ -909,15 +963,16 @@ export class HrService {
   // ==========================================
   async getSettings() {
     const settings = await this.ensureDefaults();
-    const [departments, jobTitles, leaveTypes, holidays] = await Promise.all([
+    const [departments, jobTitles, jobGrades, leaveTypes, holidays] = await Promise.all([
       this.prisma.hrDepartment.findMany({ orderBy: { name: 'asc' } }),
       this.prisma.hrJobTitle.findMany({ include: { department: true }, orderBy: { title: 'asc' } }),
+      this.prisma.hrJobGrade.findMany({ orderBy: { min_salary: 'asc' } }),
       this.prisma.hrLeaveType.findMany({ orderBy: { name: 'asc' } }),
       this.prisma.hrPublicHoliday.findMany({ orderBy: { holiday_date: 'asc' } }),
     ]);
     return {
       status: 'success',
-      data: { settings, departments, jobTitles, leaveTypes, holidays },
+      data: { settings, departments, jobTitles, jobGrades, leaveTypes, holidays },
     };
   }
 
@@ -1197,6 +1252,43 @@ export class HrService {
     if (!existing) throw new NotFoundException('Document request not found.');
     await this.prisma.hrDocumentRequest.delete({ where: { id } });
     await this.logAudit(adminUser, 'HR_DOC_REQUEST_DELETED', null, { docRequestId: id });
+    return { status: 'success' };
+  }
+
+  async createJobGrade(body: { name: string; minSalary?: number; maxSalary?: number; currency?: string }, adminUser: any) {
+    if (!body.name?.trim()) throw new BadRequestException('Job grade name is required.');
+    const created = await this.prisma.hrJobGrade.create({
+      data: {
+        name: body.name.trim(),
+        currency: body.currency || 'GHS',
+        min_salary: Number(body.minSalary) || 0,
+        max_salary: Number(body.maxSalary) || 0,
+      },
+    });
+    await this.logAudit(adminUser, 'HR_JOB_GRADE_CREATED', null, { id: created.id, name: created.name });
+    return { status: 'success', data: created };
+  }
+
+  async updateJobGrade(id: string, body: { name?: string; minSalary?: number; maxSalary?: number }, adminUser: any) {
+    const updated = await this.prisma.hrJobGrade.update({
+      where: { id },
+      data: {
+        ...(body.name?.trim() ? { name: body.name.trim() } : {}),
+        ...(body.minSalary !== undefined ? { min_salary: Number(body.minSalary) || 0 } : {}),
+        ...(body.maxSalary !== undefined ? { max_salary: Number(body.maxSalary) || 0 } : {}),
+      },
+    });
+    await this.logAudit(adminUser, 'HR_JOB_GRADE_UPDATED', null, { id, name: updated.name });
+    return { status: 'success', data: updated };
+  }
+
+  async deleteJobGrade(id: string, adminUser: any) {
+    const count = await this.prisma.hrEmployee.count({ where: { job_grade_id: id } });
+    if (count > 0) {
+      throw new BadRequestException(`Cannot delete job grade assigned to ${count} employee(s).`);
+    }
+    await this.prisma.hrJobGrade.delete({ where: { id } });
+    await this.logAudit(adminUser, 'HR_JOB_GRADE_DELETED', null, { id });
     return { status: 'success' };
   }
 }

@@ -5,6 +5,12 @@ import Link from "next/link";
 
 import { useSearchParams } from "next/navigation";
 import { RoleGuard } from "@/components/role-guard";
+import {
+  StepWizardModal,
+  QuickFormModal,
+  SearchableSelectWithCreate,
+  FormLabel,
+} from "@/components/CrmFormModals";
 import { useRole } from "@/lib/roles";
 import { adminApi } from "@/lib/api";
 import {
@@ -109,6 +115,20 @@ export default function ConsultantPage() {
   const [stSaving, setStSaving] = useState(false);
 
   const [addAppOpen, setAddAppOpen] = useState(false);
+  const [appWizStep, setAppWizStep] = useState(0);
+  const [appPartnerId, setAppPartnerId] = useState("");
+  const [partnerSchools, setPartnerSchools] = useState<Array<{ id: string; name: string; country?: string }>>([]);
+  const [quickPartnerOpen, setQuickPartnerOpen] = useState(false);
+  const [qpName, setQpName] = useState("");
+  const [qpCountry, setQpCountry] = useState("");
+
+  useEffect(() => {
+    if (!addAppOpen) return;
+    adminApi.get<{ data?: any[]; schools?: any[] }>("/catalog/schools").then((r) => {
+      const list = Array.isArray(r?.data) ? r.data : Array.isArray(r?.schools) ? r.schools : [];
+      setPartnerSchools(list);
+    }).catch(() => {});
+  }, [addAppOpen]);
   const [appName, setAppName] = useState("");
   const [appEmail, setAppEmail] = useState("");
   const [appPhone, setAppPhone] = useState("");
@@ -1056,82 +1076,127 @@ export default function ConsultantPage() {
         </div>
       )}
 
-      {/* Add Application Manually Modal */}
-      {addAppOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-[#0A0060]">Add Application Manually</h2>
-              <button type="button" onClick={() => setAddAppOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
-                <X className="size-5 text-slate-500" />
-              </button>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!appName.trim() || !appEmail.trim() || !appDest.trim()) return;
-                try {
-                  setAppSaving(true);
-                  await adminApi.post("/study/admin/applications", {
-                    applicantName: appName.trim(),
-                    applicantEmail: appEmail.trim(),
-                    applicantPhone: appPhone.trim() || undefined,
-                    destination: appDest.trim(),
-                    course: appCourse.trim() || undefined,
-                    intake: appIntake.trim() || undefined,
-                    journeyStage: appJourneyStage,
-                    notes: appNotes.trim() || undefined,
-                  });
-                  setAddAppOpen(false);
-                  window.location.reload();
-                } catch (err: any) {
-                  alert(err?.message || "Failed to create application.");
-                } finally {
-                  setAppSaving(false);
-                }
-              }}
-              className="space-y-3"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Student Name *</label>
-                  <input type="text" required value={appName} onChange={(e) => setAppName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Student Email *</label>
-                  <input type="email" required value={appEmail} onChange={(e) => setAppEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
-                  <input type="text" value={appPhone} onChange={(e) => setAppPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Destination Country *</label>
-                  <input type="text" required value={appDest} onChange={(e) => setAppDest(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Course</label>
-                  <input type="text" value={appCourse} onChange={(e) => setAppCourse(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Intake</label>
-                  <input type="text" value={appIntake} onChange={(e) => setAppIntake(e.target.value)} placeholder="e.g. September 2027" className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Notes</label>
-                <textarea rows={2} value={appNotes} onChange={(e) => setAppNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setAddAppOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
-                <button type="submit" disabled={appSaving} className="rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white disabled:opacity-50">
-                  {appSaving ? "Saving..." : "Create Application"}
-                </button>
-              </div>
-            </form>
+      {/* 3-Step New Student Case Wizard */}
+      <StepWizardModal
+        open={addAppOpen}
+        title="New Student Case"
+        description="Complete student details, study destination/partner, and review."
+        steps={[
+          { id: "student", label: "Student" },
+          { id: "study", label: "Study & Partner" },
+          { id: "review", label: "Review" },
+        ]}
+        currentStep={appWizStep}
+        onStepChange={setAppWizStep}
+        onClose={() => {
+          setAddAppOpen(false);
+          setAppWizStep(0);
+        }}
+        canContinue={
+          appWizStep === 0
+            ? Boolean(appName.trim() && appEmail.trim())
+            : appWizStep === 1
+            ? Boolean(appDest.trim())
+            : true
+        }
+        submitting={appSaving}
+        submitLabel="Create Student Case"
+        onSubmit={async () => {
+          if (!appName.trim() || !appEmail.trim() || !appDest.trim()) return;
+          try {
+            setAppSaving(true);
+            await adminApi.post("/study/admin/applications", {
+              applicantName: appName.trim(),
+              applicantEmail: appEmail.trim(),
+              applicantPhone: appPhone.trim() || undefined,
+              destination: appDest.trim(),
+              course: appCourse.trim() || undefined,
+              intake: appIntake.trim() || undefined,
+              journeyStage: appJourneyStage,
+              notes: appNotes.trim() || undefined,
+            });
+            setAddAppOpen(false);
+            setAppWizStep(0);
+            window.location.reload();
+          } catch (err: any) {
+            alert(err?.message || "Failed to create application.");
+          } finally {
+            setAppSaving(false);
+          }
+        }}
+      >
+        {appWizStep === 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><FormLabel label="Student Name" required /><input type="text" value={appName} onChange={(e) => setAppName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+            <div><FormLabel label="Student Email" required /><input type="email" value={appEmail} onChange={(e) => setAppEmail(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+            <div className="sm:col-span-2"><FormLabel label="Phone" /><input type="text" value={appPhone} onChange={(e) => setAppPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
           </div>
-        </div>
-      )}
+        )}
+        {appWizStep === 1 && (
+          <div className="space-y-3">
+            <SearchableSelectWithCreate
+              label="Study Abroad Partner / University (Optional)"
+              placeholder="Search partner universities..."
+              emptyLabel="No partner universities found"
+              addNewLabel="+ Add new partner"
+              options={partnerSchools.map((s) => ({ id: s.id, label: s.name, sublabel: s.country }))}
+              value={appPartnerId}
+              onChange={(id) => {
+                setAppPartnerId(id);
+                const s = partnerSchools.find((x) => x.id === id);
+                if (s?.country && !appDest) setAppDest(s.country);
+              }}
+              onAddNew={(q) => {
+                setQpName(q);
+                setQuickPartnerOpen(true);
+              }}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><FormLabel label="Destination Country" required /><input type="text" value={appDest} onChange={(e) => setAppDest(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+              <div><FormLabel label="Course" /><input type="text" value={appCourse} onChange={(e) => setAppCourse(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+              <div className="sm:col-span-2"><FormLabel label="Intake" /><input type="text" value={appIntake} onChange={(e) => setAppIntake(e.target.value)} placeholder="e.g. September 2027" className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+            </div>
+            <div><FormLabel label="Notes" /><textarea rows={2} value={appNotes} onChange={(e) => setAppNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2" /></div>
+          </div>
+        )}
+        {appWizStep === 2 && (
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div className="font-bold text-slate-900">Review Student Case</div>
+            <div>Student: <strong>{appName}</strong> ({appEmail})</div>
+            <div>Destination: <strong>{appDest}</strong> · Course: <strong>{appCourse || "—"}</strong> · Intake: <strong>{appIntake || "—"}</strong></div>
+            <div>Stage: <strong>{appJourneyStage}</strong></div>
+          </div>
+        )}
+      </StepWizardModal>
+
+      <QuickFormModal
+        open={quickPartnerOpen}
+        title="Add New Study Partner"
+        description="Adds a partner university to the catalog and selects it."
+        onClose={() => setQuickPartnerOpen(false)}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await adminApi.post<{ data?: any; school?: any }>("/catalog/schools", {
+            name: qpName,
+            country: qpCountry || appDest || "United Kingdom",
+            city: qpCountry || "London",
+            level: "Undergraduate & Postgraduate",
+            tuition: "Contact for tuition",
+            intake: appIntake || "Fall 2027",
+          });
+          const created = res?.data || res?.school;
+          if (created?.id) {
+            setPartnerSchools((prev) => [created, ...prev]);
+            setAppPartnerId(created.id);
+            if (!appDest && created.country) setAppDest(created.country);
+          }
+          setQuickPartnerOpen(false);
+        }}
+        submitLabel="Add Partner"
+      >
+        <div><FormLabel label="University / Partner Name" required /><input required value={qpName} onChange={(e) => setQpName(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+        <div><FormLabel label="Country" required /><input required value={qpCountry} onChange={(e) => setQpCountry(e.target.value)} placeholder="e.g. United Kingdom" className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+      </QuickFormModal>
     </RoleGuard>
   );
 }

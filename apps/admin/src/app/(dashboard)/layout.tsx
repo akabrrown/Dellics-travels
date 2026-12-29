@@ -33,6 +33,8 @@ import {
   Plane,
   Receipt,
   Handshake,
+  Menu,
+  X,
   Video,
   Briefcase,
 } from "lucide-react";
@@ -141,6 +143,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [authChecked, setAuthChecked] = useState(false);
   const [session, setSession] = useState<AdminUserSession | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [counts, setCounts] = useState<SidebarCounts>({
     heldBookings: 0,
     pendingRefunds: 0,
@@ -162,6 +165,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
 
     checkAuth();
+    setMobileNavOpen(false);
     window.addEventListener("dellics_auth_changed", checkAuth);
     return () => {
       window.removeEventListener("dellics_auth_changed", checkAuth);
@@ -238,6 +242,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           badgeColor: "bg-amber-100 text-amber-800",
         },
         { label: "Customer CRM", href: "/travelers", icon: Users, permission: "travelers.view" },
+        { label: "Enquiry Pipeline", href: "/enquiries", icon: Target, permission: "crm.enquiries.view" },
         { label: "Lead Pipeline", href: "/travelers/pipeline", icon: Target, permission: "travelers.view" },
         { label: "Visa Pipeline", href: "/travelers/visa-pipeline", icon: FileText, permission: "visa.view" },
       ],
@@ -284,6 +289,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       group: "Finance & System",
       items: [
         { label: "Finance & Reconciliation", href: "/finance", icon: CreditCard, permission: "finance.view" },
+        { label: "Sales & Profit", href: "/sales", icon: BarChart3, permission: "sales.view" },
         { label: "Invoices", href: "/invoices", icon: Receipt, permission: "invoices.view" },
         {
           label: "Supplier Health",
@@ -335,8 +341,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans">
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/60 md:hidden"
+        />
+      )}
       {/* Sidebar Navigation */}
-      <aside className="w-64 bg-[#0A0060] text-white flex flex-col shrink-0 select-none">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0A0060] text-white flex flex-col shrink-0 select-none transform transition-transform md:static md:translate-x-0 ${
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         {/* Brand Header */}
         <div className="h-16 flex items-center justify-between px-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3 group">
@@ -358,6 +374,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </span>
             </div>
           </Link>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close menu"
+            className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 md:hidden"
+          >
+            <X className="size-4" />
+          </button>
         </div>
 
         {/* Navigation Items */}
@@ -393,9 +417,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Navbar */}
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0 shadow-xs">
+        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-2 shrink-0 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((o) => !o)}
+            aria-label="Toggle menu"
+            className="p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 md:hidden"
+          >
+            {mobileNavOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+          </button>
           {/* Universal Search Bar */}
-          <div className="relative w-96">
+          <div className="relative hidden sm:block sm:w-64 lg:w-96">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
             <input
               type="text"

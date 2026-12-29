@@ -39,7 +39,7 @@ export function AdminTileMenu({
         {tiles.map((tile) => {
           const Icon = tile.icon;
           const isActive = activeId === tile.id;
-          const cardClass = `group relative flex flex-col items-center justify-center text-center rounded-2xl p-6 transition-all border ${
+          const cardClass = `group relative min-w-0 flex flex-col items-center justify-center text-center rounded-2xl p-4 sm:p-6 transition-all border ${
             isActive
               ? "bg-white border-indigo-500 ring-2 ring-indigo-100 shadow-sm"
               : "bg-slate-50 border-slate-200 hover:bg-white hover:border-indigo-400 hover:shadow-sm"
