@@ -1212,6 +1212,13 @@ export class StudyService {
       },
     });
 
+    if (dto.assignedConsultantName !== undefined && existing.applicant_email) {
+      await this.prisma.leadPipeline.updateMany({
+        where: { contact_email: { equals: existing.applicant_email, mode: 'insensitive' } },
+        data: { assigned_agent: dto.assignedConsultantName?.trim() || null },
+      });
+    }
+
     return {
       status: 'success',
       data: {

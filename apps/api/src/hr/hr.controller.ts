@@ -506,6 +506,13 @@ export class HrController {
     return this.hrAdvanced.generatePayrollRun(body.periodMonth, req.user);
   }
 
+  @Post('payroll/runs/:id/regenerate')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.payroll.manage')
+  async regeneratePayrollRun(@Param('id') id: string, @Req() req: any) {
+    return this.hrAdvanced.regeneratePayrollRun(id, req.user);
+  }
+
   @Patch('payroll/items/:itemId')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.payroll.manage')

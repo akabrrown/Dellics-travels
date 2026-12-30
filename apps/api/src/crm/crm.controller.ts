@@ -284,6 +284,46 @@ export class CrmController {
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('crm.enquiries.manage')
+  @Patch('enquiries/:id/assign')
+  async assignEnquiryStaff(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.assignEnquiryStaff(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Patch('enquiries/:id/followup')
+  async updateEnquiryFollowup(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.updateEnquiryFollowup(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.view')
+  @Get('enquiries/staff-options')
+  async listEnquiryStaffOptions() {
+    return this.enquiriesService.listStaffOptions();
+  }
+
+  @UseGuards(AdminAuthGuard)
+  @Get('notifications')
+  async listMyNotifications(@Req() req: any) {
+    return this.enquiriesService.listMyNotifications(req.user);
+  }
+
+  @UseGuards(AdminAuthGuard)
+  @Post('notifications/read')
+  async markNotificationsRead(@Body() body: { id?: string }, @Req() req: any) {
+    return this.enquiriesService.markNotificationsRead(req.user, body?.id);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.delete')
+  @Delete('quotations/:quoteId')
+  async deleteQuotation(@Param('quoteId') quoteId: string, @Req() req: any) {
+    return this.enquiriesService.deleteQuotation(quoteId, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
   @Post('enquiries/:id/quotations')
   async createQuotation(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     return this.enquiriesService.createQuotation(id, body, req.user);

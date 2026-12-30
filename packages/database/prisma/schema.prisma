@@ -441,6 +441,7 @@ model LeadPipeline {
   currency        String     @default("GHS")
   notes           String?
   next_followup   DateTime?
+  followup_note   String?
   won_booking_id  String?
   lost_reason     String?
   contact_name    String?
@@ -1663,6 +1664,7 @@ model HrPayrollItem {
   ssnit_tier3_employee Decimal      @default(0) @db.Decimal(12, 2)
   ssnit_tier3_employer Decimal      @default(0) @db.Decimal(12, 2)
   paye_tax             Decimal      @default(0) @db.Decimal(12, 2)
+  paye_breakdown       Json         @default("[]")
   gross_pay            Decimal      @default(0) @db.Decimal(12, 2)
   net_pay              Decimal      @default(0) @db.Decimal(12, 2)
   payment_snapshot     Json         @default("{}")
@@ -1781,6 +1783,23 @@ model HrJobGrade {
   employees  HrEmployee[]
 
   @@map("hr_job_grades")
+}
+
+model AdminNotification {
+  id                String    @id @default(uuid())
+  recipient_user_id String?
+  recipient_email   String
+  title             String
+  message           String
+  link              String?
+  entity_type       String?
+  entity_id         String?
+  is_read           Boolean   @default(false)
+  read_at           DateTime?
+  created_at        DateTime  @default(now())
+
+  @@index([recipient_email, is_read, created_at(sort: Desc)])
+  @@map("admin_notifications")
 }
 
 

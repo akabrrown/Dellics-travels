@@ -150,6 +150,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     openInquiries: 0,
     activeEsims: 0,
   });
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   const { activeRole, checkPermission, roleLoaded } = useRole();
 
@@ -178,12 +181,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     const fetchSidebarMetrics = async () => {
       try {
-        const [overviewRes, refundsRes, inquiriesRes, esimRes] = await Promise.allSettled([
+        const [overviewRes, refundsRes, inquiriesRes, esimRes, notifRes] = await Promise.allSettled([
           adminApi.get<{ data: { counts: { held: number } } }>("/booking/admin/overview"),
           adminApi.get<{ data: any[] }>("/booking/admin/refunds"),
           adminApi.get<{ data: { total: number } }>("/inquiries/stats"),
           adminApi.get<{ data: any[] }>("/esim/admin/orders"),
+          adminApi.get<{ data: any[]; unreadCount?: number }>("/crm/notifications"),
         ]);
+
+        if (notifRes.status === "fulfilled" && notifRes.value) {
+          setNotifications(Array.isArray(notifRes.value.data) ? notifRes.value.data : []);
+          setUnreadNotifs(Number(notifRes.value.unreadCount || 0));
+        }
 
         const held = overviewRes.status === "fulfilled" && overviewRes.value?.data?.counts?.held ? overviewRes.value.data.counts.held : 0;
         const refunds = refundsRes.status === "fulfilled" && Array.isArray(refundsRes.value?.data) ? refundsRes.value.data.length : 0;
@@ -450,17 +459,77 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span>Gateways Operational</span>
             </div>
 
-            {checkPermission("support.view") && (
-              <Link
-                href="/support"
-                className="p-2 rounded-full text-slate-500 hover:text-[#0A0060] hover:bg-slate-100 transition-colors relative"
-              >
-                <Bell className="size-4" />
-                {counts.openInquiries > 0 && (
-                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#F4740D]" />
+            {checkPermission("support.view") || unreadNotifs > 0 || notifications.length > 0 ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((o) => !o)}
+                  className="p-2 rounded-full text-slate-500 hover:text-[#0A0060] hover:bg-slate-100 transition-colors relative cursor-pointer"
+                  title="Notifications"
+                >
+                  <Bell className="size-4" />
+                  {(unreadNotifs > 0 || counts.openInquiries > 0) && (
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#F4740D]" />
+                  )}
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-50 space-y-2 text-xs">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <span className="font-bold text-slate-900">Notifications ({unreadNotifs} unread)</span>
+                      <div className="flex items-center gap-2">
+                        {unreadNotifs > 0 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminApi.post("/crm/notifications/read", {}).catch(() => {});
+                              setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                              setUnreadNotifs(0);
+                            }}
+                            className="text-[11px] font-bold text-[#0A0060] hover:underline cursor-pointer"
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">×</button>
+                      </div>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-1.5">
+                      {notifications.length === 0 ? (
+                        <p className="text-slate-400 py-3 text-center">No notifications yet.</p>
+                      ) : (
+                        notifications.slice(0, 10).map((n: any) => (
+                          <Link
+                            key={n.id}
+                            href={n.link || "/enquiries"}
+                            onClick={async () => {
+                              setNotifOpen(false);
+                              if (!n.is_read) {
+                                await adminApi.post("/crm/notifications/read", { id: n.id }).catch(() => {});
+                                setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+                                setUnreadNotifs((c) => Math.max(0, c - 1));
+                              }
+                            }}
+                            className={`block p-2 rounded-xl border transition-colors ${n.is_read ? "bg-white border-slate-100 text-slate-600" : "bg-indigo-50/70 border-indigo-200 text-slate-900"}`}
+                          >
+                            <div className="font-bold">{n.title}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">{n.message}</div>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                    {checkPermission("support.view") && (
+                      <Link
+                        href="/support"
+                        onClick={() => setNotifOpen(false)}
+                        className="block text-center py-1.5 rounded-lg bg-slate-100 font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        Open Support Inbox ({counts.openInquiries} open)
+                      </Link>
+                    )}
+                  </div>
                 )}
-              </Link>
-            )}
+              </div>
+            ) : null}
 
             <div className="h-6 w-px bg-slate-200" />
 

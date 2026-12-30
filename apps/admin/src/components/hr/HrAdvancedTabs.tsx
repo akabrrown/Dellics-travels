@@ -64,19 +64,35 @@ function previewPayeCalc(params: {
   let remaining = Math.round(taxable * 100);
   let prevCapCents = 0;
   let taxCents = 0;
+  const breakdown: Array<{ from: number; to: number | null; ratePct: number; taxableInBand: number; tax: number }> = [];
   for (const b of params.brackets || []) {
-    if (remaining <= 0) break;
     const rate = Number(b.ratePct || 0);
     if (b.upTo === null || b.upTo === undefined) {
-      taxCents += Math.round((remaining * rate) / 100);
+      const bandTax = remaining > 0 ? Math.round((remaining * rate) / 100) : 0;
+      taxCents += bandTax;
+      breakdown.push({
+        from: prevCapCents / 100,
+        to: null,
+        ratePct: rate,
+        taxableInBand: remaining / 100,
+        tax: bandTax / 100,
+      });
       remaining = 0;
       break;
     }
     const capCents = Math.round(Number(b.upTo) * 100);
     const bandWidth = Math.max(0, capCents - prevCapCents);
-    const inBand = Math.min(remaining, bandWidth);
-    taxCents += Math.round((inBand * rate) / 100);
-    remaining -= inBand;
+    const inBand = remaining > 0 ? Math.min(remaining, bandWidth) : 0;
+    const bandTax = Math.round((inBand * rate) / 100);
+    taxCents += bandTax;
+    breakdown.push({
+      from: prevCapCents / 100,
+      to: capCents / 100,
+      ratePct: rate,
+      taxableInBand: inBand / 100,
+      tax: bandTax / 100,
+    });
+    remaining = Math.max(0, remaining - inBand);
     prevCapCents = capCents;
   }
 
@@ -85,6 +101,7 @@ function previewPayeCalc(params: {
     tier3Emp,
     taxable,
     paye: Math.max(0, taxCents / 100),
+    breakdown,
   };
 }
 
@@ -251,6 +268,11 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
   const [compMomo, setCompMomo] = useState("");
   const [compSsnitNo, setCompSsnitNo] = useState("");
   const [compTinNo, setCompTinNo] = useState("");
+  const [compError, setCompError] = useState("");
+  const [compSaving, setCompSaving] = useState(false);
+
+  // View calculation modal
+  const [calcItem, setCalcItem] = useState<{ run: any; item: any } | null>(null);
 
   // Allowances & Deductions manager modal
   const [compModalEmp, setCompModalEmp] = useState<any>(null);
@@ -299,6 +321,13 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
     Number(ssnitEmp) === 0 &&
     Number(ssnitEr) === 0 &&
     Number(ssnitTier3Emp) === 0;
+
+  const hasAboveBand =
+    brackets.length > 0 &&
+    (brackets[brackets.length - 1].upTo === null || brackets[brackets.length - 1].upTo === undefined);
+
+  const employerSsnitWarning =
+    Number(ssnitEr || 0) === 0 || Number(ssnitTier1 || 0) === 0 || Number(ssnitTier2 || 0) === 0;
 
   const liveSample = useMemo(
     () =>
@@ -373,32 +402,53 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
           />
         </div>
 
+        {employerSsnitWarning && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2 font-semibold">
+            <AlertTriangle className="size-4 text-amber-600 shrink-0" />
+            <span>
+              Employer SSNIT warning: Employer SSNIT %, Tier 1 %, or Tier 2 % is currently 0%. Confirm with Finance/HR before generating payroll.
+            </span>
+          </div>
+        )}
+
         {/* Tax Bands Table */}
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-          <div className="font-bold text-slate-800">GRA Monthly PAYE Tax Bands</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-slate-800">GRA Monthly PAYE Tax Bands (Cumulative From → To)</div>
+            {!hasAboveBand && brackets.length > 0 && (
+              <span className="text-[11px] font-bold text-rose-600">
+                Missing final &ldquo;Above&rdquo; band — add a Remaining income band at the end
+              </span>
+            )}
+          </div>
           <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
             <table className="w-full text-left">
               <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
                 <tr>
                   <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">Band Cumulative Upper Limit (GHS / month)</th>
-                  <th className="px-3 py-2">Tax Rate %</th>
+                  <th className="px-3 py-2">From (GHS)</th>
+                  <th className="px-3 py-2">To (GHS)</th>
+                  <th className="px-3 py-2">Rate %</th>
                   {canManage && <th className="px-3 py-2 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {brackets.length === 0 ? (
                   <tr>
-                    <td colSpan={canManage ? 4 : 3} className="px-3 py-4 text-center text-slate-400">
-                      No tax bands configured yet. Add bands below.
+                    <td colSpan={canManage ? 5 : 4} className="px-3 py-4 text-center text-slate-400">
+                      No tax bands configured yet. Add bands below ending with an &ldquo;Above&rdquo; band.
                     </td>
                   </tr>
                 ) : (
-                  brackets.map((b, idx) => (
+                  brackets.map((b, idx) => {
+                    const prevTo = idx === 0 ? 0 : Number(brackets[idx - 1]?.upTo ?? 0);
+                    const isAbove = b.upTo === null || b.upTo === undefined;
+                    return (
                     <tr key={idx}>
                       <td className="px-3 py-2 text-slate-500">{idx + 1}</td>
+                      <td className="px-3 py-2 text-slate-600 font-mono">{prevTo.toFixed(2)}</td>
                       <td className="px-3 py-2 font-semibold">
-                        {b.upTo === null || b.upTo === undefined ? "Remaining income" : `Up to GHS ${Number(b.upTo).toFixed(2)}`}
+                        {isAbove ? `Above ${prevTo.toFixed(2)} (Remaining income)` : Number(b.upTo).toFixed(2)}
                       </td>
                       <td className="px-3 py-2 font-bold text-[#0A0060]">{Number(b.ratePct).toFixed(2)}%</td>
                       {canManage && (
@@ -407,8 +457,8 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                             type="button"
                             onClick={() => {
                               setEditingBandIdx(idx);
-                              setNewBandRemaining(b.upTo === null || b.upTo === undefined);
-                              setNewBandUpTo(b.upTo === null || b.upTo === undefined ? "" : String(b.upTo));
+                              setNewBandRemaining(isAbove);
+                              setNewBandUpTo(isAbove ? "" : String(b.upTo));
                               setNewBandRate(String(b.ratePct));
                             }}
                             className="px-2 py-1 bg-slate-100 rounded-md font-bold cursor-pointer"
@@ -428,7 +478,8 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                         </td>
                       )}
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -442,23 +493,25 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                   checked={newBandRemaining}
                   onChange={(e) => setNewBandRemaining(e.target.checked)}
                 />
-                Remaining income (last band)
+                Above / Remaining income (last band)
               </label>
               {!newBandRemaining && (
                 <div>
-                  <label className="text-[10px] font-bold text-slate-500 block">Band Amount (GHS/mo)</label>
+                  <label className="text-[10px] font-bold text-slate-500 block">
+                    To (GHS/mo) — From {((editingBandIdx !== null ? editingBandIdx : brackets.length) === 0 ? 0 : Number(brackets[(editingBandIdx !== null ? editingBandIdx : brackets.length) - 1]?.upTo ?? 0)).toFixed(2)}
+                  </label>
                   <input
                     type="number"
                     step="0.01"
                     value={newBandUpTo}
                     onChange={(e) => setNewBandUpTo(e.target.value)}
                     placeholder="e.g. 490"
-                    className="w-36 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
+                    className="w-40 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
                   />
                 </div>
               )}
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block">Tax Rate %</label>
+                <label className="text-[10px] font-bold text-slate-500 block">Rate %</label>
                 <input
                   type="number"
                   step="0.01"
@@ -472,13 +525,13 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                 type="button"
                 onClick={() => {
                   const rate = Number(newBandRate);
-                  if (!Number.isFinite(rate) || rate < 0) {
-                    notify("error", "Enter a valid tax rate %.");
+                  if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+                    notify("error", "Enter a valid tax rate % (0 to 100).");
                     return;
                   }
                   const upTo = newBandRemaining ? null : Number(newBandUpTo);
                   if (!newBandRemaining && (!Number.isFinite(upTo) || (upTo as number) <= 0)) {
-                    notify("error", "Enter a valid monthly band amount or tick Remaining income.");
+                    notify("error", "Enter a valid cumulative 'To' limit or tick 'Above / Remaining income'.");
                     return;
                   }
                   const row: PayeBracketRow = { upTo, ratePct: rate };
@@ -514,21 +567,32 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
           )}
 
           {/* Live PAYE Calculator Preview */}
-          <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center gap-2 text-indigo-950">
-            <Calculator className="size-4 text-indigo-700 shrink-0" />
-            <span>On a salary of GHS</span>
-            <input
-              type="number"
-              value={sampleSalary}
-              onChange={(e) => setSampleSalary(e.target.value)}
-              className="w-24 px-2 py-1 border border-indigo-300 rounded-md bg-white font-bold text-indigo-950"
-            />
-            <span>
-              the PAYE is <strong>GHS {liveSample.paye.toFixed(2)}</strong>
-            </span>
-            <span className="text-[11px] text-indigo-700">
-              (SSNIT: GHS {liveSample.ssnitEmp.toFixed(2)}, Tier 3: GHS {liveSample.tier3Emp.toFixed(2)}, Taxable: GHS {liveSample.taxable.toFixed(2)})
-            </span>
+          <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2 text-indigo-950">
+            <div className="flex flex-wrap items-center gap-2">
+              <Calculator className="size-4 text-indigo-700 shrink-0" />
+              <span>On a salary of GHS</span>
+              <input
+                type="number"
+                value={sampleSalary}
+                onChange={(e) => setSampleSalary(e.target.value)}
+                className="w-24 px-2 py-1 border border-indigo-300 rounded-md bg-white font-bold text-indigo-950"
+              />
+              <span>
+                the PAYE is <strong>GHS {liveSample.paye.toFixed(2)}</strong>
+              </span>
+              <span className="text-[11px] text-indigo-700">
+                (SSNIT: GHS {liveSample.ssnitEmp.toFixed(2)}, Tier 3: GHS {liveSample.tier3Emp.toFixed(2)}, Taxable: GHS {liveSample.taxable.toFixed(2)})
+              </span>
+            </div>
+            {liveSample.breakdown.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                {liveSample.breakdown.map((b, i) => (
+                  <span key={i} className="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-900">
+                    {b.to === null ? `Above ${b.from.toFixed(0)}` : `${b.from.toFixed(0)}–${b.to.toFixed(0)}`} @ {b.ratePct}%: {b.taxableInBand.toFixed(2)} → <strong>{b.tax.toFixed(2)}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -536,6 +600,10 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
           <button
             type="button"
             onClick={async () => {
+              if (brackets.length === 0 || !hasAboveBand) {
+                notify("error", 'PAYE tax bands must end with an "Above / Remaining income" band before saving.');
+                return;
+              }
               try {
                 await adminApi.patch("/hr/payroll/settings", {
                   ssnitEmployeePct: Number(ssnitEmp) || 0,
@@ -647,6 +715,7 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                             type="button"
                             onClick={() => {
                               setEditingComp(c);
+                              setCompError("");
                               setCompSalary(String(c.basicSalary || 0));
                               setCompMethod(c.paymentMethod === "MOMO" ? "MOMO" : "BANK_TRANSFER");
                               setCompBank(c.bankName || "");
@@ -683,8 +752,8 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
               <button
                 type="button"
                 onClick={async () => {
-                  if (settingsEmpty) {
-                    notify("error", "Payroll settings are empty. Configure PAYE tax bands and SSNIT rates above first.");
+                  if (settingsEmpty || !hasAboveBand) {
+                    notify("error", 'Payroll settings must include PAYE tax bands ending with an "Above / Remaining income" band before generating a run.');
                     return;
                   }
                   try {
@@ -724,6 +793,21 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                   <div className="flex flex-wrap items-center gap-1.5">
                     {canManage && run.status === "DRAFT" && (
                       <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await adminApi.post(`/hr/payroll/runs/${run.id}/regenerate`, {});
+                              notify("success", `Draft payroll ${run.period_month} regenerated with latest saved rates.`);
+                              load();
+                            } catch (err: any) {
+                              notify("error", err?.message || "Regenerate failed.");
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-slate-200 text-slate-900 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Calculator className="size-3" /> Regenerate Draft
+                        </button>
                         <button
                           type="button"
                           onClick={async () => {
@@ -837,15 +921,24 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                           <td className="px-3 py-2">{canViewSalaries ? Number(it.ssnit_tier3_employee || 0).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2">{canViewSalaries ? Number(it.paye_tax).toFixed(2) : "—"}</td>
                           <td className="px-3 py-2 font-bold">{canViewSalaries ? Number(it.net_pay).toFixed(2) : "—"}</td>
-                          <td className="px-3 py-2 text-right">
+                          <td className="px-3 py-2 text-right space-x-1">
                             {canViewSalaries && (
-                              <button
-                                type="button"
-                                onClick={() => downloadPdf(`/hr/payroll/items/${it.id}/payslip`, `Payslip-${run.period_month}-${it.employee_name}.pdf`)}
-                                className="px-2 py-1 bg-slate-100 rounded-md font-bold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Download className="size-3" /> PDF
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setCalcItem({ run, item: it })}
+                                  className="px-2 py-1 bg-indigo-50 text-indigo-700 rounded-md font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Calculator className="size-3" /> View calc
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => downloadPdf(`/hr/payroll/items/${it.id}/payslip`, `Payslip-${run.period_month}-${it.employee_name}.pdf`)}
+                                  className="px-2 py-1 bg-slate-100 rounded-md font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Download className="size-3" /> PDF
+                                </button>
+                              </>
                             )}
                           </td>
                         </tr>
@@ -865,9 +958,16 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              setCompError("");
+              const salaryNum = Number(compSalary);
+              if (!Number.isFinite(salaryNum) || salaryNum < 0) {
+                setCompError("Basic salary must be 0 or greater.");
+                return;
+              }
+              setCompSaving(true);
               try {
                 await adminApi.patch(`/hr/payroll/compensations/${editingComp.employeeId}`, {
-                  basicSalary: Number(compSalary) || 0,
+                  basicSalary: salaryNum,
                   paymentMethod: compMethod,
                   bankName: compBank,
                   bankBranch: compBranch,
@@ -882,12 +982,21 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
                 setEditingComp(null);
                 load();
               } catch (err: any) {
-                notify("error", err?.message || "Failed to update compensation.");
+                const msg = err?.message || "Failed to update compensation.";
+                setCompError(msg);
+                notify("error", msg);
+              } finally {
+                setCompSaving(false);
               }
             }}
             className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 max-h-[90vh] overflow-y-auto"
           >
             <h3 className="font-bold text-sm">Edit Compensation: {editingComp.fullName}</h3>
+            {compError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                {compError}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] font-bold text-slate-600 block mb-1">Basic Salary (GHS)</label>
@@ -947,10 +1056,70 @@ export function HrPayrollTab({ notify }: { notify: (t: "success" | "error", m: s
             )}
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingComp(null)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
-              <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold">Save</button>
+              <button type="button" onClick={() => setEditingComp(null)} disabled={compSaving} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Cancel</button>
+              <button type="submit" disabled={compSaving} className="px-4 py-2 bg-[#0A0060] text-white rounded-xl font-bold disabled:opacity-60">
+                {compSaving ? "Saving..." : "Save"}
+              </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* View PAYE & Payroll Calculation Modal */}
+      {calcItem && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900">Payroll Calculation: {calcItem.item.employee_name}</h3>
+                <p className="text-[11px] text-slate-500">Pay Month: {calcItem.run.period_month} ({calcItem.run.currency})</p>
+              </div>
+              <button type="button" onClick={() => setCalcItem(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div>Gross Pay: <strong>{calcItem.run.currency} {Number(calcItem.item.gross_pay).toFixed(2)}</strong></div>
+              <div>Employee SSNIT: <strong>{calcItem.run.currency} {Number(calcItem.item.ssnit_employee).toFixed(2)}</strong></div>
+              <div>Tier 3 (Emp): <strong>{calcItem.run.currency} {Number(calcItem.item.ssnit_tier3_employee || 0).toFixed(2)}</strong></div>
+              <div>Taxable Income: <strong>{calcItem.run.currency} {Number(calcItem.item.taxable_income || 0).toFixed(2)}</strong></div>
+              <div>Total PAYE: <strong className="text-[#0A0060]">{calcItem.run.currency} {Number(calcItem.item.paye_tax).toFixed(2)}</strong></div>
+              <div>Net Pay: <strong className="text-emerald-700">{calcItem.run.currency} {Number(calcItem.item.net_pay).toFixed(2)}</strong></div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="font-bold text-slate-700">Band-by-Band PAYE Breakdown</div>
+              {(() => {
+                const stored = Array.isArray(calcItem.item.paye_breakdown) && calcItem.item.paye_breakdown.length > 0
+                  ? calcItem.item.paye_breakdown
+                  : null;
+                if (!stored) {
+                  return <p className="text-slate-400">Regenerate this Draft run to store the band-by-band breakdown.</p>;
+                }
+                return (
+                  <table className="w-full text-left border border-slate-200 rounded-xl overflow-hidden text-[11px]">
+                    <thead className="bg-slate-50 text-slate-500">
+                      <tr>
+                        <th className="px-2.5 py-1.5">Band (GHS)</th>
+                        <th className="px-2.5 py-1.5">Rate</th>
+                        <th className="px-2.5 py-1.5">Taxable in Band</th>
+                        <th className="px-2.5 py-1.5 text-right">PAYE</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {stored.map((b: any, i: number) => (
+                        <tr key={i}>
+                          <td className="px-2.5 py-1.5">{b.to === null ? `Above ${Number(b.from).toFixed(2)}` : `${Number(b.from).toFixed(2)} – ${Number(b.to).toFixed(2)}`}</td>
+                          <td className="px-2.5 py-1.5">{Number(b.ratePct).toFixed(2)}%</td>
+                          <td className="px-2.5 py-1.5">{Number(b.taxableInBand).toFixed(2)}</td>
+                          <td className="px-2.5 py-1.5 text-right font-bold">{Number(b.tax).toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
+            </div>
+          </div>
         </div>
       )}
 

@@ -8,6 +8,8 @@ import { UpdateConsultantDto } from './dto/update-consultant.dto';
 import { ConsultationStatus } from '@prisma/client';
 
 
+import { sendResendEmail } from '../common/utils/resend.util';
+
 @Injectable()
 export class ConsultationsService {
   private readonly logger = new Logger(ConsultationsService.name);
@@ -179,6 +181,47 @@ export class ConsultationsService {
       data,
       include: { consultant: true },
     });
+
+    if (dto.assignedConsultant !== undefined || dto.consultantId !== undefined) {
+      const staffName =
+        updated.consultant?.full_name ||
+        (updated.assigned_consultant as any)?.name ||
+        updated.consultant?.email ||
+        (updated.assigned_consultant as any)?.email ||
+        null;
+      const staffEmail = updated.consultant?.email || (updated.assigned_consultant as any)?.email || null;
+      const matchedUser = staffEmail
+        ? await this.prisma.user.findFirst({
+            where: { email: { equals: staffEmail, mode: 'insensitive' }, admin_status: { not: 'REMOVED' } },
+            select: { id: true, name: true, email: true },
+          })
+        : null;
+      const canonicalAgent = matchedUser?.name || staffName || staffEmail || null;
+      await this.prisma.leadPipeline.updateMany({
+        where: { contact_email: { equals: updated.email, mode: 'insensitive' } },
+        data: { assigned_agent: canonicalAgent },
+      });
+      if (staffEmail) {
+        const title = `Consultation assigned: ${updated.first_name} ${updated.last_name}`;
+        const message = `You were assigned to consultation ${updated.reference} (${updated.email}).`;
+        await this.prisma.adminNotification.create({
+          data: {
+            recipient_user_id: matchedUser?.id || null,
+            recipient_email: staffEmail.toLowerCase(),
+            title,
+            message,
+            link: '/consultant?tab=consultations',
+            entity_type: 'CONSULTATION',
+            entity_id: updated.id,
+          },
+        }).catch(() => {});
+        await sendResendEmail({
+          to: staffEmail,
+          subject: `${title} — Dellics Admin`,
+          html: `<p>Hello ${canonicalAgent || staffEmail},</p><p>${message}</p>`,
+        }).catch(() => {});
+      }
+    }
 
     return {
       status: 'success',

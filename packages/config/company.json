@@ -3,6 +3,8 @@
   "accreditationLabel": "IATA Accredited",
   "hq": {
     "address": "House No. GN-0490-2550, Near Farmer's Market, Community 25, Tema, Greater Accra, Ghana",
+    "shortAddress": "Tema Community 25, Accra, Ghana",
+    "gpsCode": "GN-0490-2550",
     "postalAddress": "P.O. Box SK 232, Tema",
     "addressParts": {
       "street": "House No. GN-0490-2550, Near Farmer's Market, Community 25",
@@ -22,7 +24,8 @@
     "whatsappNumber": "233552054174",
     "whatsappUrl": "https://wa.me/233552054174",
     "visaCompliance": "+233 55 304 8388",
-    "visaComplianceRaw": "+233553048388"
+    "visaComplianceRaw": "+233553048388",
+    "displayPair": "+233 552 054 174 | +233 553 048 388"
   },
   "emails": {
     "travelsInfo": "info@dellicstravels.com",

@@ -37,6 +37,9 @@ const STAGES = [
   { id: "LOST", label: "Lost", color: "bg-rose-100 text-rose-800" },
 ];
 
+const stageLabel = (raw?: string | null) =>
+  STAGES.find((s) => s.id === raw)?.label || String(raw || "New").replace(/_/g, " ");
+
 const LOST_REASONS = [
   "Price too high",
   "No response",
@@ -118,6 +121,12 @@ export default function EnquiriesPage() {
   const [convSupplier, setConvSupplier] = useState("");
   const [convPaid, setConvPaid] = useState(true);
 
+  const [staffOptions, setStaffOptions] = useState<Array<{ id: string; name: string; email: string }>>([]);
+  const [followupTarget, setFollowupTarget] = useState<any>(null);
+  const [followupStageAfter, setFollowupStageAfter] = useState<string | null>(null);
+  const [followupDt, setFollowupDt] = useState("");
+  const [followupNote, setFollowupNote] = useState("");
+
   const notify = (type: "success" | "error", text: string) => setToast({ type, text });
 
   const load = useCallback(async () => {
@@ -129,12 +138,14 @@ export default function EnquiriesPage() {
       if (sourceFilter !== "ALL") qs.set("source", sourceFilter);
       if (staffFilter.trim()) qs.set("staff", staffFilter.trim());
       if (search.trim()) qs.set("search", search.trim());
-      const [eRes, cRes] = await Promise.all([
+      const [eRes, cRes, sRes] = await Promise.all([
         adminApi.get<{ data: any }>(`/crm/enquiries?${qs.toString()}`),
         adminApi.get<{ customers: any[] }>("/crm/customers?limit=100").catch(() => ({ customers: [] })),
+        adminApi.get<{ data: any[] }>("/crm/enquiries/staff-options").catch(() => ({ data: [] })),
       ]);
       setData(eRes?.data || null);
       setCustomers(Array.isArray((cRes as any)?.customers) ? (cRes as any).customers : Array.isArray((cRes as any)?.data) ? (cRes as any).data : []);
+      setStaffOptions(Array.isArray(sRes?.data) ? sRes.data : []);
     } catch (err: any) {
       notify("error", err?.message || "Failed to load enquiries.");
     } finally {
@@ -146,10 +157,42 @@ export default function EnquiriesPage() {
     load();
   }, [load]);
 
+  const openFollowupPrompt = (item: any, targetStage?: string) => {
+    setFollowupTarget(item);
+    setFollowupStageAfter(targetStage || null);
+    const d = item.next_followup ? new Date(item.next_followup) : new Date(Date.now() + 2 * 86400000);
+    const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setFollowupDt(localIso);
+    setFollowupNote(item.followup_note || "");
+  };
+
+  const handleStageSelect = (item: any, nextStage: string) => {
+    if (!nextStage || nextStage === item.displayStage) return;
+    if (nextStage === "LOST") {
+      setLostTarget(item);
+      return;
+    }
+    if (nextStage === "QUOTATION_SENT") {
+      openFollowupPrompt(item, "QUOTATION_SENT");
+      return;
+    }
+    moveStage(item.id, nextStage);
+  };
+
+  const assignStaff = async (leadId: string, assignedAgent: string) => {
+    try {
+      await adminApi.patch(`/crm/enquiries/${leadId}/assign`, { assignedAgent });
+      notify("success", assignedAgent ? `Assigned to ${assignedAgent}.` : "Unassigned.");
+      load();
+    } catch (err: any) {
+      notify("error", err?.message || "Could not assign staff.");
+    }
+  };
+
   const moveStage = async (leadId: string, stage: string, reason?: string) => {
     try {
       await adminApi.patch(`/crm/enquiries/${leadId}/stage`, { stage, lostReason: reason });
-      notify("success", `Moved to ${stage.replace("_", " ")}.`);
+      notify("success", `Moved to ${stageLabel(stage)}.`);
       load();
     } catch (err: any) {
       notify("error", err?.message || "Could not move enquiry.");
@@ -340,6 +383,37 @@ export default function EnquiriesPage() {
                           <AlertCircle className="size-3" /> Follow-up due
                         </div>
                       )}
+                      {item.next_followup && (
+                        <div className="text-[10px] text-slate-500">
+                          Follow-up: {new Date(item.next_followup).toLocaleString()}
+                          {item.followup_note ? ` — ${item.followup_note}` : ""}
+                        </div>
+                      )}
+                      {canManage && (
+                        <div className="grid grid-cols-2 gap-1 pt-0.5">
+                          <select
+                            aria-label="Move to stage"
+                            value={item.displayStage}
+                            onChange={(e) => handleStageSelect(item, e.target.value)}
+                            className="px-1.5 py-1 border border-slate-200 rounded text-[10px] bg-slate-50 font-semibold text-slate-700"
+                          >
+                            {STAGES.map((s) => (
+                              <option key={s.id} value={s.id}>{s.label}</option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Assign staff"
+                            value={item.assigned_agent || ""}
+                            onChange={(e) => assignStaff(item.id, e.target.value)}
+                            className="px-1.5 py-1 border border-slate-200 rounded text-[10px] bg-slate-50 font-semibold text-slate-700"
+                          >
+                            <option value="">Assign staff...</option>
+                            {staffOptions.map((st) => (
+                              <option key={st.id} value={st.name}>{st.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                       {(item.quotations || []).length > 0 && (
                         <div className="space-y-1 pt-1 border-t border-slate-100">
                           {item.quotations.slice(0, 2).map((q: any) => (
@@ -354,6 +428,7 @@ export default function EnquiriesPage() {
                                       try {
                                         await adminApi.post(`/crm/quotations/${q.id}/email`, {});
                                         notify("success", "Quotation emailed.");
+                                        openFollowupPrompt(item);
                                         load();
                                       } catch (err: any) {
                                         notify("error", err?.message || "Failed to email quotation.");
@@ -365,6 +440,25 @@ export default function EnquiriesPage() {
                                     <Send className="size-3" />
                                   </button>
                                 )}
+                                {canDelete && q.status !== "ACCEPTED" && !item.won_booking_id && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (!confirm(`Delete quotation ${q.quote_number}?`)) return;
+                                      try {
+                                        await adminApi.delete(`/crm/quotations/${q.id}`);
+                                        notify("success", "Quotation deleted.");
+                                        load();
+                                      } catch (err: any) {
+                                        notify("error", err?.message || "Could not delete quotation.");
+                                      }
+                                    }}
+                                    className="text-rose-600 cursor-pointer"
+                                    title="Delete Quotation"
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -372,10 +466,18 @@ export default function EnquiriesPage() {
                       )}
                       <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">
                         <button type="button" onClick={() => setHistoryTarget(item)} className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-semibold cursor-pointer inline-flex items-center gap-0.5">
-                          <History className="size-2.5" /> History
+                          <History className="size-2.5" /> Details
                         </button>
                         {canManage && (
                           <>
+                            <button
+                              type="button"
+                              onClick={() => openFollowupPrompt(item)}
+                              className="px-1.5 py-0.5 bg-amber-50 text-amber-800 rounded text-[10px] font-semibold cursor-pointer"
+                              title="Edit follow-up date"
+                            >
+                              Follow-up
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -422,16 +524,25 @@ export default function EnquiriesPage() {
                             )}
                           </>
                         )}
-                        {canDelete && !item.won_booking_id && (item.quotations || []).length === 0 && (
+                        {canDelete && !item.won_booking_id && (
                           <button
                             type="button"
                             onClick={async () => {
-                              if (!confirm(`Are you sure you want to delete enquiry "${item.contact_name}"?`)) return;
-                              await adminApi.delete(`/crm/enquiries/${item.id}`);
-                              notify("success", "Enquiry deleted.");
-                              load();
+                              const qCount = (item.quotations || []).length;
+                              const msg = qCount > 0
+                                ? `Delete enquiry "${item.contact_name}" and its ${qCount} unaccepted quotation(s)?`
+                                : `Are you sure you want to delete enquiry "${item.contact_name}"?`;
+                              if (!confirm(msg)) return;
+                              try {
+                                await adminApi.delete(`/crm/enquiries/${item.id}`);
+                                notify("success", "Enquiry deleted.");
+                                load();
+                              } catch (err: any) {
+                                notify("error", err?.message || "Could not delete enquiry.");
+                              }
                             }}
                             className="px-1.5 py-0.5 bg-rose-50 text-rose-600 rounded text-[10px] cursor-pointer ml-auto"
+                            title="Delete Enquiry"
                           >
                             <Trash2 className="size-2.5" />
                           </button>
@@ -446,7 +557,7 @@ export default function EnquiriesPage() {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-left min-w-[780px]">
+          <table className="w-full text-left min-w-[880px]">
             <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Customer</th>
@@ -455,17 +566,73 @@ export default function EnquiriesPage() {
                 <th className="px-4 py-3">Value</th>
                 <th className="px-4 py-3">Staff</th>
                 <th className="px-4 py-3">Days</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {(data?.items || []).map((item: any) => (
                 <tr key={item.id}>
-                  <td className="px-4 py-2.5 font-bold">{item.contact_name || item.user?.name}</td>
+                  <td className="px-4 py-2.5 font-bold">
+                    {item.contact_name || item.user?.name}
+                    {item.followupDue && (
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px]">Follow-up due</span>
+                    )}
+                  </td>
                   <td className="px-4 py-2.5">{item.interest} {item.destination ? `· ${item.destination}` : ""}</td>
-                  <td className="px-4 py-2.5 font-semibold">{item.displayStage}</td>
+                  <td className="px-4 py-2.5 font-semibold">
+                    {canManage ? (
+                      <select
+                        value={item.displayStage}
+                        onChange={(e) => handleStageSelect(item, e.target.value)}
+                        className="px-2 py-1 border border-slate-200 rounded-lg text-[11px] bg-white font-semibold"
+                      >
+                        {STAGES.map((s) => (
+                          <option key={s.id} value={s.id}>{s.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      stageLabel(item.displayStage)
+                    )}
+                  </td>
                   <td className="px-4 py-2.5">{item.currency} {Number(item.estimated_value || 0).toFixed(2)}</td>
-                  <td className="px-4 py-2.5">{item.assigned_agent || "—"}</td>
+                  <td className="px-4 py-2.5">
+                    {canManage ? (
+                      <select
+                        value={item.assigned_agent || ""}
+                        onChange={(e) => assignStaff(item.id, e.target.value)}
+                        className="px-2 py-1 border border-slate-200 rounded-lg text-[11px] bg-white"
+                      >
+                        <option value="">Unassigned</option>
+                        {staffOptions.map((st) => (
+                          <option key={st.id} value={st.name}>{st.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      item.assigned_agent || "Unassigned"
+                    )}
+                  </td>
                   <td className="px-4 py-2.5">{item.daysInStage}d</td>
+                  <td className="px-4 py-2.5 text-right space-x-1">
+                    <button type="button" onClick={() => setHistoryTarget(item)} className="px-2 py-1 bg-slate-100 rounded text-[11px] font-semibold">Details</button>
+                    {canDelete && !item.won_booking_id && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Delete enquiry "${item.contact_name}"?`)) return;
+                          try {
+                            await adminApi.delete(`/crm/enquiries/${item.id}`);
+                            notify("success", "Enquiry deleted.");
+                            load();
+                          } catch (err: any) {
+                            notify("error", err?.message || "Could not delete enquiry.");
+                          }
+                        }}
+                        className="px-2 py-1 bg-rose-50 text-rose-600 rounded text-[11px] font-semibold"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -567,8 +734,17 @@ export default function EnquiriesPage() {
             </select>
           </div>
           <div>
-            <FormLabel label="Next Follow-up Date" />
-            <input type="date" value={enqFollowup} onChange={(e) => setEnqFollowup(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <FormLabel label="Assigned to" />
+            <select value={enqStaff} onChange={(e) => setEnqStaff(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+              <option value="">Unassigned</option>
+              {staffOptions.map((st) => (
+                <option key={st.id} value={st.name}>{st.name} ({st.email})</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <FormLabel label="Next Follow-up Date &amp; Time" />
+            <input type="datetime-local" value={enqFollowup} onChange={(e) => setEnqFollowup(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
           </div>
         </div>
       </QuickFormModal>
@@ -717,18 +893,52 @@ export default function EnquiriesPage() {
         </div>
       </QuickFormModal>
 
-      {/* Stage History Modal */}
+      {/* Stage History & Detail Modal */}
       {historyTarget && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3">
             <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-              <h3 className="font-bold text-sm">Stage History: {historyTarget.contact_name}</h3>
+              <h3 className="font-bold text-sm">Enquiry Details &amp; History: {historyTarget.contact_name}</h3>
               <button onClick={() => setHistoryTarget(null)}><X className="size-4" /></button>
             </div>
+            {canManage && (
+              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <FormLabel label="Move to stage" />
+                  <select
+                    value={historyTarget.displayStage}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHistoryTarget(null);
+                      handleStageSelect(historyTarget, val);
+                    }}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-semibold"
+                  >
+                    {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <FormLabel label="Assigned to" />
+                  <select
+                    value={historyTarget.assigned_agent || ""}
+                    onChange={(e) => {
+                      assignStaff(historyTarget.id, e.target.value);
+                      setHistoryTarget(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-semibold"
+                  >
+                    <option value="">Unassigned</option>
+                    {staffOptions.map((st) => <option key={st.id} value={st.name}>{st.name}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {(historyTarget.stage_history || []).map((h: any) => (
                 <div key={h.id} className="p-2.5 rounded-xl bg-slate-50">
-                  <div className="font-bold">{h.from_stage ? `${h.from_stage} → ${h.to_stage}` : h.to_stage}</div>
+                  <div className="font-bold">
+                    {h.from_stage ? `${stageLabel(h.from_stage)} → ${stageLabel(h.to_stage)}` : stageLabel(h.to_stage)}
+                  </div>
                   <div className="text-[11px] text-slate-500">{h.moved_by || "System"} · {new Date(h.created_at).toLocaleString()}</div>
                   {h.note && <div className="text-[11px] text-slate-700 mt-0.5">{h.note}</div>}
                 </div>
@@ -737,6 +947,44 @@ export default function EnquiriesPage() {
           </div>
         </div>
       )}
+
+      {/* Follow-up Date/Time Modal */}
+      <QuickFormModal
+        open={Boolean(followupTarget)}
+        title={`Schedule Follow-up: ${followupTarget?.contact_name || ""}`}
+        description={followupStageAfter ? `Set a follow-up reminder before moving to ${stageLabel(followupStageAfter)}.` : "Update the next follow-up date and time."}
+        onClose={() => { setFollowupTarget(null); setFollowupStageAfter(null); }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (followupStageAfter) {
+            await adminApi.patch(`/crm/enquiries/${followupTarget.id}/stage`, {
+              stage: followupStageAfter,
+              nextFollowup: followupDt || null,
+              followupNote,
+            });
+            notify("success", `Moved to ${stageLabel(followupStageAfter)} with follow-up reminder.`);
+          } else {
+            await adminApi.patch(`/crm/enquiries/${followupTarget.id}/followup`, {
+              nextFollowup: followupDt || null,
+              followupNote,
+            });
+            notify("success", "Follow-up date updated.");
+          }
+          setFollowupTarget(null);
+          setFollowupStageAfter(null);
+          load();
+        }}
+        submitLabel="Save Follow-up"
+      >
+        <div>
+          <FormLabel label="Follow-up Date &amp; Time" required />
+          <input required type="datetime-local" value={followupDt} onChange={(e) => setFollowupDt(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+        </div>
+        <div>
+          <FormLabel label="Follow-up Note" />
+          <input value={followupNote} onChange={(e) => setFollowupNote(e.target.value)} placeholder="e.g. Call to confirm ticket fare" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+        </div>
+      </QuickFormModal>
 
       {/* Multi-step Wizard: New Enquiry with Quotation */}
       <StepWizardModal

@@ -62,6 +62,146 @@ export class EnquiriesService {
     return null;
   }
 
+  private async notifyAssignedStaff(staffValue: string | null | undefined, lead: any, actorName: string) {
+    const raw = (staffValue || '').trim();
+    if (!raw) return;
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        admin_status: { not: 'REMOVED' },
+        OR: [
+          { email: { equals: raw, mode: 'insensitive' } },
+          { name: { equals: raw, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, email: true },
+    });
+
+    const recipientEmail = user?.email || (raw.includes('@') ? raw : '');
+    if (!recipientEmail) return;
+
+    const clientName = lead.contact_name || lead.user?.name || 'Client';
+    const title = `Enquiry assigned: ${clientName}`;
+    const message = `${actorName} assigned enquiry for ${clientName} (${lead.interest || 'General'}) to you.`;
+
+    await this.prisma.adminNotification.create({
+      data: {
+        recipient_user_id: user?.id || null,
+        recipient_email: recipientEmail.toLowerCase(),
+        title,
+        message,
+        link: '/enquiries',
+        entity_type: 'ENQUIRY',
+        entity_id: lead.id,
+      },
+    });
+
+    await sendResendEmail({
+      to: recipientEmail,
+      subject: `${title} — Dellics Admin`,
+      html: `<p>Hello ${user?.name || recipientEmail},</p><p>${message}</p><p><strong>Email:</strong> ${lead.contact_email || '—'}<br/><strong>Phone:</strong> ${lead.contact_phone || '—'}<br/><strong>Destination:</strong> ${lead.destination || '—'}</p><p>Open Enquiries in the Admin Dashboard to follow up.</p>`,
+    }).catch(() => {});
+  }
+
+  private async syncAssignmentToConsult(lead: any, assignedValue: string | null) {
+    const email = (lead.contact_email || lead.user?.email || '').trim().toLowerCase();
+    if (!email) return;
+
+    let staffName = assignedValue?.trim() || null;
+    let staffEmail: string | null = null;
+    if (staffName) {
+      const staffUser = await this.prisma.user.findFirst({
+        where: {
+          OR: [
+            { email: { equals: staffName, mode: 'insensitive' } },
+            { name: { equals: staffName, mode: 'insensitive' } },
+          ],
+        },
+        select: { name: true, email: true },
+      });
+      if (staffUser) {
+        staffName = staffUser.name;
+        staffEmail = staffUser.email;
+      } else if (staffName.includes('@')) {
+        staffEmail = staffName;
+      }
+    }
+
+    const matchedConsultant = staffEmail || staffName
+      ? await this.prisma.consultant.findFirst({
+          where: {
+            OR: [
+              ...(staffEmail ? [{ email: { equals: staffEmail, mode: 'insensitive' as const } }] : []),
+              ...(staffName ? [{ full_name: { equals: staffName, mode: 'insensitive' as const } }] : []),
+            ],
+          },
+          select: { id: true, full_name: true, email: true, phone: true },
+        })
+      : null;
+
+    await this.prisma.consultationRequest.updateMany({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      data: {
+        ...(matchedConsultant ? { consultant_id: matchedConsultant.id } : {}),
+        ...(staffName || staffEmail
+          ? {
+              assigned_consultant: {
+                id: matchedConsultant?.id || null,
+                name: matchedConsultant?.full_name || staffName,
+                email: matchedConsultant?.email || staffEmail,
+                phone: matchedConsultant?.phone || null,
+              },
+            }
+          : { consultant_id: null, assigned_consultant: Prisma.DbNull }),
+      },
+    });
+
+    await this.prisma.studyApplication.updateMany({
+      where: { applicant_email: { equals: email, mode: 'insensitive' } },
+      data: {
+        assigned_consultant_id: matchedConsultant?.id || null,
+        assigned_consultant_name: staffName || null,
+      },
+    });
+  }
+
+  async listStaffOptions() {
+    const users = await this.prisma.user.findMany({
+      where: {
+        admin_role_id: { not: null },
+        admin_status: { in: ['ACTIVE', 'INVITED'] },
+      },
+      select: { id: true, name: true, email: true },
+      orderBy: { name: 'asc' },
+    });
+    return { status: 'success', data: users };
+  }
+
+  async listMyNotifications(adminUser: any) {
+    const email = (adminUser?.email || '').trim().toLowerCase();
+    if (!email) return { status: 'success', data: [], unreadCount: 0 };
+    const items = await this.prisma.adminNotification.findMany({
+      where: { recipient_email: { equals: email, mode: 'insensitive' } },
+      orderBy: { created_at: 'desc' },
+      take: 30,
+    });
+    const unreadCount = items.filter((n) => !n.is_read).length;
+    return { status: 'success', data: items, unreadCount };
+  }
+
+  async markNotificationsRead(adminUser: any, id?: string) {
+    const email = (adminUser?.email || '').trim().toLowerCase();
+    if (!email) return { status: 'success' };
+    await this.prisma.adminNotification.updateMany({
+      where: {
+        recipient_email: { equals: email, mode: 'insensitive' },
+        ...(id ? { id } : { is_read: false }),
+      },
+      data: { is_read: true, read_at: new Date() },
+    });
+    return { status: 'success' };
+  }
+
   private async logAudit(adminUser: any, action: string, details: any) {
     await this.rolesService.logAudit({
       actorId: adminUser?.id || 'system',
@@ -133,7 +273,15 @@ export class EnquiriesService {
           const ag = (l.assigned_agent || '').toLowerCase();
           const meEmail = (params.currentUserEmail || '').toLowerCase();
           const meName = (params.currentUserName || '').toLowerCase();
-          if (!ag || (ag !== meEmail && ag !== meName && !ag.includes(meName || '___'))) return false;
+          if (
+            !ag ||
+            (ag !== meEmail &&
+              ag !== meName &&
+              !(meName && ag.includes(meName)) &&
+              !(meName && meName.includes(ag)))
+          ) {
+            return false;
+          }
         }
         if (params.tab === 'FOLLOWUP' && !l.followupDue) return false;
         if (params.search) {
@@ -273,12 +421,78 @@ export class EnquiriesService {
     }
 
     await this.logAudit(adminUser, 'ENQUIRY_CREATED', { leadId: created.id, contactName: created.contact_name });
+    if (created.assigned_agent) {
+      await this.syncAssignmentToConsult(created, created.assigned_agent);
+      await this.notifyAssignedStaff(created.assigned_agent, created, actor);
+    }
     return { status: 'success', data: created };
+  }
+
+  async assignEnquiryStaff(id: string, body: { assignedAgent?: string }, adminUser: any) {
+    const existing = await this.prisma.leadPipeline.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+    if (!existing) throw new NotFoundException('Enquiry not found.');
+
+    const assignedAgent = body.assignedAgent?.trim() || null;
+    const actor = adminUser?.name || adminUser?.email || 'Staff';
+    const updated = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: { assigned_agent: assignedAgent },
+      include: { user: true },
+    });
+
+    await this.prisma.leadStageHistory.create({
+      data: {
+        lead_id: id,
+        from_stage: normalizeStage(existing.stage),
+        to_stage: normalizeStage(existing.stage),
+        moved_by: actor,
+        note: assignedAgent ? `Assigned to ${assignedAgent}` : 'Unassigned',
+      },
+    });
+
+    await this.syncAssignmentToConsult(updated, assignedAgent);
+    if (assignedAgent) {
+      await this.notifyAssignedStaff(assignedAgent, updated, actor);
+    }
+    await this.logAudit(adminUser, 'ENQUIRY_ASSIGNED', { leadId: id, assignedAgent });
+    return { status: 'success', data: updated };
+  }
+
+  async updateEnquiryFollowup(
+    id: string,
+    body: { nextFollowup?: string | null; followupNote?: string | null },
+    adminUser: any,
+  ) {
+    const existing = await this.prisma.leadPipeline.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Enquiry not found.');
+
+    const nextFollowup = body.nextFollowup ? new Date(body.nextFollowup) : null;
+    if (nextFollowup && Number.isNaN(nextFollowup.getTime())) {
+      throw new BadRequestException('Invalid follow-up date/time.');
+    }
+
+    const updated = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: {
+        next_followup: nextFollowup,
+        ...(body.followupNote !== undefined ? { followup_note: body.followupNote?.trim() || null } : {}),
+      },
+    });
+
+    await this.logAudit(adminUser, 'ENQUIRY_FOLLOWUP_UPDATED', {
+      leadId: id,
+      nextFollowup: nextFollowup?.toISOString() || null,
+      followupNote: updated.followup_note,
+    });
+    return { status: 'success', data: updated };
   }
 
   async moveEnquiryStage(
     id: string,
-    body: { stage: string; lostReason?: string; note?: string },
+    body: { stage: string; lostReason?: string; note?: string; nextFollowup?: string | null; followupNote?: string | null },
     adminUser: any,
   ) {
     const existing = await this.prisma.leadPipeline.findUnique({ where: { id } });
@@ -289,11 +503,14 @@ export class EnquiriesService {
     }
 
     const actor = adminUser?.name || adminUser?.email || 'Staff';
+    const nextFollowup = body.nextFollowup ? new Date(body.nextFollowup) : undefined;
     const updated = await this.prisma.leadPipeline.update({
       where: { id },
       data: {
         stage: targetStage as any,
         ...(body.lostReason !== undefined ? { lost_reason: body.lostReason?.trim() || null } : {}),
+        ...(nextFollowup !== undefined && !Number.isNaN(nextFollowup.getTime()) ? { next_followup: nextFollowup } : {}),
+        ...(body.followupNote !== undefined ? { followup_note: body.followupNote?.trim() || null } : {}),
       },
     });
 
@@ -615,18 +832,43 @@ export class EnquiriesService {
     return { status: 'success', data: { booking, leadStage: nextStage } };
   }
 
+  async deleteQuotation(quoteId: string, adminUser: any) {
+    const quote = await this.prisma.quotation.findUnique({
+      where: { id: quoteId },
+      include: { lead: true },
+    });
+    if (!quote) throw new NotFoundException('Quotation not found.');
+    if (quote.status === 'ACCEPTED' || quote.lead?.won_booking_id) {
+      throw new BadRequestException('Accepted or converted quotations cannot be deleted.');
+    }
+    await this.prisma.quotation.delete({ where: { id: quoteId } });
+    await this.logAudit(adminUser, 'QUOTATION_DELETED', {
+      quoteId,
+      quoteNumber: quote.quote_number,
+      leadId: quote.lead_id,
+    });
+    return { status: 'success' };
+  }
+
   async deleteEnquiry(id: string, adminUser: any) {
     const existing = await this.prisma.leadPipeline.findUnique({
       where: { id },
-      include: { _count: { select: { quotations: true } } },
+      include: { quotations: true },
     });
     if (!existing) throw new NotFoundException('Enquiry not found.');
-    if (existing.won_booking_id || existing._count.quotations > 0) {
+    if (existing.won_booking_id) {
       throw new BadRequestException(
-        'Enquiries with a quotation or booking cannot be deleted. Mark as Lost or Archive instead.',
+        'Enquiries converted to a booking cannot be deleted. Mark as Lost or Archive instead.',
       );
     }
-    await this.prisma.leadPipeline.delete({ where: { id } });
+    if ((existing.quotations || []).some((q) => q.status === 'ACCEPTED')) {
+      throw new BadRequestException('Enquiries with an accepted quotation cannot be deleted.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.quotation.deleteMany({ where: { lead_id: id } });
+      await tx.leadStageHistory.deleteMany({ where: { lead_id: id } });
+      await tx.leadPipeline.delete({ where: { id } });
+    });
     await this.logAudit(adminUser, 'ENQUIRY_DELETED', { leadId: id, contactName: existing.contact_name });
     return { status: 'success' };
   }

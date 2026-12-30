@@ -224,30 +224,28 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
         setLeaveTypeId(meRes.data.leaveTypes[0].id);
       }
 
-      if (canViewPeople) {
-        const res = await adminApi.get<{ data: any[] }>(`/hr/employees${empSearch ? `?search=${encodeURIComponent(empSearch)}` : ""}`);
-        setEmployees(Array.isArray(res?.data) ? res.data : []);
-      }
-      if (canViewLeave) {
-        const res = await adminApi.get<{ data: any[] }>("/hr/leave");
-        setLeaveRequests(Array.isArray(res?.data) ? res.data : []);
-      }
-      if (canViewOps) {
-        const res = await adminApi.get<{ data: any }>("/hr/operations");
-        setOpsData(res?.data || { checklists: [], docRequests: [] });
-      }
-      if (canViewPolicies) {
-        const res = await adminApi.get<{ data: any }>("/hr/policies");
-        setPoliciesData(res?.data || { policies: [], activeEmployeesCount: 0 });
-      }
-      if (canViewHiring) {
-        const res = await adminApi.get<{ data: any[] }>("/hr/hiring/jobs");
-        setJobs(Array.isArray(res?.data) ? res.data : []);
-      }
-      if (canManageSettings) {
-        const res = await adminApi.get<{ data: any }>("/hr/settings");
-        setHrSettings(res?.data || null);
-      }
+      await Promise.all([
+        canViewPeople
+          ? adminApi
+              .get<{ data: any[] }>(`/hr/employees${empSearch ? `?search=${encodeURIComponent(empSearch)}` : ""}`)
+              .then((res) => setEmployees(Array.isArray(res?.data) ? res.data : []))
+          : Promise.resolve(),
+        canViewLeave
+          ? adminApi.get<{ data: any[] }>("/hr/leave").then((res) => setLeaveRequests(Array.isArray(res?.data) ? res.data : []))
+          : Promise.resolve(),
+        canViewOps
+          ? adminApi.get<{ data: any }>("/hr/operations").then((res) => setOpsData(res?.data || { checklists: [], docRequests: [] }))
+          : Promise.resolve(),
+        canViewPolicies
+          ? adminApi.get<{ data: any }>("/hr/policies").then((res) => setPoliciesData(res?.data || { policies: [], activeEmployeesCount: 0 }))
+          : Promise.resolve(),
+        canViewHiring
+          ? adminApi.get<{ data: any[] }>("/hr/hiring/jobs").then((res) => setJobs(Array.isArray(res?.data) ? res.data : []))
+          : Promise.resolve(),
+        canManageSettings
+          ? adminApi.get<{ data: any }>("/hr/settings").then((res) => setHrSettings(res?.data || null))
+          : Promise.resolve(),
+      ]);
     } catch (err: any) {
       notify("error", err?.message || "Failed to load HR data.");
     } finally {
@@ -418,7 +416,7 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
     <div className="space-y-6 max-w-7xl mx-auto">
       {toast && (
         <div
-          className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between ${
+          className={`fixed top-4 right-4 z-[999] max-w-md p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-3 shadow-xl ${
             toast.type === "success"
               ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
               : "bg-rose-50 text-rose-800 border border-rose-200"

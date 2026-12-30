@@ -122,10 +122,10 @@ export class SimpleA4Pdf {
     str: string,
     x: number,
     topY: number,
-    opts?: { bold?: boolean; size?: number; color?: string; alignRightWidth?: number },
+    opts?: { bold?: boolean; italic?: boolean; size?: number; color?: string; alignRightWidth?: number },
   ) {
     const size = opts?.size ?? 9;
-    const font = opts?.bold ? 'F2' : 'F1';
+    const font = opts?.italic ? 'F3' : opts?.bold ? 'F2' : 'F1';
     const color = opts?.color ?? '#0F172A';
     const clean = escapePdfText(str);
     let drawX = x;
@@ -172,11 +172,12 @@ export class SimpleA4Pdf {
     const objects: Buffer[] = [];
     const pageObjIds: number[] = [];
 
-    // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold
+    // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold, 5: Helvetica-Oblique
     objects.push(Buffer.from('<< /Type /Catalog /Pages 2 0 R >>', 'utf8'));
     objects.push(Buffer.alloc(0)); // placeholder for Pages
     objects.push(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', 'utf8'));
     objects.push(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>', 'utf8'));
+    objects.push(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>', 'utf8'));
 
     // Image XObjects
     const xObjectEntries: string[] = [];
@@ -208,7 +209,7 @@ export class SimpleA4Pdf {
       const pageId = objects.length + 1;
       objects.push(
         Buffer.from(
-          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.pageWidth} ${this.pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${xObjectDict} >> /Contents ${contentId} 0 R >>`,
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.pageWidth} ${this.pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> ${xObjectDict} >> /Contents ${contentId} 0 R >>`,
           'utf8',
         ),
       );
