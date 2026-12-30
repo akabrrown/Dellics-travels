@@ -33,5 +33,13 @@
     "consultAdmissions": "admissions@dellicseducation.com",
     "consultSupport": "support@dellicseducation.com",
     "consultPartnerships": "partnerships@dellicseducation.com"
+  },
+  "paymentDetails": {
+    "bankName": "",
+    "bankBranch": "",
+    "accountName": "",
+    "accountNumber": "",
+    "momoNetwork": "",
+    "momoNumber": ""
   }
 }

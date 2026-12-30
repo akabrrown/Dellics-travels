@@ -10,6 +10,15 @@ import { DELLICS_SHARED } from '@dellics/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
 import { SimpleA4Pdf } from '../invoices/pdf-builder.util';
+import {
+  DOC_NAVY,
+  DOC_ORANGE,
+  DOC_SLATE,
+  DOC_MUTED,
+  drawDellicsDocFooter,
+  drawDellicsDocHeader,
+  getCompanyPaymentLines,
+} from '../invoices/doc-templates.util';
 import { sendResendEmail } from '../common/utils/resend.util';
 
 export const ENQUIRY_STAGES = [
@@ -391,6 +400,7 @@ export class EnquiriesService {
         next_followup: dto.nextFollowup ? new Date(dto.nextFollowup) : null,
         assigned_agent: dto.assignedAgent?.trim() || null,
         notes: dto.notes?.trim() || null,
+        wizard_data: dto.wizardData && typeof dto.wizardData === 'object' ? dto.wizardData : {},
         source_type: 'MANUAL',
         created_by_name: actor,
         status: 'ACTIVE',
@@ -426,6 +436,301 @@ export class EnquiriesService {
       await this.notifyAssignedStaff(created.assigned_agent, created, actor);
     }
     return { status: 'success', data: created };
+  }
+
+  async updateEnquiryWizard(id: string, dto: any, adminUser: any) {
+    const existing = await this.prisma.leadPipeline.findUnique({ where: { id }, include: { user: true } });
+    if (!existing) throw new NotFoundException('Enquiry not found.');
+
+    const actor = adminUser?.name || adminUser?.email || 'Staff';
+    const updated = await this.prisma.leadPipeline.update({
+      where: { id },
+      data: {
+        ...(dto.contactName !== undefined ? { contact_name: dto.contactName?.trim() || existing.contact_name } : {}),
+        ...(dto.contactEmail !== undefined ? { contact_email: dto.contactEmail?.trim().toLowerCase() || null } : {}),
+        ...(dto.contactPhone !== undefined ? { contact_phone: dto.contactPhone?.trim() || null } : {}),
+        ...(dto.interest !== undefined ? { interest: dto.interest?.trim() || null } : {}),
+        ...(dto.destination !== undefined ? { destination: dto.destination?.trim() || null } : {}),
+        ...(dto.travelDates !== undefined ? { travel_dates: dto.travelDates?.trim() || null } : {}),
+        ...(dto.peopleCount !== undefined ? { people_count: Math.max(1, Number(dto.peopleCount) || 1) } : {}),
+        ...(dto.estimatedValue !== undefined
+          ? { estimated_value: dto.estimatedValue ? new Prisma.Decimal(Number(dto.estimatedValue).toFixed(2)) : null }
+          : {}),
+        ...(dto.currency !== undefined ? { currency: dto.currency || 'GHS' } : {}),
+        ...(dto.assignedAgent !== undefined ? { assigned_agent: dto.assignedAgent?.trim() || null } : {}),
+        ...(dto.nextFollowup !== undefined ? { next_followup: dto.nextFollowup ? new Date(dto.nextFollowup) : null } : {}),
+        ...(dto.followupNote !== undefined ? { followup_note: dto.followupNote?.trim() || null } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        ...(dto.wizardData !== undefined ? { wizard_data: dto.wizardData || {} } : {}),
+      },
+      include: { user: true },
+    });
+
+    if (dto.assignedAgent !== undefined && dto.assignedAgent !== existing.assigned_agent) {
+      await this.syncAssignmentToConsult(updated, updated.assigned_agent);
+      if (updated.assigned_agent) {
+        await this.notifyAssignedStaff(updated.assigned_agent, updated, actor);
+      }
+    }
+
+    await this.logAudit(adminUser, 'ENQUIRY_WIZARD_UPDATED', { leadId: id });
+    return { status: 'success', data: updated };
+  }
+
+  async buildEnquiryPdf(
+    id: string,
+    includeStaffPage = true,
+  ): Promise<{ filename: string; buffer: Buffer; lead: any }> {
+    const lead = await this.prisma.leadPipeline.findUnique({
+      where: { id },
+      include: { user: true, quotations: { orderBy: { created_at: 'desc' }, take: 1 } },
+    });
+    if (!lead) throw new NotFoundException('Enquiry not found.');
+
+    const w: any = lead.wizard_data && typeof lead.wizard_data === 'object' ? lead.wizard_data : {};
+    const step1 = w.step1 || {};
+    const step2 = w.step2 || {};
+    const step3 = w.step3 || {};
+    const services: string[] = Array.isArray(step1.services) ? step1.services : [];
+
+    const pdf = new SimpleA4Pdf();
+    const logoBuf = this.getLogoBuffer();
+    const totalPages = includeStaffPage ? 3 : 2;
+
+    const drawStepBar = (active: 1 | 2 | 3) => {
+      const steps = ['01 CUSTOMER & TRIP', '02 SERVICE DETAILS', '03 INTERNAL USE'];
+      steps.forEach((lbl, idx) => {
+        const x = 36 + idx * 176;
+        const isActive = idx + 1 === active;
+        pdf.box(x, 100, 170, 20, {
+          fillHex: isActive ? DOC_NAVY : '#F1F5F9',
+          strokeHex: isActive ? DOC_NAVY : '#CBD5E1',
+          lineWidth: 0.6,
+        });
+        pdf.text(lbl, x + 8, 106, {
+          bold: true,
+          size: 7.5,
+          color: isActive ? '#FFFFFF' : DOC_SLATE,
+        });
+      });
+    };
+
+    const drawField = (x: number, y: number, wBox: number, label: string, val: string, h = 19) => {
+      pdf.text(label, x, y, { size: 7.5, color: DOC_MUTED });
+      pdf.box(x, y + 9, wBox, h, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+      if (val) {
+        pdf.wrapText(String(val), x + 5, y + 14, Math.max(20, Math.floor(wBox / 5.2)), 9.5, {
+          size: 8.2,
+          color: '#0F172A',
+        });
+      }
+    };
+
+    // PAGE 1: 01 Customer & Trip
+    drawDellicsDocHeader(pdf, logoBuf, { subtitleLeft: 'CUSTOMER ENQUIRY WIZARD' });
+    drawStepBar(1);
+    let y = 132;
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('01  Customer information', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawField(36, y, 256, 'Full name *', step1.fullName || lead.contact_name || lead.user?.name || '');
+    drawField(302, y, 257, 'Company / organisation (if applicable)', step1.company || '');
+    y += 33;
+    drawField(36, y, 256, 'Phone / WhatsApp *', step1.phone || lead.contact_phone || lead.user?.phone || '');
+    drawField(302, y, 257, 'Email address', step1.email || lead.contact_email || lead.user?.email || '');
+    y += 33;
+    drawField(36, y, 256, 'Country of residence / city', step1.countryCity || '');
+    drawField(302, y, 257, 'Preferred contact method', step1.preferredContact || '');
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('02  What can we help you with?', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    const allServices = [
+      'Flight reservations',
+      'Hotels / accommodation',
+      'Tours & holiday packages',
+      'Visa assistance',
+      'Airport transfers / car hire',
+      'Travel insurance',
+      'eSIM / connectivity',
+      'Diaspora / Ghana tours',
+      'Travel consultation',
+      'Corporate / group travel',
+      'Other service',
+    ];
+    allServices.forEach((srv, i) => {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const sx = 36 + col * 176;
+      const sy = y + row * 17;
+      const checked = services.some((s) => s.toLowerCase() === srv.toLowerCase());
+      pdf.box(sx, sy, 10, 10, { fillHex: checked ? DOC_NAVY : '#FFFFFF', strokeHex: DOC_NAVY, lineWidth: 0.6 });
+      if (checked) pdf.text('X', sx + 2, sy + 1.5, { bold: true, size: 7, color: '#FFFFFF' });
+      pdf.text(srv, sx + 15, sy + 1.5, { size: 8, color: DOC_SLATE });
+    });
+    y += 74;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('03  Travel overview', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawField(36, y, 256, 'Departure city / country *', step1.departure || '');
+    drawField(302, y, 257, 'Destination(s) *', step1.destination || lead.destination || '');
+    y += 33;
+    drawField(36, y, 168, 'Departure date', step1.departureDate || lead.travel_dates || '');
+    drawField(212, y, 168, 'Return date', step1.returnDate || '');
+    drawField(388, y, 171, 'Dates flexible?', step1.datesFlexible || '');
+    y += 33;
+    drawField(36, y, 125, 'Adults (12+)', String(step1.adults ?? lead.people_count ?? ''));
+    drawField(169, y, 125, 'Children (2-11)', String(step1.children ?? ''));
+    drawField(302, y, 125, 'Infants (under 2)', String(step1.infants ?? ''));
+    drawField(435, y, 124, 'Child age(s)', step1.childAges || '');
+    y += 33;
+    drawField(36, y, 256, 'Travel purpose', step1.purpose || '');
+    drawField(
+      302,
+      y,
+      257,
+      'Estimated total budget + currency',
+      step1.budget || (lead.estimated_value ? `${lead.currency} ${Number(lead.estimated_value).toFixed(2)}` : ''),
+    );
+    y += 33;
+    drawField(36, y, 523, 'Special requests / accessibility needs / additional information', step1.specialRequests || lead.notes || '', 42);
+    drawDellicsDocFooter(pdf, `CUSTOMER COPY | 1 / ${totalPages}`);
+
+    // PAGE 2: 02 Service Details
+    pdf.addPage();
+    drawDellicsDocHeader(pdf, logoBuf, { subtitleLeft: 'CUSTOMER ENQUIRY WIZARD' });
+    drawStepBar(2);
+    y = 132;
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('04  Flights, accommodation & tours', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawField(36, y, 256, 'Flight type (one-way / return / multi-city)', step2.flightType || '');
+    drawField(302, y, 257, 'Cabin class (economy / business / other)', step2.cabinClass || '');
+    y += 33;
+    drawField(36, y, 256, 'Preferred airline / route / stopovers', step2.preferredAirline || '');
+    drawField(302, y, 257, 'Baggage / other flight preferences', step2.baggage || '');
+    y += 33;
+    drawField(36, y, 168, 'Hotel category', step2.hotelCategory || '');
+    drawField(212, y, 168, 'Room type / rooms', step2.roomType || '');
+    drawField(388, y, 171, 'Meal plan', step2.mealPlan || '');
+    y += 33;
+    drawField(36, y, 168, 'Hotel check-in date', step2.hotelCheckIn || '');
+    drawField(212, y, 168, 'Hotel check-out date', step2.hotelCheckOut || '');
+    drawField(388, y, 171, 'Preferred hotel / area', step2.preferredHotel || '');
+    y += 33;
+    drawField(36, y, 256, 'Tour type (private / group / family / corporate)', step2.tourType || '');
+    drawField(302, y, 257, 'Tour duration / preferred activities', step2.tourActivities || '');
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('05  Visa, transfers & other travel services', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawField(36, y, 256, 'Visa destination / visa type', step2.visaType || '');
+    drawField(302, y, 257, 'Passport nationality (if visa requested)', step2.passportNationality || '');
+    y += 33;
+    drawField(36, y, 256, 'Visa application stage / intended travel date', step2.visaStage || '');
+    drawField(302, y, 257, 'Transfer route / pickup / car hire needs', step2.transferNeeds || '');
+    y += 33;
+    drawField(36, y, 256, 'Insurance destination / coverage preference', step2.insuranceNeeds || '');
+    drawField(302, y, 257, 'eSIM destination / duration / data needs', step2.esimNeeds || '');
+    y += 33;
+    drawField(36, y, 523, 'Other service requirements / itinerary preferences', step2.otherNeeds || '', 30);
+    y += 46;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('06  Customer confirmation', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    pdf.text('This enquiry is not a confirmed booking. Prices and availability are subject to confirmation.', 36, y, {
+      size: 8,
+      color: DOC_SLATE,
+    });
+    pdf.text('For your security, do not include passport numbers, payment card details or bank information.', 36, y + 11, {
+      size: 8,
+      bold: true,
+      color: DOC_NAVY,
+    });
+    y += 24;
+    drawField(36, y, 170, 'Date (DD/MM/YYYY)', new Date(lead.created_at).toLocaleDateString('en-GB'));
+    drawField(214, y, 345, 'Customer name / initials', step1.fullName || lead.contact_name || '');
+    drawDellicsDocFooter(pdf, `CUSTOMER COPY | 2 / ${totalPages}`);
+
+    // PAGE 3: STAFF ONLY (never emailed to customer)
+    if (includeStaffPage) {
+      pdf.addPage();
+      drawDellicsDocHeader(pdf, logoBuf, { subtitleLeft: 'CUSTOMER ENQUIRY WIZARD' });
+      drawStepBar(3);
+      y = 128;
+      pdf.text('For Dellics Travels staff only. Retain internally; do not send this page to customers.', 36, y, {
+        bold: true,
+        size: 8.5,
+        color: '#DC2626',
+      });
+      y += 18;
+
+      pdf.rect(36, y, 4, 13, DOC_ORANGE);
+      pdf.text('07  Enquiry registration & assignment', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+      y += 18;
+      drawField(36, y, 168, 'Enquiry reference / CRM ID', lead.id.slice(0, 12).toUpperCase());
+      drawField(212, y, 168, 'Date & time received', new Date(lead.created_at).toLocaleString('en-GB'));
+      drawField(388, y, 171, 'Assigned officer', lead.assigned_agent || 'Unassigned');
+      y += 33;
+      drawField(36, y, 523, 'Enquiry source', lead.source_channel || lead.source || '');
+      y += 38;
+
+      pdf.rect(36, y, 4, 13, DOC_ORANGE);
+      pdf.text('08  Qualification & action plan', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+      y += 18;
+      drawField(36, y, 256, 'Priority (urgent / high / normal)', step3.priority || 'normal');
+      drawField(302, y, 257, 'Lead status', normalizeStage(lead.stage));
+      y += 33;
+      drawField(36, y, 256, 'Budget confirmed?', step3.budgetConfirmed || 'Pending');
+      drawField(302, y, 257, 'Travel readiness / decision timeline', step3.decisionTimeline || '');
+      y += 33;
+      drawField(36, y, 523, 'Missing information / documents / requirements to confirm', step3.missingInfo || '', 36);
+      y += 50;
+      drawField(36, y, 523, 'Recommended next action / supplier checks / quotation notes', step3.nextAction || '', 36);
+      y += 52;
+
+      pdf.rect(36, y, 4, 13, DOC_ORANGE);
+      pdf.text('09  Follow-up & closure', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+      y += 18;
+      drawField(
+        36,
+        y,
+        168,
+        'Next follow-up date & time',
+        lead.next_followup ? new Date(lead.next_followup).toLocaleString('en-GB') : '',
+      );
+      drawField(212, y, 168, 'Follow-up channel', step3.followupChannel || '');
+      drawField(388, y, 171, 'Quotation reference', lead.quotations?.[0]?.quote_number || '');
+      y += 33;
+      drawField(36, y, 523, 'Closure reason / handover notes', lead.lost_reason || lead.followup_note || '', 36);
+      drawDellicsDocFooter(pdf, 'STAFF ONLY | 3 / 3');
+    }
+
+    return {
+      filename: `Enquiry-${(lead.contact_name || lead.id.slice(0, 8)).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+      buffer: pdf.toBuffer(),
+      lead,
+    };
+  }
+
+  async emailEnquiryCustomerCopy(id: string, adminUser: any) {
+    const { filename, buffer, lead } = await this.buildEnquiryPdf(id, false);
+    const email = lead.contact_email || lead.user?.email;
+    if (!email) {
+      throw new BadRequestException('Customer email is required to send the enquiry summary.');
+    }
+    const res = await sendResendEmail({
+      to: email,
+      subject: `Your Travel Enquiry Summary — Dellics Travels`,
+      html: `<p>Hello ${lead.contact_name || lead.user?.name || 'Valued Client'},</p><p>Thank you for contacting Dellics Travels. Please find attached your Customer Enquiry summary (Pages 1-2).</p><p>Our travel consultant will follow up with you shortly.</p>`,
+      attachments: [{ filename, content: buffer.toString('base64') }],
+    });
+    await this.logAudit(adminUser, 'ENQUIRY_CUSTOMER_COPY_EMAILED', { leadId: id, email, sent: res.sent });
+    return { status: 'success', sent: res.sent };
   }
 
   async assignEnquiryStaff(id: string, body: { assignedAgent?: string }, adminUser: any) {
@@ -532,6 +837,38 @@ export class EnquiriesService {
     return { status: 'success', data: updated };
   }
 
+  private computeQuotationTotals(items: any[], taxTotalRaw: any, discountRaw: any, depositRaw: any) {
+    const computedItems = items.map((it: any, idx: number) => {
+      const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+      const unitCents = Math.max(0, Math.round((Number(it.unitPrice) || 0) * 100));
+      const lineCents = qty * unitCents;
+      return {
+        item_type: it.itemType || 'FLIGHT',
+        description: String(it.description || 'Travel Service').trim(),
+        quantity: qty,
+        unit_price: new Prisma.Decimal((unitCents / 100).toFixed(2)),
+        line_total: new Prisma.Decimal((lineCents / 100).toFixed(2)),
+        sort_order: idx,
+        lineCents,
+      };
+    });
+    const subtotalCents = computedItems.reduce((s, it) => s + it.lineCents, 0);
+    const taxCents = Math.max(0, Math.round((Number(taxTotalRaw) || 0) * 100));
+    const discountCents = Math.max(0, Math.round((Number(discountRaw) || 0) * 100));
+    const totalCents = Math.max(0, subtotalCents + taxCents - discountCents);
+    const depositCents = Math.min(totalCents, Math.max(0, Math.round((Number(depositRaw) || 0) * 100)));
+    const balanceCents = Math.max(0, totalCents - depositCents);
+    return {
+      dbItems: computedItems.map(({ lineCents, ...rest }) => rest),
+      subtotal: Number((subtotalCents / 100).toFixed(2)),
+      taxTotal: Number((taxCents / 100).toFixed(2)),
+      discountAmount: Number((discountCents / 100).toFixed(2)),
+      total: Number((totalCents / 100).toFixed(2)),
+      depositRequired: Number((depositCents / 100).toFixed(2)),
+      balancePayable: Number((balanceCents / 100).toFixed(2)),
+    };
+  }
+
   async createQuotation(leadId: string, body: any, adminUser: any) {
     const lead = await this.prisma.leadPipeline.findUnique({
       where: { id: leadId },
@@ -543,53 +880,67 @@ export class EnquiriesService {
       throw new BadRequestException('Add at least one quotation item.');
     }
 
-    const computedItems = items.map((it: any, idx: number) => {
-      const qty = Math.max(1, Number(it.quantity) || 1);
-      const unit = Math.max(0, Number(it.unitPrice) || 0);
-      const lineTotal = Math.round(qty * unit * 100) / 100;
-      return {
-        item_type: it.itemType || 'FLIGHT',
-        description: String(it.description || 'Travel Service').trim(),
-        quantity: qty,
-        unit_price: new Prisma.Decimal(unit.toFixed(2)),
-        line_total: new Prisma.Decimal(lineTotal.toFixed(2)),
-        sort_order: idx,
-      };
-    });
-
-    const total = computedItems.reduce((s, it) => s + Number(it.line_total.toString()), 0);
+    const calc = this.computeQuotationTotals(items, body.taxTotal, body.discountAmount, body.depositRequired);
     const year = new Date().getUTCFullYear();
     const count = await this.prisma.quotation.count();
     const quoteNumber = `DT-QT-${year}-${String(count + 1).padStart(4, '0')}-${Math.floor(10 + Math.random() * 89)}`;
     const actor = adminUser?.name || adminUser?.email || 'Staff';
+
+    const w: any = lead.wizard_data && typeof lead.wizard_data === 'object' ? lead.wizard_data : {};
+    const step1 = w.step1 || {};
+    const step2 = w.step2 || {};
+    const autoTravelReq = {
+      services: Array.isArray(step1.services) ? step1.services : [lead.interest || 'Flight'],
+      departure: step1.departure || '',
+      destination: step1.destination || lead.destination || '',
+      departureDate: step1.departureDate || lead.travel_dates || '',
+      returnDate: step1.returnDate || '',
+      adults: step1.adults ?? lead.people_count ?? 1,
+      children: step1.children ?? 0,
+      infants: step1.infants ?? 0,
+      duration: step2.tourActivities || '',
+      purpose: step1.purpose || '',
+      budget: step1.budget || '',
+      flightPref: [step2.cabinClass, step2.preferredAirline].filter(Boolean).join(' / '),
+      hotelPref: [step2.hotelCategory, step2.roomType].filter(Boolean).join(' / '),
+    };
 
     const quotation = await this.prisma.quotation.create({
       data: {
         quote_number: quoteNumber,
         lead_id: leadId,
         customer_id: lead.user_id,
-        customer_name: lead.contact_name || lead.user?.name || 'Customer',
-        customer_email: lead.contact_email || lead.user?.email || null,
-        customer_phone: lead.contact_phone || lead.user?.phone || null,
+        customer_name: body.customerName?.trim() || lead.contact_name || lead.user?.name || 'Customer',
+        customer_email: body.customerEmail?.trim() || lead.contact_email || lead.user?.email || null,
+        customer_phone: body.customerPhone?.trim() || lead.contact_phone || lead.user?.phone || null,
+        consultant_name: body.consultantName?.trim() || lead.assigned_agent || actor,
         currency: body.currency || lead.currency || 'GHS',
-        subtotal: new Prisma.Decimal(total.toFixed(2)),
-        total: new Prisma.Decimal(total.toFixed(2)),
+        subtotal: new Prisma.Decimal(calc.subtotal.toFixed(2)),
+        tax_total: new Prisma.Decimal(calc.taxTotal.toFixed(2)),
+        discount_amount: new Prisma.Decimal(calc.discountAmount.toFixed(2)),
+        total: new Prisma.Decimal(calc.total.toFixed(2)),
+        deposit_required: new Prisma.Decimal(calc.depositRequired.toFixed(2)),
+        balance_payable: new Prisma.Decimal(calc.balancePayable.toFixed(2)),
         valid_until: body.validUntil ? new Date(`${body.validUntil.slice(0, 10)}T00:00:00.000Z`) : null,
         status: 'DRAFT',
         notes: body.notes?.trim() || null,
+        payment_instructions: body.paymentInstructions?.trim() || getCompanyPaymentLines().join(' | '),
+        due_dates: body.dueDates?.trim() || null,
+        specific_conditions: body.specificConditions?.trim() || null,
+        travel_requirements: body.travelRequirements || autoTravelReq,
+        proposed_itinerary: body.proposedItinerary || {},
         created_by: actor,
-        items: { create: computedItems },
+        items: { create: calc.dbItems },
       },
       include: { items: true },
     });
 
-    // Update estimated_value and advance stage if NEW/CONTACTED
     const currentDisplay = normalizeStage(lead.stage);
     const shouldAdvance = currentDisplay === 'NEW' || currentDisplay === 'CONTACTED';
     await this.prisma.leadPipeline.update({
       where: { id: leadId },
       data: {
-        estimated_value: new Prisma.Decimal(total.toFixed(2)),
+        estimated_value: new Prisma.Decimal(calc.total.toFixed(2)),
         ...(shouldAdvance ? { stage: 'QUOTATION_SENT' as any } : {}),
       },
     });
@@ -609,67 +960,230 @@ export class EnquiriesService {
     return { status: 'success', data: quotation };
   }
 
+  async updateQuotation(quoteId: string, body: any, adminUser: any) {
+    const existing = await this.prisma.quotation.findUnique({
+      where: { id: quoteId },
+      include: { lead: true },
+    });
+    if (!existing) throw new NotFoundException('Quotation not found.');
+    if (existing.status === 'ACCEPTED' || existing.lead?.won_booking_id) {
+      throw new BadRequestException('Accepted or converted quotations cannot be edited.');
+    }
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (items.length === 0) {
+      throw new BadRequestException('Add at least one quotation item.');
+    }
+    const calc = this.computeQuotationTotals(items, body.taxTotal, body.discountAmount, body.depositRequired);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.quotationItem.deleteMany({ where: { quotation_id: quoteId } });
+      return tx.quotation.update({
+        where: { id: quoteId },
+        data: {
+          ...(body.currency ? { currency: body.currency } : {}),
+          ...(body.consultantName !== undefined ? { consultant_name: body.consultantName?.trim() || null } : {}),
+          ...(body.validUntil !== undefined
+            ? { valid_until: body.validUntil ? new Date(`${body.validUntil.slice(0, 10)}T00:00:00.000Z`) : null }
+            : {}),
+          ...(body.notes !== undefined ? { notes: body.notes?.trim() || null } : {}),
+          ...(body.paymentInstructions !== undefined
+            ? { payment_instructions: body.paymentInstructions?.trim() || getCompanyPaymentLines().join(' | ') }
+            : {}),
+          ...(body.dueDates !== undefined ? { due_dates: body.dueDates?.trim() || null } : {}),
+          ...(body.specificConditions !== undefined ? { specific_conditions: body.specificConditions?.trim() || null } : {}),
+          ...(body.travelRequirements !== undefined ? { travel_requirements: body.travelRequirements } : {}),
+          ...(body.proposedItinerary !== undefined ? { proposed_itinerary: body.proposedItinerary } : {}),
+          subtotal: new Prisma.Decimal(calc.subtotal.toFixed(2)),
+          tax_total: new Prisma.Decimal(calc.taxTotal.toFixed(2)),
+          discount_amount: new Prisma.Decimal(calc.discountAmount.toFixed(2)),
+          total: new Prisma.Decimal(calc.total.toFixed(2)),
+          deposit_required: new Prisma.Decimal(calc.depositRequired.toFixed(2)),
+          balance_payable: new Prisma.Decimal(calc.balancePayable.toFixed(2)),
+          items: { create: calc.dbItems },
+        },
+        include: { items: { orderBy: { sort_order: 'asc' } } },
+      });
+    });
+
+    await this.prisma.leadPipeline.update({
+      where: { id: existing.lead_id },
+      data: { estimated_value: new Prisma.Decimal(calc.total.toFixed(2)) },
+    });
+    await this.logAudit(adminUser, 'QUOTATION_UPDATED', { quoteId, quoteNumber: existing.quote_number });
+    return { status: 'success', data: updated };
+  }
+
   async buildQuotationPdf(quoteId: string): Promise<{ filename: string; buffer: Buffer; quote: any }> {
     const quote = await this.prisma.quotation.findUnique({
       where: { id: quoteId },
-      include: { items: { orderBy: { sort_order: 'asc' } } },
+      include: { items: { orderBy: { sort_order: 'asc' } }, lead: true },
     });
     if (!quote) throw new NotFoundException('Quotation not found.');
 
     const pdf = new SimpleA4Pdf();
-    const navy = '#0A0060';
-    const orange = '#F4740D';
-    const slate = '#334155';
-    const muted = '#64748B';
-
-    pdf.rect(0, 0, 595.28, 92, navy);
     const logoBuf = this.getLogoBuffer();
-    if (logoBuf) {
-      pdf.box(45, 18, 54, 54, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
-      pdf.jpegImage(logoBuf, 48, 21, 48, 48);
-    }
-    const textX = logoBuf ? 112 : 45;
-    pdf.text('DELLICS TRAVELS', textX, 32, { size: 15, bold: true, color: '#FFFFFF' });
-    pdf.text(DELLICS_SHARED.hq.address, textX, 48, { size: 8, color: '#CBD5E1' });
-    pdf.text(`Postal: ${DELLICS_SHARED.hq.postalAddress} | ${DELLICS_SHARED.phones.primary}`, textX, 60, { size: 8, color: '#CBD5E1' });
-    pdf.text('QUOTATION', 45, 34, { size: 18, bold: true, color: orange, alignRightWidth: 505 });
-    pdf.text(quote.quote_number, 45, 54, { size: 10, bold: true, color: '#FFFFFF', alignRightWidth: 505 });
+    const req: any = quote.travel_requirements && typeof quote.travel_requirements === 'object' ? quote.travel_requirements : {};
+    const itin: any = quote.proposed_itinerary && typeof quote.proposed_itinerary === 'object' ? quote.proposed_itinerary : {};
+    const services: string[] = Array.isArray(req.services) ? req.services : [];
 
-    pdf.text('Prepared For', 45, 118, { size: 10, bold: true, color: navy });
-    pdf.text(quote.customer_name, 45, 134, { size: 10, bold: true, color: slate });
-    if (quote.customer_email) pdf.text(quote.customer_email, 45, 148, { size: 9, color: muted });
-    if (quote.customer_phone) pdf.text(quote.customer_phone, 45, 161, { size: 9, color: muted });
-    pdf.text(
-      `Date: ${new Date(quote.created_at).toISOString().slice(0, 10)}${quote.valid_until ? ` | Valid Until: ${new Date(quote.valid_until).toISOString().slice(0, 10)}` : ''}`,
-      45,
-      134,
-      { size: 9, color: muted, alignRightWidth: 505 },
-    );
+    const drawBox = (x: number, y: number, wBox: number, label: string, val: string, h = 19) => {
+      pdf.text(label, x, y, { size: 7.5, color: DOC_MUTED });
+      pdf.box(x, y + 9, wBox, h, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+      if (val) {
+        pdf.wrapText(String(val), x + 5, y + 14, Math.max(18, Math.floor(wBox / 5.2)), 9.5, {
+          size: 8.2,
+          color: '#0F172A',
+        });
+      }
+    };
 
-    pdf.line(45, 178, 550, 178, '#E2E8F0', 1);
-    let y = 198;
-    pdf.text('Item / Description', 48, y, { size: 9, bold: true, color: navy });
-    pdf.text('Total', 48, y, { size: 9, bold: true, color: navy, alignRightWidth: 498 });
-    y += 16;
-
-    for (const it of quote.items) {
-      pdf.text(`[${it.item_type}] ${it.description} (x${it.quantity} @ ${quote.currency} ${Number(it.unit_price).toFixed(2)})`, 48, y, { size: 9, color: slate });
-      pdf.text(`${quote.currency} ${Number(it.line_total).toFixed(2)}`, 48, y, { size: 9, bold: true, color: slate, alignRightWidth: 498 });
-      y += 18;
-    }
-
-    pdf.box(45, y + 10, 505, 34, { fillHex: '#F8FAFC', strokeHex: navy, lineWidth: 1 });
-    pdf.text('QUOTED TOTAL', 60, y + 31, { size: 11, bold: true, color: navy });
-    pdf.text(`${quote.currency} ${Number(quote.total).toFixed(2)}`, 60, y + 31, {
-      size: 12,
-      bold: true,
-      color: navy,
-      alignRightWidth: 475,
+    // PAGE 1: 01 / 02
+    drawDellicsDocHeader(pdf, logoBuf, {
+      subtitleLeft: 'CUSTOMER QUOTATION WIZARD / CLIENT & TRAVEL DETAILS',
+      rightTopLabel: '01 / 02',
     });
 
-    if (quote.notes) {
-      pdf.text(`Notes: ${quote.notes}`, 45, y + 62, { size: 8.5, color: muted });
+    let y = 102;
+    drawBox(36, y, 130, 'Quotation reference', quote.quote_number);
+    drawBox(174, y, 115, 'Date issued', new Date(quote.created_at).toLocaleDateString('en-GB'));
+    drawBox(297, y, 125, 'Valid until', quote.valid_until ? new Date(quote.valid_until).toLocaleDateString('en-GB') : '-');
+    drawBox(430, y, 129, 'Travel consultant', quote.consultant_name || quote.created_by || '-');
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('01  CUSTOMER INFORMATION', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawBox(36, y, 256, 'Customer / organisation name', quote.customer_name);
+    drawBox(302, y, 257, 'Contact person', quote.customer_name);
+    y += 33;
+    drawBox(36, y, 256, 'Phone / WhatsApp', quote.customer_phone || '-');
+    drawBox(302, y, 257, 'Email address', quote.customer_email || '-');
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('02  TRAVEL REQUIREMENTS', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    const qServices = ['Flights', 'Accommodation', 'Tours / holidays', 'Visa assistance', 'Transfers / car hire', 'Travel insurance', 'eSIM', 'Other services'];
+    qServices.forEach((srv, i) => {
+      const col = i % 4;
+      const row = Math.floor(i / 4);
+      const sx = 36 + col * 132;
+      const sy = y + row * 16;
+      const checked = services.some((s) => s.toLowerCase().includes(srv.split(' ')[0].toLowerCase()));
+      pdf.box(sx, sy, 9, 9, { fillHex: checked ? DOC_NAVY : '#FFFFFF', strokeHex: DOC_NAVY, lineWidth: 0.6 });
+      if (checked) pdf.text('X', sx + 2, sy + 1, { bold: true, size: 6.8, color: '#FFFFFF' });
+      pdf.text(srv, sx + 13, sy + 1, { size: 7.8, color: DOC_SLATE });
+    });
+    y += 38;
+
+    drawBox(36, y, 256, 'Departure city / country', req.departure || '');
+    drawBox(302, y, 257, 'Destination(s)', req.destination || quote.lead?.destination || '');
+    y += 33;
+    drawBox(36, y, 256, 'Departure / check-in date', req.departureDate || quote.lead?.travel_dates || '');
+    drawBox(302, y, 257, 'Return / check-out date', req.returnDate || '');
+    y += 33;
+    drawBox(36, y, 125, 'Adults', String(req.adults ?? quote.lead?.people_count ?? 1));
+    drawBox(169, y, 125, 'Children (ages)', String(req.children ?? 0));
+    drawBox(302, y, 125, 'Infants', String(req.infants ?? 0));
+    drawBox(435, y, 124, 'Duration / nights', req.duration || '');
+    y += 33;
+    drawBox(36, y, 256, 'Travel purpose / package type', req.purpose || '');
+    drawBox(302, y, 257, 'Estimated budget / currency', req.budget || `${quote.currency} ${Number(quote.total).toFixed(2)}`);
+    y += 33;
+    drawBox(36, y, 256, 'Flight class / airline preference', req.flightPref || '');
+    drawBox(302, y, 257, 'Hotel category / room type', req.hotelPref || '');
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('03  PROPOSED ITINERARY & SERVICE SCOPE', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    drawBox(36, y, 523, 'Flight routing, accommodation, activities or itinerary summary', itin.summary || quote.notes || '', 44);
+    y += 58;
+    drawBox(36, y, 256, 'Included services / benefits', itin.included || '', 44);
+    drawBox(302, y, 257, 'Excluded services / additional requests', itin.excluded || '', 44);
+    drawDellicsDocFooter(pdf, 'CUSTOMER QUOTATION / 1');
+
+    // PAGE 2: 02 / 02
+    pdf.addPage();
+    drawDellicsDocHeader(pdf, logoBuf, {
+      subtitleLeft: 'CUSTOMER QUOTATION WIZARD / PRICING & ACCEPTANCE',
+      rightTopLabel: '02 / 02',
+    });
+
+    y = 102;
+    drawBox(36, y, 256, 'Quotation reference (same as page 1)', quote.quote_number);
+    drawBox(302, y, 257, 'Quotation currency', quote.currency);
+    y += 38;
+
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('04  ITEMISED QUOTATION', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+
+    pdf.rect(36, y, 523, 20, DOC_NAVY);
+    pdf.text('#', 44, y + 6, { bold: true, size: 8, color: '#FFFFFF' });
+    pdf.text('Service / description', 68, y + 6, { bold: true, size: 8, color: '#FFFFFF' });
+    pdf.text('Qty', 345, y + 6, { bold: true, size: 8, color: '#FFFFFF', alignRightWidth: 35 });
+    pdf.text('Unit price', 390, y + 6, { bold: true, size: 8, color: '#FFFFFF', alignRightWidth: 75 });
+    pdf.text('Amount', 475, y + 6, { bold: true, size: 8, color: '#FFFFFF', alignRightWidth: 76 });
+    y += 23;
+
+    (quote.items || []).slice(0, 8).forEach((it: any, idx: number) => {
+      pdf.text(String(idx + 1), 44, y + 2, { size: 8, color: DOC_MUTED });
+      pdf.text(`[${it.item_type}] ${it.description}`.slice(0, 56), 68, y + 2, { size: 8.2, color: DOC_SLATE });
+      pdf.text(String(it.quantity), 345, y + 2, { size: 8.2, alignRightWidth: 35 });
+      pdf.text(`${quote.currency} ${Number(it.unit_price).toFixed(2)}`, 390, y + 2, { size: 8.2, alignRightWidth: 75 });
+      pdf.text(`${quote.currency} ${Number(it.line_total).toFixed(2)}`, 475, y + 2, { bold: true, size: 8.2, alignRightWidth: 76 });
+      y += 17;
+      pdf.line(36, y, 559, y, '#E2E8F0', 0.5);
+      y += 3;
+    });
+
+    y += 10;
+    const payLeftY = y;
+    const paymentStr = quote.payment_instructions || getCompanyPaymentLines().join(' | ');
+    drawBox(36, y, 256, 'Payment method / instructions (Verified Company Details)', paymentStr, 46);
+    y += 60;
+    drawBox(36, y, 256, 'Deposit due / balance due date(s)', quote.due_dates || (quote.valid_until ? `Valid until ${new Date(quote.valid_until).toLocaleDateString('en-GB')}` : '-'));
+
+    let sy = payLeftY;
+    const drawQSum = (label: string, val: string, bold = false) => {
+      pdf.text(label, 308, sy + 5, { bold, size: 8.5, color: bold ? DOC_NAVY : DOC_SLATE });
+      pdf.box(432, sy, 127, 18, { fillHex: bold ? '#FFF7ED' : '#F8FAFC', strokeHex: bold ? DOC_ORANGE : '#CBD5E1', lineWidth: bold ? 0.9 : 0.5 });
+      pdf.text(val, 436, sy + 5, { bold, size: 8.5, color: '#0F172A', alignRightWidth: 118 });
+      sy += 21;
+    };
+    drawQSum('Subtotal', `${quote.currency} ${Number(quote.subtotal).toFixed(2)}`);
+    drawQSum('Taxes / additional fees', `${quote.currency} ${Number((quote as any).tax_total || 0).toFixed(2)}`);
+    drawQSum('Discount (deduct)', `${quote.currency} ${Number((quote as any).discount_amount || 0).toFixed(2)}`);
+    drawQSum('TOTAL PAYABLE', `${quote.currency} ${Number(quote.total).toFixed(2)}`, true);
+    drawQSum('Deposit required', `${quote.currency} ${Number((quote as any).deposit_required || 0).toFixed(2)}`);
+    drawQSum('Balance payable', `${quote.currency} ${Number((quote as any).balance_payable ?? quote.total).toFixed(2)}`);
+
+    y = Math.max(y + 38, sy + 10);
+    pdf.rect(36, y, 4, 13, DOC_ORANGE);
+    pdf.text('05  QUOTATION CONDITIONS & ACCEPTANCE', 46, y + 1.5, { bold: true, size: 9.5, color: DOC_NAVY });
+    y += 18;
+    const bullets = [
+      '• Prices and availability are subject to reconfirmation before booking or ticketing.',
+      '• This quotation is not a confirmed reservation, ticket or invoice.',
+      '• Changes, cancellations and refunds are subject to the applicable supplier and agreed terms.',
+      '• Visa assistance does not guarantee visa approval; decisions rest with the relevant authority.',
+    ];
+    for (const b of bullets) {
+      pdf.text(b, 36, y, { size: 7.8, color: DOC_SLATE });
+      y += 11;
     }
+    y += 4;
+    drawBox(36, y, 523, 'Specific fare rules, cancellation terms or other agreed conditions', (quote as any).specific_conditions || quote.notes || '', 26);
+    y += 40;
+    pdf.text('Acceptance: I accept the quotation and applicable terms, subject to final availability.', 36, y, { size: 8, bold: true, color: DOC_NAVY });
+    y += 12;
+    drawBox(36, y, 256, 'Customer name / authorised representative', '');
+    drawBox(302, y, 257, 'Date of acceptance', '');
+    y += 33;
+    drawBox(36, y, 256, 'Customer signature / typed acknowledgement', '');
+    drawBox(302, y, 257, 'Prepared / authorised by (Dellics Travels)', quote.consultant_name || quote.created_by || '');
+    drawDellicsDocFooter(pdf, 'CUSTOMER QUOTATION / 2');
 
     return { filename: `${quote.quote_number}.pdf`, buffer: pdf.toBuffer(), quote };
   }

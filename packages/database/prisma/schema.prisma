@@ -459,8 +459,10 @@ model LeadPipeline {
   destination     String?
   travel_dates    String?
   people_count    Int        @default(1)
+  wizard_data     Json       @default("{}")
   stage_history   LeadStageHistory[]
   quotations      Quotation[]
+  crm_packages    CrmTourPackage[]
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -1046,6 +1048,8 @@ model ManualInvoice {
   partner           Partner?               @relation(fields: [partner_id], references: [id], onDelete: SetNull)
   partner_name      String?
   booking_reference String?
+  destination_route String?
+  travel_dates      String?
   ticket_numbers    String[]               @default([])
   currency          String                 @default("GHS")
   subtotal          Decimal                @default(0) @db.Decimal(12, 2)
@@ -1726,25 +1730,35 @@ model LeadStageHistory {
 }
 
 model Quotation {
-  id             String          @id @default(uuid())
-  quote_number   String          @unique
-  lead_id        String
-  lead           LeadPipeline    @relation(fields: [lead_id], references: [id], onDelete: Restrict)
-  customer_id    String?
-  customer_name  String
-  customer_email String?
-  customer_phone String?
-  currency       String          @default("GHS")
-  subtotal       Decimal         @default(0) @db.Decimal(12, 2)
-  total          Decimal         @default(0) @db.Decimal(12, 2)
-  valid_until    DateTime?       @db.Date
-  status         String          @default("DRAFT")
-  notes          String?
-  sent_at        DateTime?
-  created_by     String?
-  created_at     DateTime        @default(now())
-  updated_at     DateTime        @default(now()) @updatedAt
-  items          QuotationItem[]
+  id                   String          @id @default(uuid())
+  quote_number         String          @unique
+  lead_id              String
+  lead                 LeadPipeline    @relation(fields: [lead_id], references: [id], onDelete: Restrict)
+  customer_id          String?
+  customer_name        String
+  customer_email       String?
+  customer_phone       String?
+  consultant_name      String?
+  currency             String          @default("GHS")
+  subtotal             Decimal         @default(0) @db.Decimal(12, 2)
+  tax_total            Decimal         @default(0) @db.Decimal(12, 2)
+  discount_amount      Decimal         @default(0) @db.Decimal(12, 2)
+  total                Decimal         @default(0) @db.Decimal(12, 2)
+  deposit_required     Decimal         @default(0) @db.Decimal(12, 2)
+  balance_payable      Decimal         @default(0) @db.Decimal(12, 2)
+  valid_until          DateTime?       @db.Date
+  status               String          @default("DRAFT")
+  notes                String?
+  payment_instructions String?
+  due_dates            String?
+  specific_conditions  String?
+  travel_requirements  Json            @default("{}")
+  proposed_itinerary   Json            @default("{}")
+  sent_at              DateTime?
+  created_by           String?
+  created_at           DateTime        @default(now())
+  updated_at           DateTime        @default(now()) @updatedAt
+  items                QuotationItem[]
 
   @@map("quotations")
 }
@@ -1800,6 +1814,55 @@ model AdminNotification {
 
   @@index([recipient_email, is_read, created_at(sort: Desc)])
   @@map("admin_notifications")
+}
+
+model CrmTourPackage {
+  id              String        @id @default(uuid())
+  package_ref     String        @unique
+  lead_id         String?
+  lead            LeadPipeline? @relation(fields: [lead_id], references: [id], onDelete: SetNull)
+  title           String
+  status          String        @default("DRAFT")
+  version         String        @default("v1.0")
+  client_name     String?
+  client_email    String?
+  client_phone    String?
+  origin          String?
+  destination     String?
+  departure_date  DateTime?     @db.Date
+  return_date     DateTime?     @db.Date
+  days_count      Int           @default(1)
+  nights_count    Int           @default(0)
+  adults          Int           @default(1)
+  children        Int           @default(0)
+  infants         Int           @default(0)
+  currency        String        @default("GHS")
+  total_cost      Decimal       @default(0) @db.Decimal(12, 2)
+  markup_amount   Decimal       @default(0) @db.Decimal(12, 2)
+  selling_price   Decimal       @default(0) @db.Decimal(12, 2)
+  gross_profit    Decimal       @default(0) @db.Decimal(12, 2)
+  margin_pct      Decimal       @default(0) @db.Decimal(6, 2)
+  price_per_pax   Decimal       @default(0) @db.Decimal(12, 2)
+  brief_data      Json          @default("{}")
+  routing_data    Json          @default("{}")
+  outline_days    Json          @default("[]")
+  suppliers_data  Json          @default("{}")
+  daily_itinerary Json          @default("[]")
+  costing_data    Json          @default("{}")
+  inclusions_data Json          @default("{}")
+  qa_data         Json          @default("{}")
+  quotation_id    String?
+  created_by      String?
+  approved_by     String?
+  approved_at     DateTime?
+  is_archived     Boolean       @default(false)
+  archived_at     DateTime?
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @default(now()) @updatedAt
+
+  @@index([lead_id])
+  @@index([status, is_archived])
+  @@map("tour_packages")
 }
 
 

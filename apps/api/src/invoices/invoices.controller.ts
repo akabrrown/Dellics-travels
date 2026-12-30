@@ -15,6 +15,8 @@ import type { Response } from 'express';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { DELLICS_SHARED } from '@dellics/config';
+import { getCompanyPaymentLines } from './doc-templates.util';
 import { InvoicesService } from './invoices.service';
 import {
   CreateInvoiceDto,
@@ -35,6 +37,18 @@ export class InvoicesController {
     @Query('status') status?: string,
   ) {
     return this.invoicesService.findAll({ search, status });
+  }
+
+  @Get('company-payment-details')
+  @RequirePermissions('invoices.view')
+  async getCompanyPaymentDetails() {
+    return {
+      status: 'success',
+      data: {
+        paymentDetails: (DELLICS_SHARED as any).paymentDetails || {},
+        lines: getCompanyPaymentLines(),
+      },
+    };
   }
 
   @Get(':id')

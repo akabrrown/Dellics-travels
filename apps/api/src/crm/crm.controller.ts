@@ -277,6 +277,37 @@ export class CrmController {
 
   @UseGuards(AdminAuthGuard, PermissionsGuard)
   @RequirePermissions('crm.enquiries.manage')
+  @Patch('enquiries/:id/wizard')
+  async updateEnquiryWizard(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.updateEnquiryWizard(id, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.view')
+  @Get('enquiries/:id/pdf')
+  async downloadEnquiryPdf(@Param('id') id: string, @Res() res: Response) {
+    const { filename, buffer } = await this.enquiriesService.buildEnquiryPdf(id, true);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Post('enquiries/:id/email')
+  async emailEnquiryCustomerCopy(@Param('id') id: string, @Req() req: any) {
+    return this.enquiriesService.emailEnquiryCustomerCopy(id, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
+  @Patch('quotations/:quoteId')
+  async updateQuotation(@Param('quoteId') quoteId: string, @Body() body: any, @Req() req: any) {
+    return this.enquiriesService.updateQuotation(quoteId, body, req.user);
+  }
+
+  @UseGuards(AdminAuthGuard, PermissionsGuard)
+  @RequirePermissions('crm.enquiries.manage')
   @Patch('enquiries/:id/stage')
   async moveEnquiryStage(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     return this.enquiriesService.moveEnquiryStage(id, body, req.user);

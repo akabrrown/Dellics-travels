@@ -12,6 +12,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
 import { getAdminPortalUrl, sendResendEmail } from '../common/utils/resend.util';
 import { SimpleA4Pdf } from './pdf-builder.util';
+import {
+  amountToWords,
+  DOC_NAVY,
+  DOC_ORANGE,
+  DOC_SLATE,
+  DOC_MUTED,
+  drawDellicsDocFooter,
+  drawDellicsDocHeader,
+} from './doc-templates.util';
 import { CreateReceiptDto, VoidReceiptDto } from './dto/receipt.dto';
 
 function toCents(val: number | string | Prisma.Decimal): number {
@@ -341,155 +350,121 @@ export class ReceiptsService {
   async generatePdfBuffer(id: string): Promise<{ filename: string; buffer: Buffer }> {
     const { data: rec } = await this.findOne(id);
     const pdf = new SimpleA4Pdf();
-    const navy = '#0A0060';
-    const orange = '#F4740D';
-    const slate = '#334155';
-    const muted = '#64748B';
-
-    pdf.rect(0, 0, 595.28, 102, navy);
     const logoBuf = this.getLogoBuffer();
-    if (logoBuf) {
-      pdf.box(45, 21, 58, 58, { fillHex: '#FFFFFF', strokeHex: '#E2E8F0', lineWidth: 0.5 });
-      pdf.jpegImage(logoBuf, 47, 23, 54, 54);
-    }
-    const brandX = logoBuf ? 114 : 45;
-    pdf.text('DELLICS TRAVELS', brandX, 24, { bold: true, size: 19, color: '#FFFFFF' });
-    pdf.text('OFFICIAL PAYMENT RECEIPT', brandX, 46, { bold: true, size: 8.5, color: orange });
-    const iataNumber = (DELLICS_SHARED as any).iataNumber?.trim();
-    if (iataNumber) {
-      pdf.text(`IATA Accreditation No. ${iataNumber}`, brandX, 60, { size: 8, color: '#E2E8F0' });
-    }
 
-    const stamp = rec.status === 'VOID' ? 'VOID' : 'PAID';
-    const stampBg = rec.status === 'VOID' ? '#475569' : '#059669';
-    pdf.text('RECEIPT', 380, 22, { bold: true, size: 18, color: '#FFFFFF', alignRightWidth: 170 });
-    pdf.text(rec.receiptNumber, 380, 44, { size: 10, color: '#CBD5E1', alignRightWidth: 170 });
-    pdf.box(455, 62, 95, 22, { fillHex: stampBg, strokeHex: '#FFFFFF', lineWidth: 1 });
-    pdf.text(stamp, 455, 68, { bold: true, size: 9.5, color: '#FFFFFF', alignRightWidth: 88 });
-
-    let y = 120;
-    pdf.text('FROM:', 45, y, { bold: true, size: 9, color: slate });
-    const fromEndY = pdf.wrapText(DELLICS_SHARED.hq.address, 45, y + 14, 45, 11, {
+    drawDellicsDocHeader(pdf, logoBuf);
+    pdf.text('CUSTOMER PAYMENT RECEIPT', 36, 102, { bold: true, size: 15.5, color: DOC_NAVY });
+    pdf.text('Complete payment verification for customer travel services.', 36, 120, {
       size: 8.5,
-      color: muted,
+      color: DOC_MUTED,
     });
-    pdf.text(DELLICS_SHARED.hq.postalAddress, 45, fromEndY + 2, { size: 8.5, color: muted });
-    pdf.text(
-      `Tel: ${DELLICS_SHARED.phones.primary}  |  ${DELLICS_SHARED.emails.travelsInfo}`,
-      45,
-      fromEndY + 14,
-      { size: 8.5, color: muted },
-    );
 
-    pdf.text('RECEIVED FROM:', 320, y, { bold: true, size: 9, color: slate });
-    pdf.text(rec.customerName, 320, y + 14, { bold: true, size: 10, color: '#0F172A' });
-    let cy = y + 28;
-    if (rec.customerEmail) {
-      pdf.text(rec.customerEmail, 320, cy, { size: 8.5, color: muted });
-      cy += 12;
-    }
-    if (rec.customerPhone) {
-      pdf.text(rec.customerPhone, 320, cy, { size: 8.5, color: muted });
-      cy += 12;
-    }
-    if (rec.customerAddress) {
-      cy = pdf.wrapText(rec.customerAddress, 320, cy, 42, 11, { size: 8.5, color: muted });
-    }
+    let y = 136;
+    pdf.rect(36, y, 523, 18, DOC_NAVY);
+    pdf.text('01  Receipt & customer details', 44, y + 5, { bold: true, size: 9, color: '#FFFFFF' });
+    y += 24;
 
-    y = Math.max(fromEndY + 32, cy + 12);
-    pdf.line(45, y, 550, y, '#E2E8F0', 1);
-    y += 12;
-
-    pdf.text('RECEIPT DATE', 45, y, { bold: true, size: 8, color: muted });
-    pdf.text('PAYMENT METHOD', 145, y, { bold: true, size: 8, color: muted });
-    pdf.text('REFERENCE', 265, y, { bold: true, size: 8, color: muted });
-    pdf.text('PARTNER / PNR', 390, y, { bold: true, size: 8, color: muted });
-
-    pdf.text(new Date(rec.receiptDate).toLocaleDateString('en-GB'), 45, y + 12, { size: 9 });
-    pdf.text(rec.paymentMethod.replace('_', ' '), 145, y + 12, { size: 9 });
-    pdf.text(rec.paymentReference || '-', 265, y + 12, { size: 9 });
-    pdf.text(
-      [rec.partnerName, rec.bookingReference].filter(Boolean).join(' / ') || '-',
-      390,
-      y + 12,
-      { size: 9 },
-    );
-
-    y += 34;
-    pdf.rect(45, y, 505, 22, '#F1F5F9');
-    pdf.text('TYPE', 52, y + 7, { bold: true, size: 8, color: navy });
-    pdf.text('DESCRIPTION / PASSENGER', 120, y + 7, { bold: true, size: 8, color: navy });
-    pdf.text('QTY', 330, y + 7, { bold: true, size: 8, color: navy, alignRightWidth: 35 });
-    pdf.text('UNIT PRICE', 375, y + 7, { bold: true, size: 8, color: navy, alignRightWidth: 80 });
-    pdf.text('TOTAL', 460, y + 7, { bold: true, size: 8, color: navy, alignRightWidth: 82 });
-    y += 28;
-
-    for (const item of rec.items) {
-      if (y > 720) {
-        pdf.addPage();
-        y = 50;
-      }
-      pdf.text(item.itemType.replace('_', ' '), 52, y, { size: 8.5 });
-      let nextY = pdf.wrapText(item.description, 120, y, 38, 11, { size: 8.5 });
-      if (item.passengerName) {
-        pdf.text(`Passenger: ${item.passengerName}`, 120, nextY, { size: 8, color: muted });
-        nextY += 11;
-      }
-      const flightMeta = [
-        item.airline ? `Airline: ${item.airline}` : '',
-        item.route ? `Route: ${item.route}` : '',
-        item.travelDate ? `Date: ${item.travelDate}` : '',
-        item.ticketNumber ? `Ticket: ${item.ticketNumber}` : '',
-      ]
-        .filter(Boolean)
-        .join(' | ');
-      if (flightMeta) {
-        nextY = pdf.wrapText(flightMeta, 120, nextY, 42, 10, { size: 7.5, color: muted });
-      }
-      pdf.text(String(item.quantity), 330, y, { size: 8.5, alignRightWidth: 35 });
-      pdf.text(formatMoney(rec.currency, item.unitPrice), 375, y, {
-        size: 8.5,
-        alignRightWidth: 80,
-      });
-      pdf.text(formatMoney(rec.currency, item.lineTotal), 460, y, {
-        bold: true,
-        size: 8.5,
-        alignRightWidth: 82,
-      });
-      y = Math.max(y + 18, nextY + 4);
-      pdf.line(45, y, 550, y, '#F1F5F9', 0.75);
-      y += 6;
-    }
-
-    y += 10;
-    const drawRow = (label: string, val: string, bold = false, color = '#0F172A') => {
-      const sz = bold ? 10 : 9;
-      pdf.text(label, 330, y, { bold, size: sz, color, alignRightWidth: 120 });
-      pdf.text(val, 455, y, { bold, size: sz, color, alignRightWidth: 90 });
-      y += bold ? 18 : 15;
+    const drawBox = (x: number, w: number, label: string, val: string) => {
+      pdf.text(label, x, y, { size: 7.5, color: DOC_MUTED });
+      pdf.box(x, y + 9, w, 19, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+      pdf.text((val || '-').slice(0, 48), x + 6, y + 14.5, { size: 8.5, color: '#0F172A' });
     };
+    drawBox(36, 168, 'Receipt No.', rec.receiptNumber);
+    drawBox(212, 168, 'Date (DD/MM/YYYY)', new Date(rec.receiptDate).toLocaleDateString('en-GB'));
+    drawBox(388, 171, 'Booking / Invoice Ref.', rec.bookingReference || '-');
+    y += 33;
+    drawBox(36, 256, 'Customer / Company Name', rec.customerName);
+    drawBox(302, 257, 'Phone Number', rec.customerPhone || '-');
+    y += 33;
+    drawBox(36, 256, 'Email Address', rec.customerEmail || '-');
+    drawBox(302, 257, 'Address (optional)', rec.customerAddress || '-');
+    y += 36;
 
-    drawRow('Subtotal', formatMoney(rec.currency, rec.subtotal));
-    if (rec.discountAmount > 0) {
-      drawRow('Discount', `-${formatMoney(rec.currency, rec.discountAmount)}`, false, '#059669');
-    }
-    for (const tax of rec.taxLines || []) {
-      drawRow(`${tax.name} (${tax.rate}%)`, formatMoney(rec.currency, tax.amount));
-    }
-    pdf.line(330, y, 550, y, '#CBD5E1', 1);
-    y += 6;
-    drawRow('Amount Paid', formatMoney(rec.currency, rec.amountPaid), true, '#059669');
-    drawRow('Balance Remaining', 'Fully paid', false, '#059669');
+    pdf.rect(36, y, 523, 18, DOC_NAVY);
+    pdf.text('02  Travel services & charges', 44, y + 5, { bold: true, size: 9, color: '#FFFFFF' });
+    y += 22;
 
-    if (rec.notes) {
-      y += 12;
-      pdf.text('NOTES:', 45, y, { bold: true, size: 8.5, color: slate });
-      y = pdf.wrapText(rec.notes, 45, y + 12, 90, 11, { size: 8.5, color: muted });
-    }
+    pdf.rect(36, y, 523, 18, '#1E293B');
+    pdf.text('No.', 44, y + 5, { bold: true, size: 7.8, color: '#FFFFFF' });
+    pdf.text('Service / Description', 72, y + 5, { bold: true, size: 7.8, color: '#FFFFFF' });
+    pdf.text('Qty', 350, y + 5, { bold: true, size: 7.8, color: '#FFFFFF', alignRightWidth: 30 });
+    pdf.text('Unit price', 390, y + 5, { bold: true, size: 7.8, color: '#FFFFFF', alignRightWidth: 75 });
+    pdf.text('Amount', 475, y + 5, { bold: true, size: 7.8, color: '#FFFFFF', alignRightWidth: 76 });
+    y += 21;
+
+    (rec.items || []).slice(0, 6).forEach((item: any, idx: number) => {
+      pdf.text(String(idx + 1), 44, y + 2, { size: 8, color: DOC_MUTED });
+      pdf.text(String(item.description || '').slice(0, 50), 72, y + 2, { size: 8 });
+      pdf.text(String(item.quantity), 350, y + 2, { size: 8, alignRightWidth: 30 });
+      pdf.text(formatMoney(rec.currency, item.unitPrice), 390, y + 2, { size: 8, alignRightWidth: 75 });
+      pdf.text(formatMoney(rec.currency, item.lineTotal), 475, y + 2, { bold: true, size: 8, alignRightWidth: 76 });
+      y += 16;
+      pdf.line(36, y, 559, y, '#E2E8F0', 0.5);
+      y += 3;
+    });
+
+    y += 8;
+    pdf.rect(36, y, 523, 18, DOC_NAVY);
+    pdf.text('03  Payment & balance', 44, y + 5, { bold: true, size: 9, color: '#FFFFFF' });
+    y += 24;
+
+    const pLeftY = y;
+    drawBox(36, 170, 'Payment Method', rec.paymentMethod.replace('_', ' '));
+    drawBox(214, 78, 'Currency', rec.currency);
+    y += 33;
+    drawBox(36, 256, 'Transaction / Payment Reference', rec.paymentReference || '-');
+    y += 33;
+    drawBox(36, 256, 'Payment Status', rec.status === 'VOID' ? 'VOID' : 'Paid in full');
+
+    let ry = pLeftY;
+    const drawBal = (label: string, val: string, highlight = false) => {
+      pdf.text(label, 308, ry + 5, { bold: highlight, size: 8.5, color: highlight ? DOC_NAVY : DOC_SLATE });
+      pdf.box(432, ry, 127, 19, {
+        fillHex: highlight ? '#FFF7ED' : '#F8FAFC',
+        strokeHex: highlight ? DOC_ORANGE : '#CBD5E1',
+        lineWidth: highlight ? 0.9 : 0.5,
+      });
+      pdf.text(val, 436, ry + 5.5, { bold: highlight, size: 8.5, color: '#0F172A', alignRightWidth: 118 });
+      ry += 23;
+    };
+    drawBal('Total payable', formatMoney(rec.currency, rec.amountPaid));
+    drawBal('Previously paid', formatMoney(rec.currency, 0));
+    drawBal('Received now', formatMoney(rec.currency, rec.amountPaid), true);
+    drawBal('Outstanding balance', rec.status === 'VOID' ? 'VOID' : '0.00 (Paid)');
+
+    y = Math.max(y + 34, ry + 4);
+    pdf.text('Amount Received Now (in words, including currency)', 36, y, { size: 7.5, color: DOC_MUTED });
+    pdf.box(36, y + 9, 523, 20, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+    pdf.text(amountToWords(Number(rec.amountPaid || 0), rec.currency), 42, y + 15, {
+      bold: true,
+      size: 8.5,
+      color: DOC_NAVY,
+    });
+    y += 36;
+
+    pdf.rect(36, y, 523, 18, DOC_NAVY);
+    pdf.text('04  Acknowledgement & authorization', 44, y + 5, { bold: true, size: 9, color: '#FFFFFF' });
+    y += 24;
+
+    drawBox(36, 220, 'Received / Issued By', rec.createdBy || 'Dellics Travels');
+    drawBox(264, 130, 'Date Issued', new Date(rec.receiptDate).toLocaleDateString('en-GB'));
+    pdf.box(406, y + 6, 153, 52, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.8 });
+    pdf.text('OFFICIAL STAMP', 406, y + 28, { size: 8, bold: true, color: DOC_MUTED, alignRightWidth: 112 });
+    y += 34;
+    drawBox(36, 220, 'Authorized Signature / Name', rec.createdBy || 'Dellics Travels');
+    y += 34;
     if (rec.voidReason) {
+      pdf.text(`VOIDED: ${rec.voidReason}`, 36, y, { bold: true, size: 8.5, color: '#DC2626' });
       y += 12;
-      pdf.text(`VOIDED: ${rec.voidReason}`, 45, y, { bold: true, size: 9, color: '#DC2626' });
     }
+    pdf.text(
+      'Receipt acknowledges only the amount received above; it is not a booking confirmation or travel document.',
+      36,
+      y,
+      { size: 7.5, color: DOC_MUTED },
+    );
+
+    drawDellicsDocFooter(pdf, 'SEE THE WORLD');
 
     return {
       filename: `${rec.receiptNumber}.pdf`,

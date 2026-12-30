@@ -1959,6 +1959,18 @@ export default function InvoicesPage() {
                 {/* Totals */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-3">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+                      <span className="font-bold text-slate-700 block mb-1">Verified Company Payment Details</span>
+                      <p className="text-slate-600">
+                        {(() => {
+                          const pd: any = (DELLICS_SHARED as any).paymentDetails || {};
+                          const bank = [pd.bankName, pd.bankBranch, pd.accountName, pd.accountNumber].filter(Boolean).join(" · ");
+                          const momo = [pd.momoNetwork, pd.momoNumber].filter(Boolean).join(" · ");
+                          const combined = [bank && `Bank: ${bank}`, momo && `MoMo: ${momo}`].filter(Boolean).join(" | ");
+                          return combined || "Payment details: contact Dellics Travels";
+                        })()}
+                      </p>
+                    </div>
                     {viewTarget.notes && (
                       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
                         <span className="font-bold text-slate-700 block mb-1">Notes</span>

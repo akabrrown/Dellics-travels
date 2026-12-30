@@ -25,8 +25,8 @@ import {
   QuickFormModal,
   StepWizardModal,
   FormLabel,
-  SearchableSelectWithCreate,
 } from "@/components/CrmFormModals";
+import { EnquiryStepWizardModal, QuotationWizardModal } from "@/components/crm/EnquiryWizardModals";
 
 const STAGES = [
   { id: "NEW", label: "New", color: "bg-slate-100 text-slate-800" },
@@ -73,35 +73,21 @@ export default function EnquiriesPage() {
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
 
-  // Quick New/Edit Enquiry modal + inline Add Customer
+  // Quick New/Edit Enquiry modal
   const [enqModalOpen, setEnqModalOpen] = useState(false);
-  const [editingEnqId, setEditingEnqId] = useState<string | null>(null);
-  const [enqCustomerId, setEnqCustomerId] = useState("");
+  const [editingEnqObj, setEditingEnqObj] = useState<any | null>(null);
+  const [editingQuote, setEditingQuote] = useState<any | null>(null);
   const [enqName, setEnqName] = useState("");
   const [enqEmail, setEnqEmail] = useState("");
   const [enqPhone, setEnqPhone] = useState("");
   const [enqService, setEnqService] = useState("flight");
-  const [enqBusiness, setEnqBusiness] = useState("TRAVELS");
   const [enqDest, setEnqDest] = useState("");
-  const [enqDates, setEnqDates] = useState("");
-  const [enqPeople, setEnqPeople] = useState("1");
-  const [enqValue, setEnqValue] = useState("");
-  const [enqSource, setEnqSource] = useState("WHATSAPP");
-  const [enqStaff, setEnqStaff] = useState("");
-  const [enqFollowup, setEnqFollowup] = useState("");
-  const [enqNotes, setEnqNotes] = useState("");
 
   // Wizard: New Enquiry with Quotation
   const [wizOpen, setWizOpen] = useState(false);
   const [wizStep, setWizStep] = useState(0);
   const [wizDesc, setWizDesc] = useState("");
   const [wizPrice, setWizPrice] = useState("");
-
-  // Inline Quick Add Customer
-  const [quickCustOpen, setQuickCustOpen] = useState(false);
-  const [qcName, setQcName] = useState("");
-  const [qcEmail, setQcEmail] = useState("");
-  const [qcPhone, setQcPhone] = useState("");
 
   // Quotation modal
   const [quoteEnq, setQuoteEnq] = useState<any>(null);
@@ -212,6 +198,19 @@ export default function EnquiriesPage() {
     URL.revokeObjectURL(url);
   };
 
+  const downloadEnquiryPdf = async (leadId: string, contactName: string) => {
+    const apiBase = sanitizeApiUrl(ADMIN_CONFIG.apiUrl);
+    const res = await fetch(`${apiBase}/crm/enquiries/${leadId}/pdf`, { headers: authHeader() });
+    if (!res.ok) return notify("error", "Failed to download enquiry PDF.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Enquiry-${(contactName || leadId).replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto text-xs">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -227,13 +226,7 @@ export default function EnquiriesPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setEditingEnqId(null);
-                  setEnqCustomerId("");
-                  setEnqName("");
-                  setEnqEmail("");
-                  setEnqPhone("");
-                  setEnqDest("");
-                  setEnqValue("");
+                  setEditingEnqObj(null);
                   setEnqModalOpen(true);
                 }}
                 className="px-4 py-2 bg-indigo-600 text-white font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
@@ -440,6 +433,19 @@ export default function EnquiriesPage() {
                                     <Send className="size-3" />
                                   </button>
                                 )}
+                                {canManage && q.status !== "ACCEPTED" && !item.won_booking_id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setQuoteEnq(item);
+                                      setEditingQuote(q);
+                                    }}
+                                    className="text-slate-600 cursor-pointer"
+                                    title="Edit Quotation"
+                                  >
+                                    <Edit2 className="size-3" />
+                                  </button>
+                                )}
                                 {canDelete && q.status !== "ACCEPTED" && !item.won_booking_id && (
                                   <button
                                     type="button"
@@ -468,8 +474,26 @@ export default function EnquiriesPage() {
                         <button type="button" onClick={() => setHistoryTarget(item)} className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-semibold cursor-pointer inline-flex items-center gap-0.5">
                           <History className="size-2.5" /> Details
                         </button>
+                        <button type="button" onClick={() => downloadEnquiryPdf(item.id, item.contact_name)} className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-semibold cursor-pointer inline-flex items-center gap-0.5" title="Download Enquiry PDF">
+                          <Download className="size-2.5" /> PDF
+                        </button>
                         {canManage && (
                           <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await adminApi.post(`/crm/enquiries/${item.id}/email`, {});
+                                  notify("success", "Customer Copy (Pages 1-2) emailed.");
+                                } catch (err: any) {
+                                  notify("error", err?.message || "Failed to email enquiry.");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-semibold cursor-pointer"
+                              title="Email Customer Copy (Pages 1-2)"
+                            >
+                              <Send className="size-2.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => openFollowupPrompt(item)}
@@ -481,16 +505,7 @@ export default function EnquiriesPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setEditingEnqId(item.id);
-                                setEnqName(item.contact_name || item.user?.name || "");
-                                setEnqEmail(item.contact_email || item.user?.email || "");
-                                setEnqPhone(item.contact_phone || item.user?.phone || "");
-                                setEnqService(item.interest || "flight");
-                                setEnqDest(item.destination || "");
-                                setEnqValue(item.estimated_value ? String(item.estimated_value) : "");
-                                setEnqStaff(item.assigned_agent || "");
-                                setEnqFollowup(item.next_followup ? String(item.next_followup).slice(0, 10) : "");
-                                setEnqNotes(item.notes || "");
+                                setEditingEnqObj(item);
                                 setEnqModalOpen(true);
                               }}
                               className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-semibold cursor-pointer"
@@ -500,14 +515,19 @@ export default function EnquiriesPage() {
                             <button
                               type="button"
                               onClick={() => {
+                                setEditingQuote(null);
                                 setQuoteEnq(item);
-                                setQDesc(item.destination ? `${item.interest || "Travel"} — ${item.destination}` : "");
-                                setQPrice(item.estimated_value ? String(item.estimated_value) : "");
                               }}
                               className="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded text-[10px] font-bold cursor-pointer"
                             >
                               + Quote
                             </button>
+                            <a
+                              href={`/tour-packages?leadId=${item.id}`}
+                              className="px-1.5 py-0.5 bg-teal-50 text-teal-800 rounded text-[10px] font-bold"
+                            >
+                              + Package
+                            </a>
                             {!item.won_booking_id && (
                               <button
                                 type="button"
@@ -640,199 +660,26 @@ export default function EnquiriesPage() {
         </div>
       )}
 
-      {/* Quick New/Edit Enquiry Modal */}
-      <QuickFormModal
+      {/* 3-Step Customer Enquiry Wizard */}
+      <EnquiryStepWizardModal
         open={enqModalOpen}
-        title={editingEnqId ? "Edit Enquiry" : "New Enquiry"}
-        description="Log a travel or study enquiry and link or create the customer."
-        onClose={() => setEnqModalOpen(false)}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const payload = {
-            userId: enqCustomerId || undefined,
-            contactName: enqName,
-            contactEmail: enqEmail,
-            contactPhone: enqPhone,
-            interest: enqService,
-            business: enqBusiness,
-            destination: enqDest,
-            travelDates: enqDates,
-            peopleCount: Number(enqPeople) || 1,
-            estimatedValue: enqValue ? Number(enqValue) : undefined,
-            source: enqSource,
-            assignedAgent: enqStaff,
-            nextFollowup: enqFollowup || undefined,
-            notes: enqNotes,
-          };
-          if (editingEnqId) {
-            await adminApi.patch(`/crm/pipeline/${editingEnqId}/details`, payload);
-            notify("success", "Enquiry updated.");
-          } else {
-            await adminApi.post("/crm/enquiries", payload);
-            notify("success", "Enquiry created.");
-          }
-          setEnqModalOpen(false);
-          load();
-        }}
-        submitLabel={editingEnqId ? "Update Enquiry" : "Save Enquiry"}
-      >
-        <SearchableSelectWithCreate
-          label="Existing Customer (Optional)"
-          placeholder="Search customers by name or email..."
-          emptyLabel="No customers found"
-          addNewLabel="+ Add new customer"
-          options={customers.map((c) => ({ id: c.id, label: c.name || c.email, sublabel: c.email }))}
-          value={enqCustomerId}
-          onChange={(id) => {
-            setEnqCustomerId(id);
-            const c = customers.find((x) => x.id === id);
-            if (c) {
-              setEnqName(c.name || "");
-              setEnqEmail(c.email || "");
-              setEnqPhone(c.phone || "");
-            }
-          }}
-          onAddNew={(q) => {
-            setQcName(q);
-            setQuickCustOpen(true);
-          }}
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <FormLabel label="Customer Name" required />
-            <input required value={enqName} onChange={(e) => setEnqName(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Email" />
-            <input type="email" value={enqEmail} onChange={(e) => setEnqEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Phone" />
-            <input value={enqPhone} onChange={(e) => setEnqPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Service Wanted" required />
-            <input required value={enqService} onChange={(e) => setEnqService(e.target.value)} placeholder="flight, hotel, visa, study..." className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Destination" />
-            <input value={enqDest} onChange={(e) => setEnqDest(e.target.value)} placeholder="e.g. London, Dubai" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Estimated Value (GHS)" />
-            <input type="number" step="0.01" value={enqValue} onChange={(e) => setEnqValue(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Source" />
-            <select value={enqSource} onChange={(e) => setEnqSource(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-              <option value="WHATSAPP">WhatsApp</option>
-              <option value="PHONE_CALL">Phone</option>
-              <option value="WALK_IN">Walk-in</option>
-              <option value="SOCIAL_MEDIA">Facebook / Instagram</option>
-              <option value="REFERRAL">Referral</option>
-              <option value="MANUAL_ADMIN">Other</option>
-            </select>
-          </div>
-          <div>
-            <FormLabel label="Assigned to" />
-            <select value={enqStaff} onChange={(e) => setEnqStaff(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-              <option value="">Unassigned</option>
-              {staffOptions.map((st) => (
-                <option key={st.id} value={st.name}>{st.name} ({st.email})</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <FormLabel label="Next Follow-up Date &amp; Time" />
-            <input type="datetime-local" value={enqFollowup} onChange={(e) => setEnqFollowup(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-        </div>
-      </QuickFormModal>
+        editingLead={editingEnqObj}
+        customers={customers}
+        staffOptions={staffOptions}
+        onClose={() => { setEnqModalOpen(false); setEditingEnqObj(null); }}
+        onSaved={load}
+        notify={notify}
+      />
 
-      {/* Inline Quick Add Customer */}
-      <QuickFormModal
-        open={quickCustOpen}
-        title="Add New Customer"
-        description="Creates a customer profile and selects it immediately."
-        onClose={() => setQuickCustOpen(false)}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const res = await adminApi.post<{ data: any }>("/crm/customers", { name: qcName, email: qcEmail, phone: qcPhone });
-          if (res?.data) {
-            setCustomers((prev) => [res.data, ...prev]);
-            setEnqCustomerId(res.data.id);
-            setEnqName(res.data.name || "");
-            setEnqEmail(res.data.email || "");
-            setEnqPhone(res.data.phone || "");
-          }
-          setQuickCustOpen(false);
-          notify("success", "Customer added.");
-        }}
-        submitLabel="Create Customer"
-      >
-        <div>
-          <FormLabel label="Full Name" required />
-          <input required value={qcName} onChange={(e) => setQcName(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-        </div>
-        <div>
-          <FormLabel label="Email" required />
-          <input required type="email" value={qcEmail} onChange={(e) => setQcEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-        </div>
-        <div>
-          <FormLabel label="Phone" />
-          <input value={qcPhone} onChange={(e) => setQcPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-        </div>
-      </QuickFormModal>
-
-      {/* Add Quotation Modal */}
-      <QuickFormModal
+      {/* 2-Page Quotation Wizard (Create & Edit) */}
+      <QuotationWizardModal
         open={Boolean(quoteEnq)}
-        title={`Add Quotation: ${quoteEnq?.contact_name || ""}`}
-        description="Generates a Quotation PDF and moves the enquiry to Quotation Sent."
-        onClose={() => setQuoteEnq(null)}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await adminApi.post(`/crm/enquiries/${quoteEnq.id}/quotations`, {
-            validUntil: qValid || undefined,
-            items: [{ itemType: qType, description: qDesc, quantity: Number(qQty) || 1, unitPrice: Number(qPrice) || 0 }],
-          });
-          notify("success", "Quotation created.");
-          setQuoteEnq(null);
-          load();
-        }}
-        submitLabel="Create Quotation"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <FormLabel label="Item Type" required />
-            <select value={qType} onChange={(e) => setQType(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-              <option value="FLIGHT">Flight</option>
-              <option value="HOTEL">Hotel</option>
-              <option value="TOUR">Tour</option>
-              <option value="VISA">Visa Service</option>
-              <option value="STUDY_ABROAD">Study Abroad</option>
-            </select>
-          </div>
-          <div>
-            <FormLabel label="Valid Until" />
-            <input type="date" value={qValid} onChange={(e) => setQValid(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-        </div>
-        <div>
-          <FormLabel label="Description" required />
-          <input required value={qDesc} onChange={(e) => setQDesc(e.target.value)} placeholder="e.g. ACC-LHR return flight" className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <FormLabel label="Quantity" required />
-            <input required type="number" min="1" value={qQty} onChange={(e) => setQQty(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-          <div>
-            <FormLabel label="Unit Price (GHS)" required />
-            <input required type="number" step="0.01" min="0" value={qPrice} onChange={(e) => setQPrice(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          </div>
-        </div>
-      </QuickFormModal>
+        lead={quoteEnq}
+        editingQuote={editingQuote}
+        onClose={() => { setQuoteEnq(null); setEditingQuote(null); }}
+        onSaved={load}
+        notify={notify}
+      />
 
       {/* Convert to Booking Modal */}
       <QuickFormModal
