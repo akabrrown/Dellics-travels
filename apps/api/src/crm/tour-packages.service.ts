@@ -423,31 +423,105 @@ export class TourPackagesService {
       ? pkg.outline_days
       : [];
 
-    const drawBox = (x: number, y: number, wBox: number, label: string, val: string, h = 19) => {
-      pdf.text(label, x, y, { size: 7.5, color: DOC_MUTED });
-      pdf.box(x, y + 9, wBox, h, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
-      if (val) {
-        pdf.wrapText(String(val), x + 5, y + 14, Math.max(18, Math.floor(wBox / 5.2)), 9.5, {
-          size: 8.2,
-          color: '#0F172A',
-        });
+    const LINE_H = 10.5;
+    const BOX_PAD_TOP = 5;
+    const BOX_PAD_BOT = 5;
+    const MAX_Y = 772;
+    const charsForWidth = (wBox: number) => Math.max(18, Math.floor((wBox - 12) / 4.45));
+
+    const startOverviewPage = (isFirst: boolean) => {
+      if (!isFirst) {
+        drawDellicsDocFooter(pdf, 'CLIENT COPY | OVERVIEW');
+        pdf.addPage();
+      }
+      drawDellicsDocHeader(pdf, logoBuf, {
+        subtitleLeft: 'YOUR TRAVEL EXPERIENCE — CUSTOMER COPY',
+        rightTopLabel: 'PACKAGE OVERVIEW',
+      });
+      if (isFirst) {
+        pdf.text('Your travel experience', 36, 104, { bold: true, size: 16, color: DOC_NAVY });
+        pdf.text('A professionally prepared travel proposal from Dellics Travels.', 36, 124, { size: 8.5, color: DOC_MUTED });
+        return 142;
+      }
+      return 104;
+    };
+
+    let y = startOverviewPage(true);
+
+    const drawBoxRow = (
+      cols: { x: number; w: number; label: string; val: string; minH?: number }[],
+    ) => {
+      const measured = cols.map((c) => {
+        const lines = SimpleA4Pdf.splitLines(c.val || '', charsForWidth(c.w));
+        const h = Math.max(
+          c.minH ?? 20,
+          lines.length > 0 ? BOX_PAD_TOP + lines.length * LINE_H + BOX_PAD_BOT : 20,
+        );
+        return { ...c, lines, h };
+      });
+      const rowBoxH = Math.max(...measured.map((m) => m.h));
+      if (y + 9 + rowBoxH > MAX_Y) {
+        y = startOverviewPage(false);
+      }
+      for (const m of measured) {
+        pdf.text(m.label, m.x, y, { size: 7.5, color: DOC_MUTED });
+        pdf.box(m.x, y + 9, m.w, rowBoxH, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+        let ly = y + 9 + BOX_PAD_TOP;
+        for (const ln of m.lines) {
+          if (ln) pdf.text(ln, m.x + 6, ly, { size: 8.2, color: '#0F172A' });
+          ly += LINE_H;
+        }
+      }
+      y += 9 + rowBoxH + 8;
+    };
+
+    const drawFlowBox = (x: number, wBox: number, label: string, val: string, minH = 20) => {
+      const remaining = SimpleA4Pdf.splitLines(val || '', charsForWidth(wBox));
+      if (remaining.length === 0) {
+        drawBoxRow([{ x, w: wBox, label, val: '', minH }]);
+        return;
+      }
+      let partIdx = 0;
+      while (remaining.length > 0) {
+        let availH = MAX_Y - (y + 9);
+        let fitLines = Math.floor((availH - BOX_PAD_TOP - BOX_PAD_BOT) / LINE_H);
+        if (fitLines < 2) {
+          y = startOverviewPage(false);
+          availH = MAX_Y - (y + 9);
+          fitLines = Math.floor((availH - BOX_PAD_TOP - BOX_PAD_BOT) / LINE_H);
+        }
+        const chunk = remaining.splice(0, Math.max(1, fitLines));
+        const boxH = Math.max(minH, BOX_PAD_TOP + chunk.length * LINE_H + BOX_PAD_BOT);
+        const partLabel = partIdx === 0 ? label : `${label} (continued)`;
+        pdf.text(partLabel, x, y, { size: 7.5, color: DOC_MUTED });
+        pdf.box(x, y + 9, wBox, boxH, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.5 });
+        let ly = y + 9 + BOX_PAD_TOP;
+        for (const ln of chunk) {
+          if (ln) pdf.text(ln, x + 6, ly, { size: 8.2, color: '#0F172A' });
+          ly += LINE_H;
+        }
+        y += 9 + boxH + 8;
+        partIdx += 1;
+        if (remaining.length > 0) {
+          y = startOverviewPage(false);
+        }
       }
     };
 
-    // PAGE 1 (Template 09/10: Package Overview)
-    drawDellicsDocHeader(pdf, logoBuf, {
-      subtitleLeft: 'YOUR TRAVEL EXPERIENCE — CUSTOMER COPY',
-      rightTopLabel: 'PACKAGE OVERVIEW',
-    });
+    const drawSectionTitle = (titleTxt: string) => {
+      if (y + 36 > MAX_Y) {
+        y = startOverviewPage(false);
+      }
+      pdf.rect(36, y, 4, 13, DOC_ORANGE);
+      pdf.text(titleTxt, 46, y + 1.5, { bold: true, size: 10, color: DOC_NAVY });
+      y += 18;
+    };
 
-    let y = 104;
-    pdf.text('Your travel experience', 36, y, { bold: true, size: 16, color: DOC_NAVY });
-    pdf.text('A professionally prepared travel proposal from Dellics Travels.', 36, y + 20, { size: 8.5, color: DOC_MUTED });
-    y += 38;
-
-    drawBox(36, y, 256, 'Package title / destination', `${pkg.title}${pkg.destination ? ` — ${pkg.destination}` : ''}`);
-    drawBox(302, y, 257, 'Prepared for / reference', `${pkg.client_name || 'Valued Client'} (${pkg.package_ref})`);
-    y += 34;
+    // PAGE 1+ (Package Overview)
+    drawBoxRow([
+      { x: 36, w: 256, label: 'Package title / destination', val: `${pkg.title}${pkg.destination ? ` — ${pkg.destination}` : ''}` },
+      { x: 302, w: 257, label: 'Prepared for / reference', val: `${pkg.client_name || 'Valued Client'} (${pkg.package_ref})` },
+    ]);
 
     const travelDatesStr = [
       pkg.departure_date ? new Date(pkg.departure_date).toLocaleDateString('en-GB') : '',
@@ -455,16 +529,14 @@ export class TourPackagesService {
     ]
       .filter(Boolean)
       .join(' to ');
-    drawBox(36, y, 180, 'Travel dates', travelDatesStr || 'To be confirmed');
-    drawBox(224, y, 160, 'Duration (days / nights)', `${pkg.days_count} days / ${pkg.nights_count} nights`);
-    drawBox(392, y, 167, 'Number of travellers', `${pkg.adults} adult(s), ${pkg.children} child(ren), ${pkg.infants} infant(s)`);
-    y += 34;
-    drawBox(36, y, 523, 'Experience overview / highlights', brief.preferences || '', 42);
-    y += 58;
+    drawBoxRow([
+      { x: 36, w: 180, label: 'Travel dates', val: travelDatesStr || 'To be confirmed' },
+      { x: 224, w: 160, label: 'Duration (days / nights)', val: `${pkg.days_count} days / ${pkg.nights_count} nights` },
+      { x: 392, w: 167, label: 'Number of travellers', val: `${pkg.adults} adult(s), ${pkg.children} child(ren), ${pkg.infants} infant(s)` },
+    ]);
+    drawFlowBox(36, 523, 'Experience overview / highlights', brief.preferences || '', 36);
 
-    pdf.rect(36, y, 4, 13, DOC_ORANGE);
-    pdf.text('Accommodation & transport', 46, y + 1.5, { bold: true, size: 10, color: DOC_NAVY });
-    y += 18;
+    drawSectionTitle('Accommodation & transport');
     const accomSummary = [
       Array.isArray(suppliers.hotels) && suppliers.hotels.length > 0
         ? `Hotels: ${suppliers.hotels.map((h: any) => h.hotel || h.city).filter(Boolean).join(', ')}`
@@ -475,74 +547,96 @@ export class TourPackagesService {
     ]
       .filter(Boolean)
       .join(' | ');
-    drawBox(36, y, 523, 'Hotels / room category / meal basis / flights or transfers', accomSummary || 'As detailed in your daily programme', 34);
-    y += 50;
+    drawFlowBox(36, 523, 'Hotels / room category / meal basis / flights or transfers', accomSummary || 'As detailed in your daily programme', 30);
 
-    pdf.rect(36, y, 4, 13, DOC_ORANGE);
-    pdf.text('Package price & inclusions', 46, y + 1.5, { bold: true, size: 10, color: DOC_NAVY });
-    y += 18;
-    drawBox(36, y, 256, 'Price per person / currency', `${pkg.currency} ${Number(pkg.price_per_pax || 0).toFixed(2)}`);
-    drawBox(302, y, 257, 'Total package price / currency', `${pkg.currency} ${Number(pkg.selling_price || 0).toFixed(2)}`);
-    y += 34;
-    drawBox(36, y, 256, 'Deposit / balance due', costing.dueDates || 'Per quotation terms');
-    drawBox(302, y, 257, 'Offer validity / booking status', `${pkg.status}${costing.quoteValidUntil ? ` (Valid until ${costing.quoteValidUntil})` : ''}`);
-    y += 34;
-    drawBox(36, y, 256, 'Included services', inc.included || '', 54);
-    drawBox(302, y, 257, 'Excluded services', inc.excluded || '', 54);
-    y += 70;
-    drawBox(36, y, 523, 'Key booking conditions, travel requirements and contact details', inc.paymentTerms || inc.entryRequirements || '', 38);
-    y += 52;
+    drawSectionTitle('Package price & inclusions');
+    drawBoxRow([
+      { x: 36, w: 256, label: 'Price per person / currency', val: `${pkg.currency} ${Number(pkg.price_per_pax || 0).toFixed(2)}` },
+      { x: 302, w: 257, label: 'Total package price / currency', val: `${pkg.currency} ${Number(pkg.selling_price || 0).toFixed(2)}` },
+    ]);
+    drawBoxRow([
+      { x: 36, w: 256, label: 'Deposit / balance due', val: costing.dueDates || 'Per quotation terms' },
+      { x: 302, w: 257, label: 'Offer validity / booking status', val: `${pkg.status}${costing.quoteValidUntil ? ` (Valid until ${costing.quoteValidUntil})` : ''}` },
+    ]);
+    drawBoxRow([
+      { x: 36, w: 256, label: 'Included services', val: inc.included || '', minH: 44 },
+      { x: 302, w: 257, label: 'Excluded services', val: inc.excluded || '', minH: 44 },
+    ]);
+    if (inc.upgrades) {
+      drawFlowBox(36, 523, 'Optional upgrades / add-ons', inc.upgrades, 28);
+    }
+    const conditionsText = [inc.paymentTerms, inc.entryRequirements].filter(Boolean).join('\n\n');
+    drawFlowBox(36, 523, 'Key booking conditions, travel requirements and contact details', conditionsText, 36);
+
+    if (y + 16 > MAX_Y) {
+      y = startOverviewPage(false);
+    }
     pdf.text('Services and prices are subject to the stated quotation terms and availability until confirmed.', 36, y, {
       size: 7.8,
       color: DOC_MUTED,
     });
     drawDellicsDocFooter(pdf, 'CLIENT COPY | OVERVIEW');
 
-    // PAGE 2+ (Template 10/10: Day-by-Day Itinerary, 4 days per page)
+    // PAGE 2+ (Day-by-Day Itinerary, dynamic height per day card)
     const daysToRender = daily.length > 0 ? daily : [{ dayNumber: 1, title: 'Day 1', city: pkg.destination || '', narrative: 'Itinerary details to be finalised.' }];
-    for (let i = 0; i < daysToRender.length; i += 4) {
+    const startItineraryPage = (isFirst: boolean) => {
+      if (!isFirst) {
+        pdf.text('Times are local and may change for operational reasons; follow confirmed arrangements and booking terms.', 36, 776, {
+          size: 7.5,
+          color: DOC_MUTED,
+        });
+        drawDellicsDocFooter(pdf, 'CLIENT COPY | DAILY PROGRAMME');
+      }
       pdf.addPage();
       drawDellicsDocHeader(pdf, logoBuf, {
         subtitleLeft: 'YOUR DAY-BY-DAY ITINERARY — CUSTOMER COPY',
         rightTopLabel: 'DAILY PROGRAMME',
       });
-      let dy = 102;
-      pdf.text('Your day-by-day itinerary', 36, dy, { bold: true, size: 15, color: DOC_NAVY });
-      pdf.text(`Package: ${pkg.package_ref} — ${pkg.destination || pkg.title}`, 36, dy + 19, { size: 8.5, color: DOC_MUTED });
-      dy += 36;
+      pdf.text('Your day-by-day itinerary', 36, 102, { bold: true, size: 15, color: DOC_NAVY });
+      pdf.text(`Package: ${pkg.package_ref} — ${pkg.destination || pkg.title}`, 36, 121, { size: 8.5, color: DOC_MUTED });
+      return 138;
+    };
 
-      const chunk = daysToRender.slice(i, i + 4);
-      chunk.forEach((d: any, idx: number) => {
-        pdf.box(36, dy, 523, 146, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.7 });
-        pdf.text(`Day ${d.dayNumber || i + idx + 1}${d.date ? ` (${d.date})` : ''} — ${d.city || ''}`, 46, dy + 10, {
-          bold: true,
-          size: 9.5,
-          color: DOC_NAVY,
-        });
-        if (d.title) {
-          pdf.text(String(d.title), 320, dy + 10, { bold: true, size: 8.5, color: DOC_ORANGE, alignRightWidth: 228 });
-        }
-        const acts = Array.isArray(d.schedule) && d.schedule.length > 0
-          ? d.schedule.map((s: any) => `${s.start || ''}: ${s.activity || ''}`).join(' | ')
-          : d.activities || d.narrative || '';
-        pdf.wrapText(acts, 46, dy + 28, 92, 11, { size: 8.2, color: DOC_SLATE });
-        const footMeta = [
-          d.hotel ? `Overnight: ${d.hotel}` : '',
-          d.meals ? `Meals: ${d.meals}` : '',
-        ]
-          .filter(Boolean)
-          .join(' | ');
-        if (footMeta) {
-          pdf.text(footMeta, 46, dy + 126, { size: 7.8, bold: true, color: DOC_MUTED });
-        }
-        dy += 156;
+    let dy = startItineraryPage(true);
+    daysToRender.forEach((d: any, idx: number) => {
+      const acts = Array.isArray(d.schedule) && d.schedule.length > 0
+        ? d.schedule.map((s: any) => `${s.start || ''}: ${s.activity || ''}`).join(' | ')
+        : d.activities || d.narrative || '';
+      const actLines = SimpleA4Pdf.splitLines(acts, charsForWidth(503));
+      const footMeta = [
+        d.hotel ? `Overnight: ${d.hotel}` : '',
+        d.meals ? `Meals: ${d.meals}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
+      const cardH = Math.max(96, 30 + Math.max(1, actLines.length) * 11 + (footMeta ? 22 : 10));
+      if (dy + cardH > 764) {
+        dy = startItineraryPage(false);
+      }
+      pdf.box(36, dy, 523, cardH, { fillHex: '#F8FAFC', strokeHex: '#CBD5E1', lineWidth: 0.7 });
+      pdf.text(`Day ${d.dayNumber || idx + 1}${d.date ? ` (${d.date})` : ''} — ${d.city || ''}`, 46, dy + 10, {
+        bold: true,
+        size: 9.5,
+        color: DOC_NAVY,
       });
-      pdf.text('Times are local and may change for operational reasons; follow confirmed arrangements and booking terms.', 36, 772, {
-        size: 7.5,
-        color: DOC_MUTED,
-      });
-      drawDellicsDocFooter(pdf, 'CLIENT COPY | DAILY PROGRAMME');
-    }
+      if (d.title) {
+        pdf.text(String(d.title), 320, dy + 10, { bold: true, size: 8.5, color: DOC_ORANGE, alignRightWidth: 228 });
+      }
+      let ay = dy + 28;
+      for (const ln of actLines) {
+        if (ln) pdf.text(ln, 46, ay, { size: 8.2, color: DOC_SLATE });
+        ay += 11;
+      }
+      if (footMeta) {
+        pdf.text(footMeta, 46, dy + cardH - 18, { size: 7.8, bold: true, color: DOC_MUTED });
+      }
+      dy += cardH + 10;
+    });
+    pdf.text('Times are local and may change for operational reasons; follow confirmed arrangements and booking terms.', 36, 776, {
+      size: 7.5,
+      color: DOC_MUTED,
+    });
+    drawDellicsDocFooter(pdf, 'CLIENT COPY | DAILY PROGRAMME');
 
     return {
       filename: `${pkg.package_ref}-Customer-Copy.pdf`,

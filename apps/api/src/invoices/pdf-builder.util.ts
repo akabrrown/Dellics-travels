@@ -140,6 +140,40 @@ export class SimpleA4Pdf {
     );
   }
 
+  static splitLines(str: string, maxChars: number): string[] {
+    const paragraphs = String(str || '').split(/\r?\n/);
+    const lines: string[] = [];
+    for (const para of paragraphs) {
+      const words = para.split(/\s+/).filter(Boolean);
+      if (words.length === 0) {
+        if (paragraphs.length > 1) lines.push('');
+        continue;
+      }
+      let current = '';
+      for (const rawWord of words) {
+        let w = rawWord;
+        if (w.length > maxChars) {
+          if (current) {
+            lines.push(current);
+            current = '';
+          }
+          while (w.length > maxChars) {
+            lines.push(w.slice(0, maxChars));
+            w = w.slice(maxChars);
+          }
+        }
+        if ((current + ' ' + w).trim().length > maxChars && current) {
+          lines.push(current);
+          current = w;
+        } else {
+          current = (current + ' ' + w).trim();
+        }
+      }
+      if (current) lines.push(current);
+    }
+    return lines;
+  }
+
   wrapText(
     str: string,
     x: number,
@@ -148,21 +182,10 @@ export class SimpleA4Pdf {
     lineHeight: number,
     opts?: { bold?: boolean; size?: number; color?: string },
   ): number {
-    const words = String(str || '').split(/\s+/).filter(Boolean);
-    const lines: string[] = [];
-    let current = '';
-    for (const w of words) {
-      if ((current + ' ' + w).trim().length > maxChars && current) {
-        lines.push(current);
-        current = w;
-      } else {
-        current = (current + ' ' + w).trim();
-      }
-    }
-    if (current) lines.push(current);
+    const lines = SimpleA4Pdf.splitLines(str, maxChars);
     let y = topY;
     for (const ln of lines) {
-      this.text(ln, x, y, opts);
+      if (ln) this.text(ln, x, y, opts);
       y += lineHeight;
     }
     return y;

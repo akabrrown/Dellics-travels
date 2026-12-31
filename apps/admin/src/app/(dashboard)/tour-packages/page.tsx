@@ -140,6 +140,7 @@ function TourPackagesContent() {
   const [included, setIncluded] = useState("");
   const [excluded, setExcluded] = useState("");
   const [upgrades, setUpgrades] = useState("");
+  const [upgradeItems, setUpgradeItems] = useState<{ title: string; price: string; notes: string }[]>([]);
   const [paymentTerms, setPaymentTerms] = useState("");
   const [entryRequirements, setEntryRequirements] = useState("");
 
@@ -209,6 +210,7 @@ function TourPackagesContent() {
       setIncluded("");
       setExcluded("");
       setUpgrades("");
+      setUpgradeItems([]);
       setPaymentTerms("");
       setEntryRequirements("");
       setQaChecked([]);
@@ -252,7 +254,27 @@ function TourPackagesContent() {
     setDueDates(pkg.costing_data?.dueDates || "");
     setIncluded(pkg.inclusions_data?.included || "");
     setExcluded(pkg.inclusions_data?.excluded || "");
-    setUpgrades(pkg.inclusions_data?.upgrades || "");
+    const rawUpgrades = pkg.inclusions_data?.upgrades || "";
+    setUpgrades(rawUpgrades);
+    if (Array.isArray(pkg.inclusions_data?.upgradeItems)) {
+      setUpgradeItems(
+        pkg.inclusions_data.upgradeItems.map((u: any) => ({
+          title: String(u?.title || ""),
+          price: u?.price !== undefined && u?.price !== null ? String(u.price) : "",
+          notes: String(u?.notes || ""),
+        })),
+      );
+    } else if (typeof rawUpgrades === "string" && rawUpgrades.trim()) {
+      setUpgradeItems(
+        rawUpgrades
+          .split(/\r?\n/)
+          .map((line: string) => line.trim())
+          .filter(Boolean)
+          .map((line: string) => ({ title: line, price: "", notes: "" })),
+      );
+    } else {
+      setUpgradeItems([]);
+    }
     setPaymentTerms(pkg.inclusions_data?.paymentTerms || "");
     setEntryRequirements(pkg.inclusions_data?.entryRequirements || "");
     setQaChecked(Array.isArray(pkg.qa_data?.checked) ? pkg.qa_data.checked : []);
@@ -267,6 +289,7 @@ function TourPackagesContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLeadId, loading]);
 
+  const addonsTotal = upgradeItems.reduce((s, u) => s + (Number(u.price) || 0), 0);
   const totalCost = costLines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitCost) || 0), 0);
   const markupNum = Number(markupAmount) || 0;
   const sellingPrice = totalCost + markupNum;
@@ -306,7 +329,24 @@ function TourPackagesContent() {
         outlineDays,
         suppliersData: { hotels, activities, terms: supplierTerms },
         dailyItinerary,
-        inclusionsData: { included, excluded, upgrades, paymentTerms, entryRequirements },
+        inclusionsData: {
+          included,
+          excluded,
+          upgrades:
+            upgradeItems.length > 0
+              ? upgradeItems
+                  .filter((u) => u.title.trim() || u.price || u.notes.trim())
+                  .map((u) =>
+                    [u.title.trim(), u.price ? `${currency} ${Number(u.price).toFixed(2)}` : "", u.notes.trim()]
+                      .filter(Boolean)
+                      .join(" — "),
+                  )
+                  .join("\n")
+              : upgrades,
+          upgradeItems,
+          paymentTerms,
+          entryRequirements,
+        },
         qaData: { checked: qaChecked, notes: qaNotes },
       };
       if (canViewCosting) {
@@ -504,14 +544,25 @@ function TourPackagesContent() {
 
             {step === 2 && (
               <div className="space-y-4">
-                <div className="flex justify-between items-center"><h3 className="font-bold">Flight / Rail Sectors</h3><button type="button" onClick={() => setSectors([...sectors, { dateTime: "", origin: "", destination: "", carrier: "", baggage: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold">+ Add Sector</button></div>
+                <div className="flex justify-between items-center"><h3 className="font-bold">Flight / Rail Sectors</h3><button type="button" onClick={() => setSectors([...sectors, { dateTime: "", origin: "", destination: "", carrier: "", baggage: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold cursor-pointer">+ Add Sector</button></div>
                 {sectors.map((s, i) => (
-                  <div key={i} className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-2.5 bg-slate-50 rounded-xl">
+                  <div key={i} className="grid grid-cols-2 sm:grid-cols-6 gap-2 p-2.5 bg-slate-50 rounded-xl items-center">
                     <input placeholder="Date / time" value={s.dateTime} onChange={(e) => setSectors(sectors.map((x, idx) => idx === i ? { ...x, dateTime: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Origin" value={s.origin} onChange={(e) => setSectors(sectors.map((x, idx) => idx === i ? { ...x, origin: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Destination" value={s.destination} onChange={(e) => setSectors(sectors.map((x, idx) => idx === i ? { ...x, destination: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Carrier / class" value={s.carrier} onChange={(e) => setSectors(sectors.map((x, idx) => idx === i ? { ...x, carrier: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Baggage / status" value={s.baggage} onChange={(e) => setSectors(sectors.map((x, idx) => idx === i ? { ...x, baggage: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
+                    <button
+                      type="button"
+                      title="Delete sector"
+                      onClick={() => {
+                        if (!window.confirm("Are you sure you want to delete this sector row?")) return;
+                        setSectors(sectors.filter((_, idx) => idx !== i));
+                      }}
+                      className="justify-self-end px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 font-bold cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" /> Delete
+                    </button>
                   </div>
                 ))}
                 <div className="flex flex-wrap gap-3">
@@ -525,13 +576,24 @@ function TourPackagesContent() {
 
             {step === 3 && (
               <div className="space-y-3">
-                <div className="flex justify-between items-center"><h3 className="font-bold">Trip at a Glance (Day-by-Day Outline)</h3><button type="button" onClick={() => setOutlineDays([...outlineDays, { dayNumber: outlineDays.length + 1, date: "", city: "", activities: "", meals: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold">+ Add Day</button></div>
+                <div className="flex justify-between items-center"><h3 className="font-bold">Trip at a Glance (Day-by-Day Outline)</h3><button type="button" onClick={() => setOutlineDays([...outlineDays, { dayNumber: outlineDays.length + 1, date: "", city: "", activities: "", meals: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold cursor-pointer">+ Add Day</button></div>
                 {outlineDays.map((d, i) => (
-                  <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-2.5 bg-slate-50 rounded-xl">
+                  <div key={i} className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-2.5 bg-slate-50 rounded-xl items-center">
                     <input placeholder="Day / Date" value={d.date} onChange={(e) => setOutlineDays(outlineDays.map((x, idx) => idx === i ? { ...x, date: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="City / overnight" value={d.city} onChange={(e) => setOutlineDays(outlineDays.map((x, idx) => idx === i ? { ...x, city: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Main activities / transfers" value={d.activities} onChange={(e) => setOutlineDays(outlineDays.map((x, idx) => idx === i ? { ...x, activities: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Meals / hotel ref" value={d.meals} onChange={(e) => setOutlineDays(outlineDays.map((x, idx) => idx === i ? { ...x, meals: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
+                    <button
+                      type="button"
+                      title="Delete day"
+                      onClick={() => {
+                        if (!window.confirm(`Are you sure you want to delete Day ${i + 1}?`)) return;
+                        setOutlineDays(outlineDays.filter((_, idx) => idx !== i).map((x, idx) => ({ ...x, dayNumber: idx + 1 })));
+                      }}
+                      className="justify-self-end px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 font-bold cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" /> Delete
+                    </button>
                   </div>
                 ))}
               </div>
@@ -539,13 +601,24 @@ function TourPackagesContent() {
 
             {step === 4 && (
               <div className="space-y-4">
-                <div className="flex justify-between items-center"><h3 className="font-bold">Accommodation Plan</h3><button type="button" onClick={() => setHotels([...hotels, { city: "", hotel: "", checkInOut: "", roomType: "", supplierRef: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold">+ Add Hotel</button></div>
+                <div className="flex justify-between items-center"><h3 className="font-bold">Accommodation Plan</h3><button type="button" onClick={() => setHotels([...hotels, { city: "", hotel: "", checkInOut: "", roomType: "", supplierRef: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold cursor-pointer">+ Add Hotel</button></div>
                 {hotels.map((h, i) => (
-                  <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-2.5 bg-slate-50 rounded-xl">
+                  <div key={i} className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-2.5 bg-slate-50 rounded-xl items-center">
                     <input placeholder="City / hotel / category" value={h.hotel} onChange={(e) => setHotels(hotels.map((x, idx) => idx === i ? { ...x, hotel: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Check-in / out / nights" value={h.checkInOut} onChange={(e) => setHotels(hotels.map((x, idx) => idx === i ? { ...x, checkInOut: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Room type / qty / meals" value={h.roomType} onChange={(e) => setHotels(hotels.map((x, idx) => idx === i ? { ...x, roomType: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                     <input placeholder="Supplier ref / status" value={h.supplierRef} onChange={(e) => setHotels(hotels.map((x, idx) => idx === i ? { ...x, supplierRef: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
+                    <button
+                      type="button"
+                      title="Delete hotel"
+                      onClick={() => {
+                        if (!window.confirm("Are you sure you want to delete this hotel row?")) return;
+                        setHotels(hotels.filter((_, idx) => idx !== i));
+                      }}
+                      className="justify-self-end px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 font-bold cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" /> Delete
+                    </button>
                   </div>
                 ))}
                 <textarea rows={2} placeholder="Supplier terms & operational notes (expiry, cancellation, deadlines)..." value={supplierTerms} onChange={(e) => setSupplierTerms(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
@@ -554,9 +627,23 @@ function TourPackagesContent() {
 
             {step === 5 && (
               <div className="space-y-3">
-                <div className="flex justify-between items-center"><h3 className="font-bold">Detailed Daily Itinerary (Customer Copy Days)</h3><button type="button" onClick={() => setDailyItinerary([...dailyItinerary, { dayNumber: dailyItinerary.length + 1, date: "", city: "", title: "", hotel: "", meals: "", schedule: [{ start: "09:00", activity: "", location: "" }], narrative: "", opsNotes: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold">+ Add Day</button></div>
+                <div className="flex justify-between items-center"><h3 className="font-bold">Detailed Daily Itinerary (Customer Copy Days)</h3><button type="button" onClick={() => setDailyItinerary([...dailyItinerary, { dayNumber: dailyItinerary.length + 1, date: "", city: "", title: "", hotel: "", meals: "", schedule: [{ start: "09:00", activity: "", location: "" }], narrative: "", opsNotes: "" }])} className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold cursor-pointer">+ Add Day</button></div>
                 {dailyItinerary.map((d, i) => (
                   <div key={i} className="p-3 bg-slate-50 rounded-xl space-y-2 border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-700">Day {i + 1}</span>
+                      <button
+                        type="button"
+                        title="Delete itinerary day"
+                        onClick={() => {
+                          if (!window.confirm(`Are you sure you want to delete Day ${i + 1}?`)) return;
+                          setDailyItinerary(dailyItinerary.filter((_, idx) => idx !== i).map((x, idx) => ({ ...x, dayNumber: idx + 1 })));
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 font-bold cursor-pointer"
+                      >
+                        <Trash2 className="size-3.5" /> Delete
+                      </button>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                       <input placeholder="City" value={d.city} onChange={(e) => setDailyItinerary(dailyItinerary.map((x, idx) => idx === i ? { ...x, city: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
                       <input placeholder="Day theme / title" value={d.title} onChange={(e) => setDailyItinerary(dailyItinerary.map((x, idx) => idx === i ? { ...x, title: e.target.value } : x))} className="px-2 py-1.5 border border-slate-200 rounded-lg bg-white" />
@@ -571,18 +658,47 @@ function TourPackagesContent() {
 
             {step === 6 && canViewCosting && (
               <div className="space-y-4">
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">Internal Commercial Costing — Never shown on the Customer Copy PDF.</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">Internal Commercial Costing — Never shown on the Customer Copy PDF.</div>
+                  <button
+                    type="button"
+                    onClick={() => setCostLines([...costLines, { component: "", qty: 1, unitCost: 0, notes: "" }])}
+                    className="px-3 py-1.5 bg-slate-900 text-white rounded-lg font-bold cursor-pointer"
+                  >
+                    + Add Cost / Add-on Row
+                  </button>
+                </div>
                 <table className="w-full text-left border border-slate-200 rounded-xl overflow-hidden">
                   <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
-                    <tr><th className="px-3 py-2">Cost Component</th><th className="px-3 py-2">Qty</th><th className="px-3 py-2">Unit Cost ({currency})</th><th className="px-3 py-2 text-right">Total</th></tr>
+                    <tr><th className="px-3 py-2">Cost Component / Add-on</th><th className="px-3 py-2">Qty</th><th className="px-3 py-2">Unit Cost ({currency})</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Action</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {costLines.map((ln, idx) => (
                       <tr key={idx}>
-                        <td className="px-3 py-1.5 font-semibold">{ln.component}</td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            placeholder="Component or add-on name"
+                            value={ln.component}
+                            onChange={(e) => setCostLines(costLines.map((x, i) => i === idx ? { ...x, component: e.target.value } : x))}
+                            className="w-full px-2 py-1 border border-slate-200 rounded font-semibold"
+                          />
+                        </td>
                         <td className="px-3 py-1.5"><input type="number" min="0" value={ln.qty} onChange={(e) => setCostLines(costLines.map((x, i) => i === idx ? { ...x, qty: Number(e.target.value) || 0 } : x))} className="w-20 px-2 py-1 border border-slate-200 rounded" /></td>
                         <td className="px-3 py-1.5"><input type="number" step="0.01" min="0" value={ln.unitCost} onChange={(e) => setCostLines(costLines.map((x, i) => i === idx ? { ...x, unitCost: Number(e.target.value) || 0 } : x))} className="w-28 px-2 py-1 border border-slate-200 rounded" /></td>
                         <td className="px-3 py-1.5 text-right font-bold">{currency} {((Number(ln.qty) || 0) * (Number(ln.unitCost) || 0)).toFixed(2)}</td>
+                        <td className="px-3 py-1.5 text-right">
+                          <button
+                            type="button"
+                            title="Delete cost row"
+                            onClick={() => {
+                              if (!window.confirm(`Are you sure you want to delete "${ln.component || "this row"}"?`)) return;
+                              setCostLines(costLines.filter((_, i) => i !== idx));
+                            }}
+                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -606,9 +722,65 @@ function TourPackagesContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div><label className="font-bold text-slate-600 block mb-1">Included Services</label><textarea rows={3} value={included} onChange={(e) => setIncluded(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
                 <div><label className="font-bold text-slate-600 block mb-1">Excluded Services</label><textarea rows={3} value={excluded} onChange={(e) => setExcluded(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
-                <div><label className="font-bold text-slate-600 block mb-1">Optional Upgrades</label><textarea rows={2} value={upgrades} onChange={(e) => setUpgrades(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+                <div className="sm:col-span-2 space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="font-bold text-slate-700">Optional Upgrades / Add-ons</label>
+                    <button
+                      type="button"
+                      onClick={() => setUpgradeItems([...upgradeItems, { title: "", price: "", notes: "" }])}
+                      className="px-2.5 py-1 bg-slate-900 text-white rounded-lg font-bold cursor-pointer"
+                    >
+                      + Add Upgrade / Add-on
+                    </button>
+                  </div>
+                  {upgradeItems.length === 0 ? (
+                    <p className="text-slate-500">No optional upgrades or add-ons added yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {upgradeItems.map((u, idx) => (
+                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-slate-200">
+                          <input
+                            placeholder="Upgrade / add-on name (e.g. Desert Safari VIP)"
+                            value={u.title}
+                            onChange={(e) => setUpgradeItems(upgradeItems.map((x, i) => i === idx ? { ...x, title: e.target.value } : x))}
+                            className="sm:col-span-5 px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder={`Price (${currency})`}
+                            value={u.price}
+                            onChange={(e) => setUpgradeItems(upgradeItems.map((x, i) => i === idx ? { ...x, price: e.target.value } : x))}
+                            className="sm:col-span-2 px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                          />
+                          <input
+                            placeholder="Notes (optional)"
+                            value={u.notes}
+                            onChange={(e) => setUpgradeItems(upgradeItems.map((x, i) => i === idx ? { ...x, notes: e.target.value } : x))}
+                            className="sm:col-span-4 px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            title="Delete add-on"
+                            onClick={() => {
+                              if (!window.confirm(`Are you sure you want to delete "${u.title || "this add-on"}"?`)) return;
+                              setUpgradeItems(upgradeItems.filter((_, i) => i !== idx));
+                            }}
+                            className="sm:col-span-1 justify-self-end p-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex justify-end text-[11px] font-bold text-[#0A0060]">
+                    Optional Add-ons Total: {currency} {addonsTotal.toFixed(2)}
+                  </div>
+                </div>
                 <div><label className="font-bold text-slate-600 block mb-1">Payment, Deposit &amp; Cancellation Terms</label><textarea rows={2} value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
-                <div className="sm:col-span-2"><label className="font-bold text-slate-600 block mb-1">Passport / Visa / Health Entry Requirements</label><textarea rows={2} value={entryRequirements} onChange={(e) => setEntryRequirements(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+                <div><label className="font-bold text-slate-600 block mb-1">Passport / Visa / Health Entry Requirements</label><textarea rows={2} value={entryRequirements} onChange={(e) => setEntryRequirements(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
               </div>
             )}
 
