@@ -153,6 +153,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [myAttendance, setMyAttendance] = useState<any>(null);
+  const [clockBusy, setClockBusy] = useState(false);
+  const [showClockPrompt, setShowClockPrompt] = useState(false);
 
   const { activeRole, checkPermission, roleLoaded } = useRole();
 
@@ -181,13 +184,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     const fetchSidebarMetrics = async () => {
       try {
-        const [overviewRes, refundsRes, inquiriesRes, esimRes, notifRes] = await Promise.allSettled([
+        const [overviewRes, refundsRes, inquiriesRes, esimRes, notifRes, attRes] = await Promise.allSettled([
           adminApi.get<{ data: { counts: { held: number } } }>("/booking/admin/overview"),
           adminApi.get<{ data: any[] }>("/booking/admin/refunds"),
           adminApi.get<{ data: { total: number } }>("/inquiries/stats"),
           adminApi.get<{ data: any[] }>("/esim/admin/orders"),
           adminApi.get<{ data: any[]; unreadCount?: number }>("/crm/notifications"),
+          adminApi.get<{ data: any }>("/hr/me/attendance"),
         ]);
+
+        if (attRes.status === "fulfilled" && attRes.value?.data) {
+          const att = attRes.value.data;
+          setMyAttendance(att);
+          if (att.employeeLinked && !att.todayRecord?.clock_in_at && att.isWorkingDay && !att.isHoliday && !att.isOnLeave) {
+            const promptKey = `dellics_clock_prompt_${att.todayDate}`;
+            if (typeof window !== "undefined" && !sessionStorage.getItem(promptKey)) {
+              sessionStorage.setItem(promptKey, "1");
+              setShowClockPrompt(true);
+            }
+          }
+        }
 
         if (notifRes.status === "fulfilled" && notifRes.value) {
           setNotifications(Array.isArray(notifRes.value.data) ? notifRes.value.data : []);
@@ -460,7 +476,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span>Gateways Operational</span>
             </div>
 
-            {checkPermission("support.view") || unreadNotifs > 0 || notifications.length > 0 ? (
+            {myAttendance?.employeeLinked && (
+              myAttendance?.todayRecord?.clock_in_at && !myAttendance?.todayRecord?.clock_out_at ? (
+                <button
+                  type="button"
+                  disabled={clockBusy}
+                  onClick={async () => {
+                    setClockBusy(true);
+                    try {
+                      await adminApi.post("/hr/me/attendance/clock-out", {});
+                      const r = await adminApi.get<{ data: any }>("/hr/me/attendance");
+                      setMyAttendance(r.data);
+                    } finally {
+                      setClockBusy(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                  title="Clock out for today"
+                >
+                  <span>{clockBusy ? "Saving..." : "Clock Out"}</span>
+                </button>
+              ) : !myAttendance?.todayRecord?.clock_in_at ? (
+                <button
+                  type="button"
+                  disabled={clockBusy}
+                  onClick={async () => {
+                    setClockBusy(true);
+                    try {
+                      await adminApi.post("/hr/me/attendance/clock-in", {});
+                      const r = await adminApi.get<{ data: any }>("/hr/me/attendance");
+                      setMyAttendance(r.data);
+                      setShowClockPrompt(false);
+                    } finally {
+                      setClockBusy(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#0A0060] hover:bg-[#120088] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                  title="Clock in for today"
+                >
+                  <span>{clockBusy ? "Saving..." : "Clock In"}</span>
+                </button>
+              ) : (
+                <span className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                  Clocked Out
+                </span>
+              )
+            )}
+
+            {true ? (
               <div className="relative">
                 <button
                   type="button"
@@ -557,6 +620,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Dynamic Page View Body */}
         <main className="flex-1 overflow-y-auto p-8">{children}</main>
+
+        {showClockPrompt && myAttendance?.employeeLinked && !myAttendance?.todayRecord?.clock_in_at && (
+          <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+              <h3 className="text-base font-extrabold text-[#0A0060]">Clock in for today?</h3>
+              <p className="text-xs text-slate-600">
+                Record your attendance for <strong>{myAttendance.todayDate}</strong> (Ghana time).
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowClockPrompt(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  disabled={clockBusy}
+                  onClick={async () => {
+                    setClockBusy(true);
+                    try {
+                      await adminApi.post("/hr/me/attendance/clock-in", {});
+                      const r = await adminApi.get<{ data: any }>("/hr/me/attendance");
+                      setMyAttendance(r.data);
+                      setShowClockPrompt(false);
+                    } finally {
+                      setClockBusy(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#0A0060] text-white text-xs font-bold cursor-pointer"
+                >
+                  {clockBusy ? "Clocking in..." : "Clock In Now"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

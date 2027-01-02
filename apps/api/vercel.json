@@ -5,5 +5,23 @@
       "source": "/(.*)",
       "destination": "/api"
     }
+  ],
+  "crons": [
+    {
+      "path": "/cron/attendance-reminders",
+      "schedule": "45 8 * * 1-6"
+    },
+    {
+      "path": "/cron/attendance-reminders",
+      "schedule": "15 17 * * 1-6"
+    },
+    {
+      "path": "/cron/attendance-midnight",
+      "schedule": "5 0 * * *"
+    },
+    {
+      "path": "/cron/document-reminders",
+      "schedule": "0 9 * * *"
+    }
   ]
 }

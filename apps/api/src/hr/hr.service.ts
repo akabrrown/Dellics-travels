@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RolesService } from '../roles/roles.service';
+import { HrAttendanceService } from './hr-attendance.service';
 
 const DAY_CODES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -13,6 +14,7 @@ export class HrService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rolesService: RolesService,
+    private readonly hrAttendance: HrAttendanceService,
   ) {}
 
   private async logAudit(adminUser: any, action: string, targetEmail: string | null, details: any) {
@@ -701,7 +703,8 @@ export class HrService {
       docRequestId: created.id,
       documentName: created.document_name,
     });
-    return { status: 'success', data: created };
+    const notifyRes = await this.hrAttendance.notifyDocumentRequested(created);
+    return { status: 'success', data: created, warning: notifyRes?.warning || null, linkedLogin: notifyRes?.linkedLogin };
   }
 
   async updateDocumentRequest(id: string, body: { status?: string; attachment?: any }, adminUser: any) {
@@ -778,34 +781,50 @@ export class HrService {
   // ==========================================
   // KNOWLEDGE HUB
   // ==========================================
-  async listKnowledge(search?: string, category?: string) {
-    const where: any = { is_published: true };
+  async listKnowledge(search?: string, category?: string, includeArchived = false) {
+    const where: any = includeArchived ? {} : { is_published: true };
     if (category && category !== 'ALL') where.category = category;
-    if (search?.trim()) {
-      const q = search.trim();
-      where.OR = [
-        { title: { contains: q, mode: 'insensitive' } },
-        { content: { contains: q, mode: 'insensitive' } },
-        { category: { contains: q, mode: 'insensitive' } },
-      ];
-    }
     const articles = await this.prisma.hrKnowledgeArticle.findMany({
       where,
-      orderBy: { updated_at: 'desc' },
+      include: {
+        section: { select: { id: true, title: true, is_active: true } },
+        _count: { select: { assignments: true } },
+      },
+      orderBy: [{ sort_order: 'asc' }, { updated_at: 'desc' }],
     });
-    return { status: 'success', data: articles };
+    const q = search?.trim().toLowerCase() || '';
+    const filtered = q
+      ? articles.filter((a) => {
+          const linkText = Array.isArray(a.links)
+            ? (a.links as any[]).map((l) => `${l?.title || ''} ${l?.type || ''}`).join(' ').toLowerCase()
+            : '';
+          return (
+            a.title.toLowerCase().includes(q) ||
+            a.content.toLowerCase().includes(q) ||
+            a.category.toLowerCase().includes(q) ||
+            (a.section?.title || '').toLowerCase().includes(q) ||
+            linkText.includes(q)
+          );
+        })
+      : articles;
+    return { status: 'success', data: filtered };
   }
 
   async createKnowledge(body: any, adminUser: any) {
     if (!body.title?.trim() || !body.content?.trim()) {
       throw new BadRequestException('Title and content are required.');
     }
+    const links = this.hrAttendance.sanitizeLinks(body.links);
     const created = await this.prisma.hrKnowledgeArticle.create({
       data: {
         title: body.title.trim(),
-        category: body.category?.trim() || 'General',
+        category: body.category?.trim() || 'SOP / Guide',
+        section_id: body.sectionId || null,
+        sort_order: Number(body.sortOrder) || 0,
         content: body.content.trim(),
         tags: Array.isArray(body.tags) ? body.tags : [],
+        links,
+        attachments: Array.isArray(body.attachments) ? body.attachments : [],
         is_published: body.isPublished !== false,
         author_name: adminUser?.name || adminUser?.email || 'HR',
       },
@@ -817,13 +836,18 @@ export class HrService {
   async updateKnowledge(id: string, body: any, adminUser: any) {
     const existing = await this.prisma.hrKnowledgeArticle.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Article not found.');
+    const links = body.links !== undefined ? this.hrAttendance.sanitizeLinks(body.links) : undefined;
     const updated = await this.prisma.hrKnowledgeArticle.update({
       where: { id },
       data: {
         title: body.title !== undefined ? body.title.trim() : existing.title,
         category: body.category !== undefined ? body.category.trim() : existing.category,
+        section_id: body.sectionId !== undefined ? body.sectionId || null : existing.section_id,
+        sort_order: body.sortOrder !== undefined ? Number(body.sortOrder) || 0 : existing.sort_order,
         content: body.content !== undefined ? body.content.trim() : existing.content,
         tags: Array.isArray(body.tags) ? body.tags : existing.tags,
+        links: links !== undefined ? links : existing.links ?? [],
+        attachments: Array.isArray(body.attachments) ? body.attachments : existing.attachments ?? [],
         is_published: body.isPublished !== undefined ? Boolean(body.isPublished) : existing.is_published,
       },
     });
@@ -832,11 +856,27 @@ export class HrService {
   }
 
   async deleteKnowledge(id: string, adminUser: any) {
-    const existing = await this.prisma.hrKnowledgeArticle.findUnique({ where: { id } });
+    const existing = await this.prisma.hrKnowledgeArticle.findUnique({
+      where: { id },
+      include: { _count: { select: { assignments: true } } },
+    });
     if (!existing) throw new NotFoundException('Article not found.');
+    if (existing._count.assignments > 0) {
+      const archived = await this.prisma.hrKnowledgeArticle.update({
+        where: { id },
+        data: { is_published: false },
+      });
+      await this.logAudit(adminUser, 'HR_KNOWLEDGE_ARCHIVED', null, { articleId: id, title: existing.title });
+      return {
+        status: 'success',
+        archived: true,
+        message: 'Article archived (has staff training assignment/completion history).',
+        data: archived,
+      };
+    }
     await this.prisma.hrKnowledgeArticle.delete({ where: { id } });
     await this.logAudit(adminUser, 'HR_KNOWLEDGE_DELETED', null, { articleId: id, title: existing.title });
-    return { status: 'success', message: 'Article deleted.' };
+    return { status: 'success', archived: false, message: 'Article deleted.' };
   }
 
   // ==========================================

@@ -103,5 +103,7 @@
   { "key": "hr.payroll.view_salaries", "label": "View Salaries & Bank Details", "category": "People & HR", "description": "View unmasked employee salaries, bank accounts, and MoMo payout numbers." },
   { "key": "hr.performance.view", "label": "View Performance Reviews", "category": "People & HR", "description": "View review cycles, employee goals, and ratings." },
   { "key": "hr.performance.manage", "label": "Manage Performance Reviews", "category": "People & HR", "description": "Create review cycles, assign goals, and submit manager evaluations." },
-  { "key": "hr.insights.view", "label": "View HR Insights", "category": "People & HR", "description": "Access HR headcount, leave, hiring, and payroll cost analytics." }
+  { "key": "hr.insights.view", "label": "View HR Insights", "category": "People & HR", "description": "Access HR headcount, leave, hiring, and payroll cost analytics." },
+  { "key": "hr.attendance.view", "label": "View Attendance & Hours", "category": "People & HR", "description": "View staff clock-in/clock-out logs, late/absent status, and export attendance reports." },
+  { "key": "hr.attendance.manage", "label": "Manage Attendance Corrections", "category": "People & HR", "description": "Correct staff clock-in/clock-out records with an audited reason." }
 ]

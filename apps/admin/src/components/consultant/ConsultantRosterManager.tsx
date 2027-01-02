@@ -16,7 +16,8 @@ import {
   X,
   UserCheck,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Trash2,
 } from "lucide-react";
 
 export interface ConsultantRecord {
@@ -173,6 +174,27 @@ export function ConsultantRosterManager() {
     if (filterActive === "inactive") return matchesSearch && !c.is_active;
     return matchesSearch;
   });
+
+  const handleDeleteConsultant = async (c: ConsultantRecord) => {
+    const hasHistory = (c._count?.consultation_requests ?? 0) > 0;
+    if (hasHistory) {
+      if (!window.confirm(`${c.full_name} has ${c._count?.consultation_requests} linked consultation(s) and cannot be deleted. Set them Inactive instead?`)) {
+        return;
+      }
+      if (c.is_active) await handleToggleActive(c);
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to delete consultant "${c.full_name}"? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await adminApi.delete(`/consultants/${c.id}`);
+      showToast(`${c.full_name} deleted.`);
+      loadConsultants();
+    } catch (err: any) {
+      showToast(err?.message || "Cannot delete consultant; set Inactive instead.");
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -333,13 +355,35 @@ export function ConsultantRosterManager() {
                       </button>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => openEditModal(c)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:border-[#0A0060] hover:text-[#0A0060] text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
-                      >
-                        <Edit2 className="size-3" />
-                        <span>Edit</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => openEditModal(c)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:border-[#0A0060] hover:text-[#0A0060] text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Edit2 className="size-3" />
+                          <span>Edit</span>
+                        </button>
+                        {(c._count?.consultation_requests ?? 0) === 0 ? (
+                          <button
+                            onClick={() => handleDeleteConsultant(c)}
+                            className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                            title="Delete consultant"
+                          >
+                            <Trash2 className="size-3" />
+                            <span>Delete</span>
+                          </button>
+                        ) : (
+                          c.is_active && (
+                            <button
+                              onClick={() => handleToggleActive(c)}
+                              className="px-2.5 py-1 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 text-[11px] font-bold transition-colors cursor-pointer"
+                              title="Has linked history — set inactive"
+                            >
+                              Archive
+                            </button>
+                          )
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

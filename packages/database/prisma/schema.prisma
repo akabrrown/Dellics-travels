@@ -1369,6 +1369,8 @@ model HrEmployee {
   pay_components             HrEmployeePayComponent[]
   payroll_items              HrPayrollItem[]
   performance_reviews        HrPerformanceReview[]
+  knowledge_assignments      HrKnowledgeAssignment[]
+  attendance_records         HrAttendanceRecord[]
 
   @@index([status])
   @@index([department_id])
@@ -1450,17 +1452,22 @@ model HrChecklistTask {
 }
 
 model HrDocumentRequest {
-  id            String     @id @default(uuid())
-  employee_id   String
-  employee      HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
-  document_name String
-  notes         String?
-  due_date      DateTime?  @db.Date
-  status        String     @default("REQUESTED")
-  attachment    Json?
-  requested_by  String?
-  created_at    DateTime   @default(now())
-  updated_at    DateTime   @default(now()) @updatedAt
+  id                   String     @id @default(uuid())
+  employee_id          String
+  employee             HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  document_name        String
+  notes                String?
+  due_date             DateTime?  @db.Date
+  status               String     @default("REQUESTED")
+  attachment           Json?
+  requested_by         String?
+  review_note          String?
+  reviewed_by          String?
+  reviewed_at          DateTime?
+  reminder_2d_sent_at  DateTime?
+  reminder_due_sent_at DateTime?
+  created_at           DateTime   @default(now())
+  updated_at           DateTime   @default(now()) @updatedAt
 
   @@map("hr_document_requests")
 }
@@ -1493,19 +1500,94 @@ model HrPolicyAcknowledgement {
   @@map("hr_policy_acknowledgements")
 }
 
+model HrKnowledgeCategory {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  sort_order Int      @default(0)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("hr_knowledge_categories")
+}
+
+model HrKnowledgeSection {
+  id          String                  @id @default(uuid())
+  title       String
+  description String?
+  sort_order  Int                     @default(0)
+  is_active   Boolean                 @default(true)
+  created_by  String?
+  created_at  DateTime                @default(now())
+  updated_at  DateTime                @default(now()) @updatedAt
+  articles    HrKnowledgeArticle[]
+  assignments HrKnowledgeAssignment[]
+
+  @@map("hr_knowledge_sections")
+}
+
 model HrKnowledgeArticle {
-  id           String   @id @default(uuid())
+  id           String                  @id @default(uuid())
   title        String
-  category     String   @default("General")
+  category     String                  @default("General")
+  section_id   String?
+  section      HrKnowledgeSection?     @relation(fields: [section_id], references: [id], onDelete: SetNull)
+  sort_order   Int                     @default(0)
   content      String
-  tags         String[] @default([])
-  is_published Boolean  @default(true)
+  tags         String[]                @default([])
+  links        Json                    @default("[]")
+  attachments  Json                    @default("[]")
+  is_published Boolean                 @default(true)
   author_name  String?
-  created_at   DateTime @default(now())
-  updated_at   DateTime @default(now()) @updatedAt
+  created_at   DateTime                @default(now())
+  updated_at   DateTime                @default(now()) @updatedAt
+  assignments  HrKnowledgeAssignment[]
 
   @@index([category])
   @@map("hr_knowledge_articles")
+}
+
+model HrKnowledgeAssignment {
+  id           String              @id @default(uuid())
+  employee_id  String
+  employee     HrEmployee          @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  article_id   String
+  article      HrKnowledgeArticle  @relation(fields: [article_id], references: [id], onDelete: Cascade)
+  section_id   String?
+  section      HrKnowledgeSection? @relation(fields: [section_id], references: [id], onDelete: SetNull)
+  due_date     DateTime?           @db.Date
+  assigned_by  String?
+  notified_at  DateTime?
+  completed_at DateTime?
+  created_at   DateTime            @default(now())
+
+  @@unique([employee_id, article_id])
+  @@map("hr_knowledge_assignments")
+}
+
+model HrAttendanceRecord {
+  id                    String     @id @default(uuid())
+  employee_id           String
+  employee              HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  work_date             DateTime   @db.Date
+  clock_in_at           DateTime?
+  clock_out_at          DateTime?
+  total_minutes         Int?
+  status                String     @default("ON_TIME")
+  device_info           String?
+  ip_address            String?
+  original_clock_in_at  DateTime?
+  original_clock_out_at DateTime?
+  correction_reason     String?
+  corrected_by          String?
+  corrected_at          DateTime?
+  clock_in_reminded_at  DateTime?
+  clock_out_reminded_at DateTime?
+  created_at            DateTime   @default(now())
+  updated_at            DateTime   @default(now()) @updatedAt
+
+  @@unique([employee_id, work_date])
+  @@index([work_date])
+  @@map("hr_attendance_records")
 }
 
 model HrJobOpening {

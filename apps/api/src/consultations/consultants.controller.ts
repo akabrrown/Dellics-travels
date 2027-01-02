@@ -1,11 +1,13 @@
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Patch,
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpCode,
 } from '@nestjs/common';
@@ -45,6 +47,11 @@ export class ConsultantsController {
     @Body() dto: UpdateConsultantDto,
   ) {
     return this.consultationsService.updateConsultant(id, dto);
+  }
+
+  @Delete(':id')
+  async remove(@Param('id') id: string, @Req() req: any) {
+    return this.consultationsService.deleteConsultant(id, req.user);
   }
 }
 

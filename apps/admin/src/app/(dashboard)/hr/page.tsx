@@ -23,6 +23,7 @@ import {
   TrendingUp,
   BarChart3,
   Edit2,
+  Clock,
 } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { useRole } from "@/lib/roles";
@@ -41,10 +42,16 @@ import {
   HrPerformanceTab,
   HrInsightsTab,
 } from "@/components/hr/HrAdvancedTabs";
+import {
+  HrAttendanceTab,
+  HrKnowledgeHubTab,
+  HrMyTrainingAndAttendance,
+} from "@/components/hr/HrKnowledgeAttendanceTabs";
 
 export type HrTab =
   | "me"
   | "payslips"
+  | "attendance"
   | "people"
   | "leave"
   | "operations"
@@ -59,6 +66,7 @@ export type HrTab =
 const VALID_HR_TABS: HrTab[] = [
   "me",
   "payslips",
+  "attendance",
   "people",
   "leave",
   "operations",
@@ -93,6 +101,8 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
   const canViewPerformance = checkPermission("hr.performance.view");
   const canViewInsights = checkPermission("hr.insights.view");
   const canManageSettings = checkPermission("hr.settings.manage");
+  const canViewAttendance = checkPermission("hr.attendance.view");
+  const canManageAttendance = checkPermission("hr.attendance.manage");
 
   const [tab, setTab] = useState<HrTab | null>(resolvedInitial);
   useEffect(() => {
@@ -152,6 +162,7 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [docReqEmpId, setDocReqEmpId] = useState("");
   const [docReqTitle, setDocReqTitle] = useState("");
+  const [docReqDueDate, setDocReqDueDate] = useState("");
 
   const [offboardTarget, setOffboardTarget] = useState<any>(null);
   const [leavingDate, setLeavingDate] = useState("");
@@ -398,6 +409,7 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
   const tabs: Array<{ id: HrTab; label: string; description: string; icon: any; show: boolean }> = [
     { id: "me", label: "My HR & Leave", description: "My profile & leave requests", icon: Briefcase, show: true },
     { id: "payslips", label: "My Payslips", description: "Your own payslips & performance reviews", icon: DollarSign, show: true },
+    { id: "attendance", label: "Attendance", description: "Clock-in/out logs, late & absent reports", icon: Clock, show: canViewAttendance },
     { id: "people", label: "People", description: "Employee directory & statutory IDs", icon: Users, show: canViewPeople },
     { id: "leave", label: "Time & Leave", description: "Leave approvals & team calendar", icon: Calendar, show: canViewLeave },
     { id: "operations", label: "HR Operations", description: "Onboarding, offboarding & document requests", icon: CheckSquare, show: canViewOps },
@@ -409,6 +421,17 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
     { id: "insights", label: "Insights", description: "Headcount, leave & payroll analytics", icon: BarChart3, show: canViewInsights },
     { id: "settings", label: "HR Settings", description: "Departments, leave types & public holidays", icon: Settings, show: canManageSettings },
   ];
+
+  const departmentsList =
+    hrSettings?.departments && hrSettings.departments.length > 0
+      ? hrSettings.departments
+      : Array.from(
+          new Map(
+            employees
+              .filter((e: any) => e.department_id)
+              .map((e: any) => [e.department_id, { id: e.department_id, name: e.department_name || "Department" }]),
+          ).values(),
+        );
 
   const activeTabMeta = tabs.find((t) => t.id === tab) || null;
 
@@ -514,8 +537,23 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
                       </form>
                     </>
                   )}
+                  <HrMyTrainingAndAttendance
+                    docRequests={myData?.documentRequests || []}
+                    onReloadMyHr={loadTab}
+                    notify={notify}
+                  />
                   <HrMyPayslipsAndReviews notify={notify} />
                 </div>
+              )}
+
+              {/* TAB: ATTENDANCE (HR) */}
+              {tab === "attendance" && canViewAttendance && (
+                <HrAttendanceTab
+                  canManage={canManageAttendance}
+                  employees={employees}
+                  departments={departmentsList}
+                  notify={notify}
+                />
               )}
 
               {/* TAB: MY PAYSLIPS & REVIEWS */}
@@ -817,12 +855,18 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
                           e.preventDefault();
                           if (!docReqEmpId || !docReqTitle.trim()) return;
                           try {
-                            await adminApi.post("/hr/operations/doc-requests", {
+                            const res = await adminApi.post<{ warning?: string }>("/hr/operations/doc-requests", {
                               employeeId: docReqEmpId,
                               documentName: docReqTitle.trim(),
+                              dueDate: docReqDueDate || undefined,
                             });
-                            notify("success", "Document request created.");
+                            if (res?.warning) {
+                              notify("error", `Document requested, but: ${res.warning}`);
+                            } else {
+                              notify("success", "Document request created and employee notified.");
+                            }
                             setDocReqTitle("");
+                            setDocReqDueDate("");
                             loadTab();
                           } catch (err: any) {
                             notify("error", err?.message || "Failed to create document request.");
@@ -834,7 +878,8 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
                           <option value="">Employee...</option>
                           {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
                         </select>
-                        <input value={docReqTitle} onChange={(e) => setDocReqTitle(e.target.value)} placeholder="Requested document (e.g. Passport copy)" required className="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl" />
+                        <input value={docReqTitle} onChange={(e) => setDocReqTitle(e.target.value)} placeholder="Requested document (e.g. Ghana Card)" required className="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl" />
+                        <input type="date" value={docReqDueDate} onChange={(e) => setDocReqDueDate(e.target.value)} title="Due date (optional)" className="px-3 py-2 border border-slate-200 rounded-xl" />
                         <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">Request</button>
                       </form>
                     )}
@@ -842,24 +887,50 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
                       {(opsData.docRequests || []).length === 0 ? (
                         <p className="text-slate-400">No document requests yet.</p>
                       ) : (opsData.docRequests || []).map((dr: any) => (
-                        <div key={dr.id} className="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between gap-2">
+                        <div key={dr.id} className="p-2.5 rounded-xl bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <span className="font-bold text-slate-900">{dr.document_name}</span> · <span className="text-slate-500">{dr.employee?.full_name}</span> · <span className="font-semibold">{dr.status}</span>
+                            {dr.due_date && <span className="text-slate-400 ml-1">· Due {String(dr.due_date).slice(0, 10)}</span>}
+                            {dr.review_note && <span className="text-rose-600 ml-1">· Note: {dr.review_note}</span>}
                           </div>
                           {canManageOps && (
-                            <div className="flex items-center gap-1.5">
-                              {dr.status !== "SUBMITTED" && (
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await adminApi.patch(`/hr/operations/doc-requests/${dr.id}`, { status: "SUBMITTED" });
-                                    notify("success", "Marked submitted.");
-                                    loadTab();
-                                  }}
-                                  className="px-2 py-1 bg-emerald-50 text-emerald-700 rounded font-bold cursor-pointer"
-                                >
-                                  Mark Submitted
-                                </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {dr.attachment?.id && (
+                                <PrivateAttachmentsField
+                                  entityType="HR_DOCUMENT"
+                                  entityId={dr.id}
+                                  value={[dr.attachment]}
+                                  readOnly
+                                  label=""
+                                />
+                              )}
+                              {dr.status === "SUBMITTED" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await adminApi.post(`/hr/operations/doc-requests/${dr.id}/review`, { decision: "APPROVED" });
+                                      notify("success", "Document approved and employee notified.");
+                                      loadTab();
+                                    }}
+                                    className="px-2 py-1 bg-emerald-50 text-emerald-700 rounded font-bold cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const reason = window.prompt(`Reason for rejecting "${dr.document_name}":`);
+                                      if (!reason?.trim()) return;
+                                      await adminApi.post(`/hr/operations/doc-requests/${dr.id}/review`, { decision: "REJECTED", reason: reason.trim() });
+                                      notify("success", "Document rejected and employee notified.");
+                                      loadTab();
+                                    }}
+                                    className="px-2 py-1 bg-rose-50 text-rose-700 rounded font-bold cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
                               )}
                               <button
                                 type="button"
@@ -995,91 +1066,12 @@ export default function HrPage({ initialSection }: { initialSection?: HrTab } = 
 
               {/* TAB: KNOWLEDGE HUB */}
               {tab === "knowledge" && (
-                <div className="space-y-5 text-xs">
-                  <div className="relative max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
-                    <input value={kbSearch} onChange={(e) => setKbSearch(e.target.value)} placeholder="Search guides & SOPs..." className="pl-8 pr-3 py-2 border border-slate-200 rounded-xl w-full" />
-                  </div>
-
-                  {canManageKnowledge && (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        if (editingKbId) {
-                          await adminApi.patch(`/hr/knowledge/${editingKbId}`, { title: kbTitle, category: kbCategory, content: kbContent });
-                          notify("success", "Article updated.");
-                        } else {
-                          await adminApi.post("/hr/knowledge", { title: kbTitle, category: kbCategory, content: kbContent });
-                          notify("success", "Article published.");
-                        }
-                        setEditingKbId(null);
-                        setKbTitle("");
-                        setKbContent("");
-                        loadTab();
-                      }}
-                      className="p-4 rounded-2xl border border-slate-200 space-y-2.5"
-                    >
-                      <h3 className="font-bold text-sm">{editingKbId ? "Edit Knowledge Article" : "New Knowledge Article"}</h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input value={kbTitle} onChange={(e) => setKbTitle(e.target.value)} placeholder="Title" required className="px-3 py-2 border border-slate-200 rounded-xl" />
-                        <input value={kbCategory} onChange={(e) => setKbCategory(e.target.value)} placeholder="Category (e.g. Ticketing, Visa)" className="px-3 py-2 border border-slate-200 rounded-xl" />
-                      </div>
-                      <textarea rows={3} value={kbContent} onChange={(e) => setKbContent(e.target.value)} placeholder="Guide steps..." required className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-                      <div className="flex gap-2">
-                        <button type="submit" className="px-4 py-2 bg-[#0A0060] text-white font-bold rounded-xl cursor-pointer">
-                          {editingKbId ? "Update Article" : "Publish Article"}
-                        </button>
-                        {editingKbId && (
-                          <button type="button" onClick={() => { setEditingKbId(null); setKbTitle(""); setKbContent(""); }} className="px-3 py-2 border border-slate-200 rounded-xl font-bold">
-                            Cancel
-                          </button>
-                        )}
-                      </div>
-                    </form>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {articles.length === 0 ? (
-                      <div className="col-span-2 py-8 text-center text-slate-400">No articles yet.</div>
-                    ) : articles.map((a) => (
-                      <div key={a.id} className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">{a.category}</span>
-                          {canManageKnowledge && (
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingKbId(a.id);
-                                  setKbTitle(a.title || "");
-                                  setKbCategory(a.category || "Operations");
-                                  setKbContent(a.content || "");
-                                }}
-                                className="text-indigo-700 font-bold cursor-pointer"
-                              >
-                                <Edit2 className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (!confirm(`Are you sure you want to delete article "${a.title}"?`)) return;
-                                  await adminApi.delete(`/hr/knowledge/${a.id}`);
-                                  notify("success", "Article deleted.");
-                                  loadTab();
-                                }}
-                                className="text-rose-500 cursor-pointer"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                        <h4 className="font-bold text-sm text-slate-900">{a.title}</h4>
-                        <p className="text-slate-600 whitespace-pre-line">{a.content}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <HrKnowledgeHubTab
+                  canManage={canManageKnowledge}
+                  employees={employees}
+                  departments={departmentsList}
+                  notify={notify}
+                />
               )}
 
               {/* TAB: HIRING */}

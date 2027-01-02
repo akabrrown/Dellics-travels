@@ -14,6 +14,7 @@ import {
 import type { Response } from 'express';
 import { HrService } from './hr.service';
 import { HrAdvancedService } from './hr-advanced.service';
+import { HrAttendanceService } from './hr-attendance.service';
 import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -24,6 +25,7 @@ export class HrController {
   constructor(
     private readonly hrService: HrService,
     private readonly hrAdvanced: HrAdvancedService,
+    private readonly hrAttendance: HrAttendanceService,
   ) {}
 
   // ==========================================
@@ -73,6 +75,42 @@ export class HrController {
   @Post('me/reviews/:reviewId/self')
   async submitMySelfReview(@Param('reviewId') reviewId: string, @Body() body: any, @Req() req: any) {
     return this.hrAdvanced.submitMySelfReview(reviewId, body, req.user);
+  }
+
+  @Get('me/attendance')
+  async getMyAttendance(@Req() req: any) {
+    return this.hrAttendance.getMyAttendance(req.user);
+  }
+
+  @Post('me/attendance/clock-in')
+  async clockIn(@Req() req: any) {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      '';
+    const deviceInfo = String(req.headers['user-agent'] || '');
+    return this.hrAttendance.clockIn(req.user, { deviceInfo, ipAddress: ip });
+  }
+
+  @Post('me/attendance/clock-out')
+  async clockOut(@Req() req: any) {
+    return this.hrAttendance.clockOut(req.user);
+  }
+
+  @Get('me/training')
+  async getMyTraining(@Req() req: any) {
+    return this.hrAttendance.getMyTraining(req.user);
+  }
+
+  @Post('me/training/:articleId/complete')
+  async markTrainingCompleted(@Param('articleId') articleId: string, @Req() req: any) {
+    return this.hrAttendance.markTrainingCompleted(articleId, req.user);
+  }
+
+  @Post('me/doc-requests/:id/upload')
+  async uploadMyDocRequest(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAttendance.uploadMyDocumentRequest(id, body, req.user);
   }
 
   // ==========================================
@@ -204,6 +242,35 @@ export class HrController {
     return this.hrService.deleteDocumentRequest(id, req.user);
   }
 
+  @Post('operations/doc-requests/:id/review')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.operations.manage')
+  async reviewDocumentRequest(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAttendance.reviewDocumentRequest(id, body, req.user);
+  }
+
+  // ==========================================
+  // ATTENDANCE (HR)
+  // ==========================================
+  @Get('attendance')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.attendance.view')
+  async listAttendance(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('employeeId') employeeId?: string,
+    @Query('departmentId') departmentId?: string,
+  ) {
+    return this.hrAttendance.listAdminAttendance({ from, to, employeeId, departmentId });
+  }
+
+  @Post('attendance/correct')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.attendance.manage')
+  async correctAttendance(@Body() body: any, @Req() req: any) {
+    return this.hrAttendance.correctAttendance(body, req.user);
+  }
+
   // ==========================================
   // POLICY GOVERNANCE
   // ==========================================
@@ -238,11 +305,88 @@ export class HrController {
   // ==========================================
   // KNOWLEDGE HUB
   // ==========================================
+  @Get('knowledge/categories')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.view')
+  async listKnowledgeCategories() {
+    return this.hrAttendance.listCategories();
+  }
+
+  @Post('knowledge/categories')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async createKnowledgeCategory(@Body() body: any, @Req() req: any) {
+    return this.hrAttendance.createCategory(body, req.user);
+  }
+
+  @Patch('knowledge/categories/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async updateKnowledgeCategory(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAttendance.updateCategory(id, body, req.user);
+  }
+
+  @Delete('knowledge/categories/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async deleteKnowledgeCategory(@Param('id') id: string, @Req() req: any) {
+    return this.hrAttendance.deleteCategory(id, req.user);
+  }
+
+  @Get('knowledge/sections')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.view')
+  async listKnowledgeSections(@Query('includeInactive') includeInactive?: string) {
+    return this.hrAttendance.listSections(includeInactive === 'true');
+  }
+
+  @Post('knowledge/sections')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async createKnowledgeSection(@Body() body: any, @Req() req: any) {
+    return this.hrAttendance.createSection(body, req.user);
+  }
+
+  @Patch('knowledge/sections/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async updateKnowledgeSection(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.hrAttendance.updateSection(id, body, req.user);
+  }
+
+  @Delete('knowledge/sections/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async deleteKnowledgeSection(@Param('id') id: string, @Req() req: any) {
+    return this.hrAttendance.deleteOrArchiveSection(id, req.user);
+  }
+
+  @Post('knowledge/assign')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.manage')
+  async assignKnowledgeTraining(@Body() body: any, @Req() req: any) {
+    return this.hrAttendance.assignTraining(body, req.user);
+  }
+
+  @Get('knowledge/progress')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions('hr.knowledge.view')
+  async getKnowledgeProgress(
+    @Query('articleId') articleId?: string,
+    @Query('sectionId') sectionId?: string,
+  ) {
+    return this.hrAttendance.getTrainingProgress(articleId, sectionId);
+  }
+
   @Get('knowledge')
   @UseGuards(PermissionsGuard)
   @RequirePermissions('hr.knowledge.view')
-  async listKnowledge(@Query('search') search?: string, @Query('category') category?: string) {
-    return this.hrService.listKnowledge(search, category);
+  async listKnowledge(
+    @Query('search') search?: string,
+    @Query('category') category?: string,
+    @Query('includeArchived') includeArchived?: string,
+  ) {
+    return this.hrService.listKnowledge(search, category, includeArchived === 'true');
   }
 
   @Post('knowledge')

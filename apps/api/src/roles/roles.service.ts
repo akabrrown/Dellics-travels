@@ -238,6 +238,8 @@ const DEFAULT_DEPARTMENT_ROLES: AdminRole[] = [
       'hr.performance.view': true,
       'hr.performance.manage': true,
       'hr.insights.view': true,
+      'hr.attendance.view': true,
+      'hr.attendance.manage': true,
       'audit.view': true,
     },
   },

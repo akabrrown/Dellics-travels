@@ -326,6 +326,44 @@ export class ConsultationsService {
     };
   }
 
+  async deleteConsultant(id: string, adminUser?: any) {
+    const existing = await this.prisma.consultant.findUnique({
+      where: { id },
+      include: {
+        _count: { select: { consultation_requests: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Consultant with id ${id} not found`);
+    }
+
+    const linkedStudyApps = await this.prisma.studyApplication.count({
+      where: { assigned_consultant_id: id },
+    });
+
+    if (existing._count.consultation_requests > 0 || linkedStudyApps > 0) {
+      throw new BadRequestException(
+        'This consultant has existing consultations or assigned cases and cannot be deleted. Set them Inactive instead so history is preserved.',
+      );
+    }
+
+    await this.prisma.consultant.delete({ where: { id } });
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          actor_id: adminUser?.id || 'system',
+          actor_email: adminUser?.email || 'admin',
+          action: 'CONSULTANT_DELETED',
+          target_email: existing.email,
+          details: { id, fullName: existing.full_name },
+        },
+      });
+    } catch {
+      // Ignore audit error
+    }
+    return { status: 'success', message: 'Consultant deleted.' };
+  }
+
   async createManual(dto: any, adminUser: any) {
     if (!dto.firstName?.trim() || !dto.email?.trim() || !dto.phone?.trim()) {
       throw new BadRequestException('First name, email, and phone are required.');

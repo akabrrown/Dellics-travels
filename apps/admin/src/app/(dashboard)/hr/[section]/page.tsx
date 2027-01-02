@@ -7,6 +7,7 @@ import HrPage, { HrTab } from "../page";
 const VALID_SECTIONS: HrTab[] = [
   "me",
   "payslips",
+  "attendance",
   "people",
   "leave",
   "operations",
